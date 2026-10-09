@@ -3355,7 +3355,7 @@ async function enrichImportedMetadata(songs) {
     const candidates = songs.filter(song => !song.isVideo && !song.isYouTube &&
         (metadataValueIsMissing(song.customMeta?.artist) || metadataValueIsMissing(song.customMeta?.album)));
     if (!candidates.length) return;
-    showToast(`Finding missing artist/album details for \${candidates.length} track\${candidates.length === 1 ? '' : 's'}…`);
+    showToast(`Finding missing artist/album details for ${candidates.length} track${candidates.length === 1 ? '' : 's'}…`);
     let updatedCount = 0;
     let rateLimited = false;
     for (let index = 0; index < candidates.length; index++) {
@@ -3390,7 +3390,7 @@ async function enrichImportedMetadata(songs) {
     }
     if (updatedCount) {
         window.nav(STATE.currentView, STATE.currentFilter);
-        showToast(`Found artist/album details for \${updatedCount} of \${candidates.length} tracks\${rateLimited ? ' before rate limiting' : ''}.`);
+        showToast(`Found artist/album details for ${updatedCount} of ${candidates.length} tracks${rateLimited ? ' before rate limiting' : ''}.`);
     } else {
         showToast(rateLimited ? 'Metadata lookup was rate-limited. Try importing again later.' : 'No reliable artist/album matches were found online.');
     }
@@ -3435,12 +3435,12 @@ async function importAudioFiles(fileList) {
             added++;
         } catch(err) {
             console.error('Import failed:', f.name, err);
-            showToast(`Could not import \${f.name}`, true);
+            showToast(`Could not import ${f.name}`, true);
         }
     }
     if(added > 0) {
         window.nav(STATE.currentView, STATE.currentFilter);
-        showToast(`Imported \${added} tracks\${addedSongs.some(song => !song.isVideo && (metadataValueIsMissing(song.customMeta?.artist) || metadataValueIsMissing(song.customMeta?.album))) ? ' · checking artist/album details…' : ''}`);
+        showToast(`Imported ${added} tracks${addedSongs.some(song => !song.isVideo && (metadataValueIsMissing(song.customMeta?.artist) || metadataValueIsMissing(song.customMeta?.album))) ? ' · checking artist/album details…' : ''}`);
         void enrichImportedMetadata(addedSongs);
     } else if(files.length > 0) {
         showToast("No new tracks were added", true);
