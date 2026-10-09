@@ -2576,7 +2576,7 @@ document.getElementById('settingsImport').addEventListener('change', async event
         });
         next.eqPreset = ['custom','vocals','bass','extraBass','extremeBass','deadlyBass'].includes(next.eqPreset) ? next.eqPreset : 'custom';
         next.vis = ['bars','mirror','wave','pulse','radial','dots'].includes(next.vis) ? next.vis : 'bars';
-        next.visHue = Number.isFinite(Number(next.visHue)) ? Math.max(0, Math.min(360, Number(next.visHue))) : colorToHue(next.visColor);
+        next.visHue = next.visHue !== null && next.visHue !== '' && Number.isFinite(Number(next.visHue)) ? Math.max(0, Math.min(360, Number(next.visHue))) : colorToHue(next.visColor);
         next.visColor = 'hsl(' + next.visHue + ', 85%, 55%)';
         STATE.settings = next;
         persistState();
