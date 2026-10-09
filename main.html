@@ -62,6 +62,22 @@
     .form-group input[type="range"] { padding: 0; border: 0; border-radius: 2px; background: rgba(128,128,128,0.3); }
     .background-control-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
     .background-control-grid .form-group label { min-height: 32px; display: flex; align-items: flex-end; }
+    .background-presets { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin:12px 0 10px; }
+    .background-preset { display:flex; align-items:center; gap:9px; min-width:0; padding:8px; text-align:left; color:var(--text-sub); background:var(--bg-elevated); border:1px solid var(--divider); border-radius:10px; }
+    .background-preset:hover { color:var(--text-main); background:var(--bg-hover); transform:translateY(-1px); }
+    .background-preset.active { color:var(--text-main); border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+    .background-preset:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    .background-swatch { width:32px; height:32px; border-radius:7px; flex:0 0 32px; border:1px solid rgba(255,255,255,.16); box-shadow:inset 0 0 0 1px rgba(0,0,0,.08); }
+    .background-preset-label { display:block; min-width:0; font-size:12px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .background-swatch-classic { background:linear-gradient(135deg,#111827,#30343b); }
+    .background-swatch-aurora { background:linear-gradient(135deg,#0f766e,#312e81,#172554); }
+    .background-swatch-ocean { background:linear-gradient(135deg,#075985,#164e63,#0f172a); }
+    .background-swatch-sunset { background:linear-gradient(135deg,#9a3412,#be185d,#312e81); }
+    .background-swatch-violet { background:linear-gradient(135deg,#6d28d9,#1d4ed8,#111827); }
+    .background-swatch-rose { background:linear-gradient(135deg,#9f1239,#6b21a8,#1f2937); }
+    .background-swatch-forest { background:linear-gradient(135deg,#166534,#365314,#713f12); }
+    .background-swatch-amber { background:linear-gradient(135deg,#b45309,#7c2d12,#581c87); }
+    .background-swatch-monochrome { background:linear-gradient(135deg,#030712,#4b5563,#111827); }
     .eq-preset-note { color: var(--text-sub); font-size: 12px; margin: 10px 0 0; }
     .artwork-preview { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: var(--bg-active); }
     .artwork-editor-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -73,7 +89,7 @@
     #bulkDeleteButton:disabled { opacity: .45; cursor: not-allowed; }
     .next-badge { color: #000; background: var(--accent); border-radius: 999px; padding: 3px 7px; font-size: 10px; font-weight: 800; white-space: nowrap; }
     .q-next { border: 1px solid var(--accent); }
-    @media (max-width: 600px) { .background-control-grid { grid-template-columns: 1fr; gap: 12px; } }
+    @media (max-width: 600px) { .background-control-grid { grid-template-columns: 1fr; gap: 12px; } .background-presets { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
     ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -247,36 +263,38 @@
     .video-window-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 700; }
     .video-window-close { color: var(--text-sub); font-size: 18px; line-height: 1; padding: 2px 6px; }
     .video-window video { display: block; width: 100%; max-height: min(55vh, 300px); background: #000; }
-    .now-playing-screen { position: fixed; inset: 0; z-index: 1500; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .85fr); grid-template-rows: minmax(0, 1fr) auto; gap: clamp(18px, 3vw, 40px); padding: clamp(24px, 4vw, 64px); overflow: hidden; background: radial-gradient(ellipse at 22% 0%, rgba(30, 215, 96, .16), transparent 48%), linear-gradient(135deg, rgba(12, 16, 14, .48), rgba(5, 5, 5, .58)); color: var(--text-main); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
-    body.light-mode .now-playing-screen { background: radial-gradient(ellipse at 22% 0%, rgba(30, 215, 96, .12), transparent 48%), linear-gradient(135deg, rgba(245, 247, 245, .42), rgba(235, 235, 235, .58)); }
+    .now-playing-screen { position:fixed; inset:0; z-index:1500; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr); grid-template-rows:minmax(0,1fr) auto; align-items:stretch; gap:clamp(16px,2.4vw,32px); padding:clamp(20px,3vw,48px); overflow:hidden; background:radial-gradient(ellipse at 22% 0%, rgba(30,215,96,.16), transparent 48%), linear-gradient(135deg, rgba(12,16,14,.48), rgba(5,5,5,.58)); background-size:cover; background-position:center; background-repeat:no-repeat; color:var(--text-main); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+    body.light-mode .now-playing-screen { background:radial-gradient(ellipse at 22% 0%, rgba(30,215,96,.12), transparent 48%), linear-gradient(135deg, rgba(245,247,245,.42), rgba(235,235,235,.58)); }
+    body.light-mode .now-playing-art-panel { background:rgba(255,255,255,.48); }
     .now-playing-screen.hidden { display: none !important; }
-    .now-playing-screen:fullscreen { width: 100vw; height: 100vh; z-index: 2147483647; }
-    .now-playing-art-panel { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(18px, 3vh, 30px); position: relative; }
-    .now-playing-art { width: min(68vh, 100%); height: auto; max-height: 70vh; aspect-ratio: 1 / 1; flex: 0 0 auto; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid rgba(255,255,255,.2); border-radius: 18px; background: rgba(30,30,30,.72); box-shadow: 0 26px 80px rgba(0,0,0,.48); }
+    .now-playing-screen:fullscreen { width:100vw; height:100vh; z-index:2147483647; padding:clamp(20px,3vw,48px); }
+    .now-playing-art-panel { min-width:0; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(12px,2vh,22px); padding:clamp(18px,2.5vw,30px); position:relative; border:1px solid var(--divider); border-radius:18px; background:rgba(18,18,18,.34); box-shadow:0 20px 60px rgba(0,0,0,.18); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
+    .now-playing-art { width:min(100%,62vh); height:auto; max-height:calc(100% - 104px); aspect-ratio:1 / 1; flex:0 1 auto; min-width:0; min-height:0; display:flex; align-items:center; justify-content:center; overflow:hidden; border:1px solid rgba(255,255,255,.2); border-radius:18px; background:rgba(30,30,30,.72); box-shadow:0 26px 80px rgba(0,0,0,.36); }
     .now-playing-art img { display: block; width: 100%; height: 100%; min-width: 0; aspect-ratio: 1 / 1; object-fit: cover; flex: 0 0 100%; }
     body.light-mode .now-playing-art { background: rgba(255,255,255,.72); }
-    .now-playing-info { text-align: center; max-width: min(90%, 720px); }
-    .now-playing-info h2 { margin: 0 0 8px; font-size: clamp(24px, 3vw, 38px); font-weight: 800; letter-spacing: -.04em; }
-    .now-playing-info p { margin: 0; color: var(--text-sub); font-size: clamp(14px, 1.5vw, 18px); }
-    .now-playing-queue-panel { min-height: 0; overflow-y: auto; padding: clamp(18px, 2.5vw, 30px); border: 1px solid var(--divider); border-radius: 18px; background: rgba(18,18,18,.72); box-shadow: 0 20px 60px rgba(0,0,0,.2); backdrop-filter: blur(18px); }
-    body.light-mode .now-playing-queue-panel { background: rgba(255,255,255,.78); }
-    .now-playing-queue-panel h2 { margin: 0 0 18px; font-size: 20px; letter-spacing: -.02em; }
+    .now-playing-info { text-align:center; width:100%; max-width:min(100%,720px); min-width:0; }
+    .now-playing-info h2 { margin:0 0 8px; font-size:clamp(24px,3vw,38px); font-weight:800; letter-spacing:-.04em; overflow-wrap:anywhere; }
+    .now-playing-info p { margin:0; color:var(--text-sub); font-size:clamp(14px,1.5vw,18px); overflow-wrap:anywhere; }
+    .now-playing-queue-panel { min-width:0; min-height:0; height:100%; display:flex; flex-direction:column; overflow-y:auto; padding:clamp(18px,2.5vw,30px); border:1px solid var(--divider); border-radius:18px; background:rgba(18,18,18,.48); box-shadow:0 20px 60px rgba(0,0,0,.2); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
+    body.light-mode .now-playing-queue-panel { background:rgba(255,255,255,.68); }
+    .now-playing-queue-panel h2 { flex:0 0 auto; margin:0 0 18px; font-size:20px; letter-spacing:-.02em; }
     .now-playing-queue-list { display: flex; flex-direction: column; gap: 8px; }
     .now-playing-queue-item { display: flex; align-items: center; gap: 14px; padding: 11px; border: 1px solid transparent; border-radius: 12px; background: var(--bg-elevated); cursor: pointer; transition: transform .18s ease, background .18s ease, border-color .18s ease; }
     .now-playing-queue-item:hover { transform: translateY(-1px); border-color: var(--divider); background: var(--bg-hover); }
     .now-playing-queue-item.current { box-shadow: inset 3px 0 var(--accent); }
-    .now-playing-queue-item img { width: 44px; height: 44px; object-fit: cover; border-radius: 7px; }
+    .now-playing-queue-item img { width:44px; height:44px; object-fit:cover; border-radius:7px; flex:0 0 44px; }
     .now-playing-queue-item .queue-copy { flex: 1; min-width: 0; }
     .now-playing-queue-item strong, .now-playing-queue-item small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .now-playing-queue-item strong { font-size: 14px; }
     .now-playing-queue-item small { color: var(--text-sub); margin-top: 4px; }
-    .now-playing-controls { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px clamp(16px, 8vw, 120px); border: 1px solid var(--divider); border-radius: 18px; background: rgba(18,18,18,.82); box-shadow: 0 16px 50px rgba(0,0,0,.25); backdrop-filter: blur(20px); }
-    body.light-mode .now-playing-controls { background: rgba(255,255,255,.86); }
-    .now-playing-controls .pb-controls { transform: scale(1.12); }
+    .now-playing-controls { grid-column:1 / -1; justify-self:center; width:100%; max-width:1280px; min-width:0; display:flex; flex-direction:column; align-items:center; gap:10px; padding:14px clamp(16px,5vw,72px); border:1px solid var(--divider); border-radius:18px; background:rgba(18,18,18,.72); box-shadow:0 16px 50px rgba(0,0,0,.22); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); }
+    body.light-mode .now-playing-controls { background:rgba(255,255,255,.78); }
+    .now-playing-controls .pb-controls { transform:scale(1.06); }
     .now-playing-controls .timeline { max-width: 900px; height: 20px; }
     .now-playing-close { position: absolute; top: 18px; right: 18px; width: 42px; height: 42px; border: 1px solid var(--divider); border-radius: 50%; background: var(--bg-elevated); font-size: 26px; color: var(--text-sub); z-index: 2; }
     .now-playing-close:hover { color: var(--text-main); background: var(--bg-hover); }
-    @media (max-width: 700px) { .now-playing-screen { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(130px, .75fr) auto; gap: 12px; padding: 14px; overflow-y: auto; } .now-playing-art { width: min(36vh, 80vw); max-height: 38vh; } .now-playing-queue-panel { padding: 12px; } .now-playing-controls { padding: 12px 8px; } .now-playing-close { top: 12px; right: 12px; } }
+    @media (max-width:900px) and (min-width:701px) { .now-playing-screen { grid-template-columns:minmax(0,1.05fr) minmax(250px,.95fr); gap:18px; padding:22px; } .now-playing-art-panel, .now-playing-queue-panel { padding:16px; } .now-playing-art { width:min(100%,48vh); max-height:calc(100% - 100px); } }
+    @media (max-width:700px) { .now-playing-screen { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(110px,.7fr) auto; gap:12px; padding:14px; overflow-y:auto; } .now-playing-art-panel { padding:12px; gap:10px; } .now-playing-art { width:min(100%,38vh); max-height:calc(100% - 76px); } .now-playing-queue-panel { padding:12px; } .now-playing-controls { padding:12px 10px; gap:8px; } .now-playing-controls .pb-controls { transform:none; gap:4px; } .now-playing-close { top:12px; right:12px; } }
     #dropZone.drag-over { border-color: var(--accent) !important; color: var(--text-main) !important; background: rgba(30, 215, 96, 0.08); }
 
     @media (max-width: 1050px) {
@@ -472,25 +490,37 @@
 
                 <div>
                     <h3>Custom Background</h3>
+                    <div class="background-presets" role="group" aria-label="Background palettes">
+                        <button class="background-preset" type="button" data-preset="default" aria-pressed="false" onclick="applyBackgroundPreset('default')"><span class="background-swatch background-swatch-classic"></span><span class="background-preset-label">Classic</span></button>
+                        <button class="background-preset" type="button" data-preset="aurora" aria-pressed="false" onclick="applyBackgroundPreset('aurora')"><span class="background-swatch background-swatch-aurora"></span><span class="background-preset-label">Aurora</span></button>
+                        <button class="background-preset" type="button" data-preset="ocean" aria-pressed="false" onclick="applyBackgroundPreset('ocean')"><span class="background-swatch background-swatch-ocean"></span><span class="background-preset-label">Ocean</span></button>
+                        <button class="background-preset" type="button" data-preset="sunset" aria-pressed="false" onclick="applyBackgroundPreset('sunset')"><span class="background-swatch background-swatch-sunset"></span><span class="background-preset-label">Sunset</span></button>
+                        <button class="background-preset" type="button" data-preset="violet" aria-pressed="false" onclick="applyBackgroundPreset('violet')"><span class="background-swatch background-swatch-violet"></span><span class="background-preset-label">Violet</span></button>
+                        <button class="background-preset" type="button" data-preset="rose" aria-pressed="false" onclick="applyBackgroundPreset('rose')"><span class="background-swatch background-swatch-rose"></span><span class="background-preset-label">Rose</span></button>
+                        <button class="background-preset" type="button" data-preset="forest" aria-pressed="false" onclick="applyBackgroundPreset('forest')"><span class="background-swatch background-swatch-forest"></span><span class="background-preset-label">Forest</span></button>
+                        <button class="background-preset" type="button" data-preset="amber" aria-pressed="false" onclick="applyBackgroundPreset('amber')"><span class="background-swatch background-swatch-amber"></span><span class="background-preset-label">Amber</span></button>
+                        <button class="background-preset" type="button" data-preset="monochrome" aria-pressed="false" onclick="applyBackgroundPreset('monochrome')"><span class="background-swatch background-swatch-monochrome"></span><span class="background-preset-label">Monochrome</span></button>
+                    </div>
+                    <small style="display:block; color:var(--text-sub); margin-bottom:18px;">Pick a palette, then fine-tune the sliders below. Your uploaded image stays in place and blends with these colors.</small>
                     <div class="background-control-grid">
                         <div class="form-group">
                             <label for="bgHue">Background hue <span id="bgHueValue" style="margin-left:6px;">0°</span></label>
-                            <input type="range" id="bgHue" class="hue-range" min="0" max="360" value="0" aria-label="Background hue" oninput="updateSettings()">
+                            <input type="range" id="bgHue" class="hue-range" min="0" max="360" value="0" aria-label="Background hue" oninput="setCustomBackgroundPreset(); updateSettings()">
                             <small style="color:var(--text-sub);">Choose the tint color.</small>
                         </div>
                         <div class="form-group">
                             <label for="bgLight">Background tint strength <span id="bgLightValue" style="margin-left:6px;">Off</span></label>
-                            <input type="range" id="bgLight" min="0" max="100" value="0" aria-describedby="bgTintHelp" oninput="updateSettings()">
+                            <input type="range" id="bgLight" min="0" max="100" value="0" aria-describedby="bgTintHelp" oninput="setCustomBackgroundPreset(); updateSettings()">
                             <small id="bgTintHelp" style="color:var(--text-sub);">0 keeps the default background; increase to add a subtle hue tint.</small>
                         </div>
                         <div class="form-group">
                             <label for="bgGradientHue">Gradient second hue <span id="bgGradientHueValue" style="margin-left:6px;">210°</span></label>
-                            <input type="range" id="bgGradientHue" class="hue-range" min="0" max="360" value="210" aria-label="Second background gradient hue" oninput="updateSettings()">
+                            <input type="range" id="bgGradientHue" class="hue-range" min="0" max="360" value="210" aria-label="Second background gradient hue" oninput="setCustomBackgroundPreset(); updateSettings()">
                             <small style="color:var(--text-sub);">Choose the gradient’s second color.</small>
                         </div>
                         <div class="form-group">
                             <label for="bgGradientStrength">Gradient strength <span id="bgGradientStrengthValue" style="margin-left:6px;">0%</span></label>
-                            <input type="range" id="bgGradientStrength" min="0" max="100" value="0" aria-label="Background gradient strength" oninput="updateSettings()">
+                            <input type="range" id="bgGradientStrength" min="0" max="100" value="0" aria-label="Background gradient strength" oninput="setCustomBackgroundPreset(); updateSettings()">
                             <small style="color:var(--text-sub);">Increase to blend the two background hues.</small>
                         </div>
                     </div>
@@ -672,7 +702,6 @@
     <div class="pb-right">
         <button class="icon-btn" onclick="toggleNowPlaying()" title="Full-screen now playing" aria-label="Open full-screen player">⛶</button>
         <button class="icon-btn" id="ytToggleBtn" onclick="toggleYtUI()" title="Show or hide YouTube player">📺</button>
-        <button class="icon-btn" id="lyricsToggleBtn" onclick="openLyrics()" title="Open lyrics" aria-label="Open lyrics">♫</button>
         <button class="icon-btn" onclick="setSleepTimer()" title="Sleep timer">⏲</button>
         <div class="vol-container">
             <span style="color:var(--text-sub)">🔊</span>
@@ -789,7 +818,7 @@ document.addEventListener("DOMContentLoaded", function() {
 // --- 1. GLOBAL STATE & INIT ---
 const STATE = {
     songs: [], playlists: {}, history: [], playbackHistory: [], historyIndex: -1, queue: [], favorites: new Set(),
-    settings: { theme: 'dark', bgHue: 0, bgLight: 0, bgGradientHue: 210, bgGradientStrength: 0, bgImage: '', volume: 1, labs: { dynamicGlow: true, smartShuffle: true }, eq: { bass: 0, lowMid: 0, mid: 0, highMid: 0, treble: 0 }, eqPreset: 'custom', vis: 'bars', visColor: '#1ed760', visHue: null },
+    settings: { theme: 'dark', bgHue: 0, bgLight: 0, bgGradientHue: 210, bgGradientStrength: 0, bgImage: '', bgPreset: 'default', volume: 1, labs: { dynamicGlow: true, smartShuffle: true }, eq: { bass: 0, lowMid: 0, mid: 0, highMid: 0, treble: 0 }, eqPreset: 'custom', vis: 'bars', visColor: '#1ed760', visHue: null },
     currentView: 'home', currentFilter: '', activeId: null, playbackMode: 'none', selectedSongs: new Set(), youtubePlaylists: new Set(),
     queueIndex: -1, isPlaying: false, shuffleMode: 0, repeatMode: 0
 };
@@ -923,6 +952,10 @@ async function loadCoreData() {
                 labs: { ...STATE.settings.labs, ...(savedSettings.labs || {}) },
                 eq: { ...STATE.settings.eq, ...(savedSettings.eq || {}) }
             };
+            if (!Object.prototype.hasOwnProperty.call(savedSettings, 'bgPreset') &&
+                (Number(savedSettings.bgLight) > 0 || Number(savedSettings.bgGradientStrength) > 0 || savedSettings.bgImage)) {
+                STATE.settings.bgPreset = 'custom';
+            }
         }
     } catch(e) {}
 }
