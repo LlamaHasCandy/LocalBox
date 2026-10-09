@@ -145,8 +145,8 @@
 
     /* RIGHT PANEL (Queue/Playing) */
     .right-panel { width: 320px; min-width: 280px; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; z-index: 1; }
-    .large-art { width: 100%; aspect-ratio: 1; border-radius: 12px; background: var(--bg-active); box-shadow: 0 12px 40px rgba(0,0,0,0.5); overflow: hidden; display: flex; align-items: center; justify-content: center; position: relative; }
-    .large-art img { width: 100%; height: 100%; object-fit: cover; }
+    .large-art { width: 100%; height: auto; aspect-ratio: 1 / 1; flex: 0 0 auto; border-radius: 12px; background: var(--bg-active); box-shadow: 0 12px 40px rgba(0,0,0,0.5); overflow: hidden; display: flex; align-items: center; justify-content: center; position: relative; }
+    .large-art img { display: block; width: 100%; height: 100%; min-width: 0; aspect-ratio: 1 / 1; object-fit: cover; flex: 0 0 100%; }
     .large-art-fallback { font-size: 80px; color: var(--text-sub); }
     
     .rp-meta { text-align: center; }
@@ -185,6 +185,30 @@
 
     #visualizerCanvas { width: 80px; height: 32px; border-radius: 4px; }
     .vol-container { display: flex; align-items: center; gap: 8px; width: 120px; }
+
+    /* RIGHT-PANEL LYRICS PREVIEW */
+    .rp-detail { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:240px; }
+    .rp-detail-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+    .rp-tabs { display:flex; align-items:center; gap:3px; min-width:0; padding:3px; border-radius:9px; background:var(--bg-elevated); }
+    .rp-tab { color:var(--text-sub); padding:7px 10px; border-radius:6px; font-size:12px; font-weight:750; white-space:nowrap; transition:background .15s,color .15s; }
+    .rp-tab:hover { color:var(--text-main); background:var(--bg-hover); }
+    .rp-tab.active { color:var(--text-main); background:var(--bg-hover); box-shadow:inset 0 0 0 1px var(--divider); }
+    .rp-queue-actions { display:flex; align-items:center; gap:2px; }
+    #rpQueueView { min-width:0; }
+    #rpLyricsView { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:240px; }
+    #rpLyricsStatus { color:var(--text-sub); font-size:12px; line-height:1.5; min-height:28px; }
+    .rp-lyrics-content { min-height:240px; max-height:min(53vh, 520px); overflow:auto; overscroll-behavior:contain; scroll-behavior:smooth; padding:8px 4px 24px; border-radius:9px; }
+    .rp-lyrics-content .lyrics-line { text-align:left; font-size:18px; line-height:1.45; padding:12px 10px; color:var(--text-sub); }
+    .rp-lyrics-content .lyrics-line.active { color:var(--text-main); background:transparent; font-size:20px; transform:none; }
+    .rp-lyrics-content .lyrics-plain-line { text-align:left; color:var(--text-sub); font-size:14px; }
+    .rp-lyrics-content .lyrics-empty { text-align:left; padding:22px 10px; }
+    .rp-lyrics-actions { display:flex; gap:8px; margin-top:auto; }
+    .rp-lyrics-actions button { flex:1; min-height:38px; padding:8px 10px; white-space:nowrap; }
+    @media (max-width:1050px) {
+        .right-panel { width:210px; min-width:185px; padding:12px; gap:16px; }
+        .rp-tab { padding:6px 8px; }
+        .rp-lyrics-content { max-height:42vh; }
+    }
 
     /* CONTEXT MENU */
     .context-menu { position: fixed; background: var(--bg-elevated); border: 1px solid var(--divider); border-radius: 8px; box-shadow: 0 16px 32px rgba(0,0,0,0.5); padding: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 1000; min-width: 180px; opacity: 0; pointer-events: none; transition: opacity 0.1s; transform: scale(0.95); }
@@ -228,8 +252,8 @@
     .now-playing-screen.hidden { display: none !important; }
     .now-playing-screen:fullscreen { width: 100vw; height: 100vh; z-index: 2147483647; }
     .now-playing-art-panel { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(18px, 3vh, 30px); position: relative; }
-    .now-playing-art { width: min(68vh, 100%); height: auto; max-height: 70vh; aspect-ratio: 1 / 1; flex: 0 1 auto; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid rgba(255,255,255,.2); border-radius: 18px; background: rgba(30,30,30,.72); box-shadow: 0 26px 80px rgba(0,0,0,.48); }
-    .now-playing-art img { width: 100%; height: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+    .now-playing-art { width: min(68vh, 100%); height: auto; max-height: 70vh; aspect-ratio: 1 / 1; flex: 0 0 auto; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid rgba(255,255,255,.2); border-radius: 18px; background: rgba(30,30,30,.72); box-shadow: 0 26px 80px rgba(0,0,0,.48); }
+    .now-playing-art img { display: block; width: 100%; height: 100%; min-width: 0; aspect-ratio: 1 / 1; object-fit: cover; flex: 0 0 100%; }
     body.light-mode .now-playing-art { background: rgba(255,255,255,.72); }
     .now-playing-info { text-align: center; max-width: min(90%, 720px); }
     .now-playing-info h2 { margin: 0 0 8px; font-size: clamp(24px, 3vw, 38px); font-weight: 800; letter-spacing: -.04em; }
@@ -256,8 +280,7 @@
     #dropZone.drag-over { border-color: var(--accent) !important; color: var(--text-main) !important; background: rgba(30, 215, 96, 0.08); }
 
     @media (max-width: 1050px) {
-        .right-panel { width: 180px; min-width: 160px; padding: 14px; gap: 12px; }
-        .right-panel > div:last-child { display: none; }
+        .right-panel { width: 210px; min-width: 185px; padding: 12px; gap: 16px; }
         .large-art { border-radius: 10px; }
         .rp-title { font-size: 16px; }
         .sidebar { width: 230px; min-width: 210px; }
@@ -314,7 +337,7 @@
     /* LYRICS */
     .lyrics-overlay { position:fixed; inset:0; z-index:2200; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.78); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
     .lyrics-overlay.show { display:flex; }
-    .lyrics-dialog { width:min(760px, 100%); max-height:90vh; display:flex; flex-direction:column; overflow:hidden; background:var(--bg-panel); color:var(--text-main); border:1px solid var(--divider); border-radius:16px; box-shadow:0 24px 64px rgba(0,0,0,.6); }
+    .lyrics-dialog { width:min(1100px, 100%); height:min(900px, calc(100vh - 32px)); max-height:calc(100vh - 32px); display:flex; flex-direction:column; overflow:hidden; background:var(--bg-panel); color:var(--text-main); border:1px solid var(--divider); border-radius:16px; box-shadow:0 24px 64px rgba(0,0,0,.6); }
     .lyrics-header { display:flex; align-items:center; gap:14px; padding:18px 22px; border-bottom:1px solid var(--divider); }
     .lyrics-header h2 { margin:0; font-size:22px; flex:1; }
     .lyrics-close { color:var(--text-sub); font-size:26px; line-height:1; padding:3px 8px; border-radius:8px; }
@@ -326,7 +349,7 @@
     .lyrics-matches { display:flex; flex-direction:column; gap:4px; padding:0 18px 8px; max-height:120px; overflow:auto; }
     .lyrics-match { color:var(--text-sub); text-align:left; padding:8px 10px; border-radius:7px; background:var(--bg-elevated); font-size:12px; }
     .lyrics-match:hover, .lyrics-match.active { color:var(--text-main); background:var(--bg-hover); box-shadow:inset 3px 0 var(--accent); }
-    .lyrics-content { min-height:180px; overflow:auto; overscroll-behavior:contain; padding:12px clamp(14px, 4vw, 42px) 28px; text-align:center; border-top:1px solid var(--divider); }
+    .lyrics-content { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:12px clamp(14px, 4vw, 42px) 28px; text-align:center; border-top:1px solid var(--divider); }
     .lyrics-line { display:block; width:100%; border:0; color:var(--text-sub); text-align:center; white-space:pre-wrap; line-height:1.55; font-size:clamp(16px, 2vw, 21px); font-weight:600; padding:9px 6px; border-radius:9px; background:transparent; }
     .lyrics-line:disabled { cursor:default; }
     .lyrics-line:not(:disabled):hover { background:var(--bg-hover); color:var(--text-main); }
@@ -335,7 +358,7 @@
     .lyrics-empty { color:var(--text-sub); padding:34px 10px; line-height:1.6; }
     @media (max-width:600px) {
         .lyrics-overlay { padding:8px; }
-        .lyrics-dialog { max-height:94vh; }
+        .lyrics-dialog { width:100%; height:94vh; max-height:94vh; }
         .lyrics-header { padding:14px; }
         .lyrics-search { grid-template-columns:1fr; padding:12px 12px 6px; }
         .lyrics-status { padding-left:14px; padding-right:14px; }
@@ -588,15 +611,34 @@
             <canvas id="visualizerCanvas"></canvas>
         </div>
 
-        <div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <span style="font-weight:700; font-size:14px;">Up Next <small id="queueModeLabel" style="font-size:10px; color:var(--text-sub); font-weight:500;"></small></span>
-                <div style="display:flex; gap:8px;">
-                    <button class="icon-btn" style="padding:4px;" onclick="saveQueueAsPlaylist()" title="Save Queue">💾</button>
-                    <button class="icon-btn" style="padding:4px;" onclick="clearQueue()" title="Clear Queue">🗑</button>
+        <div class="rp-detail">
+            <div class="rp-detail-header">
+                <div class="rp-tabs" role="tablist" aria-label="Right sidebar panel">
+                    <button id="rpQueueTab" class="rp-tab active" type="button" role="tab" aria-selected="true" onclick="setRightPanelTab('queue')">Up Next</button>
+                    <button id="rpLyricsTab" class="rp-tab" type="button" role="tab" aria-selected="false" onclick="setRightPanelTab('lyrics')">Lyrics</button>
+                </div>
+                <div id="rpQueueActions" class="rp-queue-actions">
+                    <button class="icon-btn" style="padding:4px;" onclick="saveQueueAsPlaylist()" title="Save Queue" aria-label="Save queue as playlist">💾</button>
+                    <button class="icon-btn" style="padding:4px;" onclick="clearQueue()" title="Clear Queue" aria-label="Clear queue">🗑</button>
                 </div>
             </div>
-            <div id="rightQueue" class="queue-container"></div>
+            <div id="rpQueueView" role="tabpanel" aria-labelledby="rpQueueTab">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                    <span style="font-size:11px; color:var(--text-sub); font-weight:700; letter-spacing:.08em;">COMING UP</span>
+                    <small id="queueModeLabel" style="font-size:10px; color:var(--text-sub); font-weight:500;"></small>
+                </div>
+                <div id="rightQueue" class="queue-container"></div>
+            </div>
+            <section id="rpLyricsView" class="hidden" role="tabpanel" aria-labelledby="rpLyricsTab" aria-label="Lyrics preview">
+                <div id="rpLyricsStatus" role="status" aria-live="polite">Play a song to preview its lyrics here.</div>
+                <div id="rpLyricsContent" class="rp-lyrics-content">
+                    <div class="lyrics-empty">Your lyrics preview will appear here, synced to the song.</div>
+                </div>
+                <div class="rp-lyrics-actions">
+                    <button class="nav-btn" type="button" style="width:auto; background:var(--bg-elevated);" onclick="openLyrics()">Search lyrics</button>
+                    <button class="btn-solid" type="button" onclick="openLyrics()" title="Open the larger lyrics view">⛶ Full screen</button>
+                </div>
+            </section>
         </div>
     </aside>
 </div>
@@ -1715,6 +1757,11 @@ function lyricsStatus(message, isError) {
     const status = document.getElementById('lyricsStatus');
     status.textContent = message;
     status.style.color = isError ? 'var(--danger)' : 'var(--text-sub)';
+    const previewStatus = document.getElementById('rpLyricsStatus');
+    if (previewStatus) {
+        previewStatus.textContent = message;
+        previewStatus.style.color = isError ? 'var(--danger)' : 'var(--text-sub)';
+    }
 }
 function lyricsContentMessage(message) {
     const content = document.getElementById('lyricsContent');
@@ -1727,6 +1774,7 @@ function lyricsContentMessage(message) {
     lyricsActiveLines = [];
     lyricsLineNodes = [];
     lyricsActiveLineIndex = -1;
+    syncSidebarLyricsFromModal();
 }
 function activeLyricsSong() {
     return STATE.songs.find(song => song.id === STATE.activeId) || null;
@@ -1890,6 +1938,7 @@ function renderLyricsRecord(record) {
             content.appendChild(button);
             lyricsLineNodes.push(button);
         });
+        syncSidebarLyricsFromModal();
         lyricsStatus('Synchronized lyrics · ' + title + ' — ' + artist + (lyricsCanSeek() ? ' · Select a line to jump' : ''), false);
         updateLyricsHighlight(currentLyricsTime());
         return;
@@ -1902,6 +1951,7 @@ function renderLyricsRecord(record) {
             content.appendChild(paragraph);
         });
         lyricsStatus('Plain lyrics · not synchronized · ' + title + ' — ' + artist, false);
+        syncSidebarLyricsFromModal();
     }
 }
 function currentLyricsTime() {
@@ -1910,20 +1960,60 @@ function currentLyricsTime() {
     if (STATE.playbackMode === 'youtube' && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') return ytPlayer.getCurrentTime() || 0;
     return 0;
 }
+let sidebarLyricsLineNodes = [];
+function syncSidebarLyricsFromModal() {
+    const source = document.getElementById('lyricsContent');
+    const target = document.getElementById('rpLyricsContent');
+    if (!source || !target) return;
+    target.replaceChildren(...Array.from(source.childNodes).map(node => node.cloneNode(true)));
+    sidebarLyricsLineNodes = Array.from(target.querySelectorAll('.lyrics-line'));
+    sidebarLyricsLineNodes.forEach((button, index) => {
+        const line = lyricsActiveLines[index];
+        if (!line) { button.disabled = true; return; }
+        button.disabled = !lyricsCanSeek();
+        button.title = lyricsCanSeek() ? 'Jump to ' + formatTime(line.time) : 'Synchronized lyrics';
+        button.addEventListener('click', () => seekToLyricsTime(line.time));
+    });
+    const activeSong = activeLyricsSong();
+    if (lyricsCurrentRecord && activeSong && !lyricsRecordMatchesActiveSong(lyricsCurrentRecord)) {
+        target.replaceChildren();
+        const note = document.createElement('div');
+        note.className = 'lyrics-empty';
+        note.textContent = 'These search results are for another track. Open the larger lyrics view to review them.';
+        target.appendChild(note);
+        sidebarLyricsLineNodes = [];
+        return;
+    }
+    if (lyricsActiveLineIndex >= 0 && sidebarLyricsLineNodes[lyricsActiveLineIndex]) {
+        sidebarLyricsLineNodes[lyricsActiveLineIndex].classList.add('active');
+    }
+}
 function updateLyricsHighlight(currentTime) {
     const modal = document.getElementById('lyricsModal');
-    if (!modal || !modal.classList.contains('show') || !lyricsActiveLines.length || !lyricsRecordMatchesActiveSong(lyricsCurrentRecord)) return;
+    const modalVisible = !!(modal && modal.classList.contains('show'));
+    const preview = document.getElementById('rpLyricsView');
+    const previewVisible = !!(preview && !preview.classList.contains('hidden'));
+    if ((!modalVisible && !previewVisible) || !lyricsActiveLines.length || !lyricsRecordMatchesActiveSong(lyricsCurrentRecord)) return;
     let nextIndex = -1;
     for (let i = 0; i < lyricsActiveLines.length; i++) {
         if (lyricsActiveLines[i].time <= currentTime) nextIndex = i;
         else break;
     }
     if (nextIndex === lyricsActiveLineIndex) return;
-    if (lyricsActiveLineIndex >= 0 && lyricsLineNodes[lyricsActiveLineIndex]) lyricsLineNodes[lyricsActiveLineIndex].classList.remove('active');
+    if (lyricsActiveLineIndex >= 0) {
+        if (lyricsLineNodes[lyricsActiveLineIndex]) lyricsLineNodes[lyricsActiveLineIndex].classList.remove('active');
+        if (sidebarLyricsLineNodes[lyricsActiveLineIndex]) sidebarLyricsLineNodes[lyricsActiveLineIndex].classList.remove('active');
+    }
     lyricsActiveLineIndex = nextIndex;
-    if (nextIndex >= 0 && lyricsLineNodes[nextIndex]) {
-        lyricsLineNodes[nextIndex].classList.add('active');
-        lyricsLineNodes[nextIndex].scrollIntoView({ block: 'nearest' });
+    if (nextIndex >= 0) {
+        if (lyricsLineNodes[nextIndex]) {
+            lyricsLineNodes[nextIndex].classList.add('active');
+            if (modalVisible) lyricsLineNodes[nextIndex].scrollIntoView({ block: 'nearest' });
+        }
+        if (sidebarLyricsLineNodes[nextIndex]) {
+            sidebarLyricsLineNodes[nextIndex].classList.add('active');
+            if (previewVisible) sidebarLyricsLineNodes[nextIndex].scrollIntoView({ block: 'nearest' });
+        }
     }
 }
 async function loadLyricsForActiveSong(song) {
@@ -1975,9 +2065,34 @@ async function loadLyricsForActiveSong(song) {
 }
 function refreshLyricsForActiveTrack() {
     const modal = document.getElementById('lyricsModal');
+    const preview = document.getElementById('rpLyricsView');
+    const previewVisible = !!(preview && !preview.classList.contains('hidden'));
     const song = activeLyricsSong();
-    if (modal && modal.classList.contains('show') && song) loadLyricsForActiveSong(song);
+    if (((modal && modal.classList.contains('show')) || previewVisible) && song) loadLyricsForActiveSong(song);
 }
+window.setRightPanelTab = function(tab) {
+    const showLyrics = tab === 'lyrics';
+    const queueTab = document.getElementById('rpQueueTab');
+    const lyricsTab = document.getElementById('rpLyricsTab');
+    const queueView = document.getElementById('rpQueueView');
+    const lyricsView = document.getElementById('rpLyricsView');
+    const queueActions = document.getElementById('rpQueueActions');
+    queueTab.classList.toggle('active', !showLyrics);
+    queueTab.setAttribute('aria-selected', String(!showLyrics));
+    lyricsTab.classList.toggle('active', showLyrics);
+    lyricsTab.setAttribute('aria-selected', String(showLyrics));
+    queueView.classList.toggle('hidden', showLyrics);
+    lyricsView.classList.toggle('hidden', !showLyrics);
+    queueActions.classList.toggle('hidden', showLyrics);
+    if (showLyrics) {
+        const song = activeLyricsSong();
+        if (song) loadLyricsForActiveSong(song);
+        else {
+            lyricsContentMessage('Start playing a song to preview its lyrics here.');
+            lyricsStatus('No track is currently playing.', false);
+        }
+    }
+};
 window.openLyrics = function() {
     document.getElementById('lyricsModal').classList.add('show');
     const song = activeLyricsSong();
@@ -2861,7 +2976,6 @@ async function fetchArtworkAsync(song, el, triggerGlow = false) {
     if(url) {
         const img = document.createElement('img');
         img.alt = `${getMeta(song).album || getMeta(song).title} cover art`;
-        img.crossOrigin = 'anonymous';
         img.src = url;
         img.onload = () => { if (triggerGlow && el.dataset.songId === requestedId) window.extractColor(img); };
         img.onerror = () => {
