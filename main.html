@@ -1555,6 +1555,7 @@ window.toggleNowPlaying = function(forceOpen) {
     const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : screen.classList.contains('hidden');
     screen.classList.toggle('hidden', !shouldOpen);
     if (shouldOpen) {
+        syncNowPlayingBackground();
         renderNowPlayingQueue();
         if (STATE.activeId) {
             const song = STATE.songs.find(item => item.id === STATE.activeId);
@@ -2207,8 +2208,11 @@ window.toggleYtUI = function() {
 };
 
 window.setSleepTimer = function() {
-    const minutes = Number(prompt('Stop playback in how many minutes? Enter 0 to cancel.', '30'));
-    if (!Number.isFinite(minutes) || minutes < 0) return;
+    const input = prompt('Stop playback in how many minutes? Enter 0 to cancel.', '30');
+    if (input === null) return;
+    if (!input.trim()) return showToast('Enter a number of minutes, or 0 to cancel.', true);
+    const minutes = Number(input);
+    if (!Number.isFinite(minutes) || minutes < 0) return showToast('Enter a valid number of minutes.', true);
     if (sleepTimerId) { clearTimeout(sleepTimerId); sleepTimerId = null; }
     if (minutes === 0) return showToast('Sleep timer cancelled');
     sleepTimerId = setTimeout(() => {
@@ -2329,31 +2333,96 @@ document.getElementById('bgImageFileInput').addEventListener('change', function(
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = function(event) {
+    reader.onerror = function() { showToast('Could not read that background image.', true); };
+    reader.onload = function() {
         const img = new Image();
+        img.onerror = function() { showToast('That background image could not be opened.', true); };
         img.onload = function() {
             const canvas = document.createElement('canvas');
             let width = img.width, height = img.height;
-            const maxDim = 1200; 
+            const maxDim = 1200;
             if (width > maxDim || height > maxDim) {
-                if (width > height) { height = Math.round((height * maxDim) / width); width = maxDim; } 
+                if (width > height) { height = Math.round((height * maxDim) / width); width = maxDim; }
                 else { width = Math.round((width * maxDim) / height); height = maxDim; }
             }
             canvas.width = width; canvas.height = height;
             const ctx = canvas.getContext('2d');
+            if (!ctx) { showToast('Could not process that background image.', true); return; }
             ctx.drawImage(img, 0, 0, width, height);
             try {
                 STATE.settings.bgImage = canvas.toDataURL('image/jpeg', 0.6);
                 persistState(); applySettingsStyle();
-            } catch (err) { showToast("Image is too large to save.", true); }
+            } catch (err) { showToast('Image is too large to save.', true); }
         };
-        img.src = event.target.result;
+        img.src = reader.result;
     };
     reader.readAsDataURL(file);
-    e.target.value = "";
+    e.target.value = '';
 });
 
 window.clearBackgroundImage = function() { STATE.settings.bgImage = ""; persistState(); applySettingsStyle(); };
+
+
+const BACKGROUND_PRESETS = {
+    default: { hue: 0, light: 0, gradientHue: 210, strength: 0 },
+    aurora: { hue: 155, light: 26, gradientHue: 260, strength: 82 },
+    ocean: { hue: 195, light: 24, gradientHue: 224, strength: 82 },
+    sunset: { hue: 22, light: 28, gradientHue: 310, strength: 82 },
+    violet: { hue: 268, light: 23, gradientHue: 202, strength: 78 },
+    rose: { hue: 340, light: 24, gradientHue: 286, strength: 72 },
+    forest: { hue: 132, light: 25, gradientHue: 52, strength: 72 },
+    amber: { hue: 38, light: 26, gradientHue: 350, strength: 74 },
+    monochrome: { hue: 220, light: 10, gradientHue: 0, strength: 45 }
+};
+function syncBackgroundPresetButtons() {
+    const current = STATE.settings.bgPreset || 'default';
+    document.querySelectorAll('.background-preset').forEach(button => {
+        const active = button.dataset.preset === current;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+    });
+}
+window.setCustomBackgroundPreset = function() {
+    STATE.settings.bgPreset = 'custom';
+    syncBackgroundPresetButtons();
+};
+window.applyBackgroundPreset = function(name) {
+    const preset = BACKGROUND_PRESETS[name];
+    if (!preset) return;
+    STATE.settings.bgPreset = name;
+    document.getElementById('bgHue').value = preset.hue;
+    document.getElementById('bgLight').value = preset.light;
+    document.getElementById('bgGradientHue').value = preset.gradientHue;
+    document.getElementById('bgGradientStrength').value = preset.strength;
+    window.updateSettings();
+    syncBackgroundPresetButtons();
+};
+function syncNowPlayingBackground() {
+    const screen = document.getElementById('nowPlayingScreen');
+    if (!screen || !document.body) return;
+    if (!document.body.classList.contains('custom-bg')) {
+        screen.style.backgroundImage = '';
+        screen.style.backgroundColor = '';
+        screen.style.backgroundSize = '';
+        screen.style.backgroundPosition = '';
+        screen.style.backgroundRepeat = '';
+        screen.style.backgroundAttachment = '';
+        return;
+    }
+    const style = window.getComputedStyle(document.body);
+    const sourceImage = style.backgroundImage && style.backgroundImage !== 'none'
+        ? style.backgroundImage
+        : 'linear-gradient(135deg, transparent, transparent)';
+    const overlay = STATE.settings.theme === 'light'
+        ? 'linear-gradient(135deg, rgba(255,255,255,.24), rgba(255,255,255,.40))'
+        : 'linear-gradient(135deg, rgba(4,7,12,.28), rgba(4,7,12,.48))';
+    screen.style.backgroundImage = overlay + ', ' + sourceImage;
+    screen.style.backgroundColor = style.backgroundColor;
+    screen.style.backgroundSize = 'cover';
+    screen.style.backgroundPosition = 'center';
+    screen.style.backgroundRepeat = 'no-repeat';
+    screen.style.backgroundAttachment = 'fixed';
+}
 
 window.updateSettings = function() {
     STATE.settings.theme = document.getElementById('themeSelect').value;
@@ -2412,6 +2481,8 @@ function applySettingsStyle() {
         document.body.style.backgroundImage = gradientStrength > 0 ? gradient : 'none';
     }
     document.body.classList.toggle('custom-bg', hasCustomBackground);
+    syncNowPlayingBackground();
+    syncBackgroundPresetButtons();
 }
 
 function colorToHue(color) {
@@ -2455,6 +2526,75 @@ function renderSettings() {
     const tintEnd = STATE.settings.theme === 'light' ? 72 : 25;
     document.getElementById('bgLight').style.background = `linear-gradient(to right, var(--bg-elevated), hsl(${STATE.settings.bgHue}, 45%, ${tintEnd}%))`;
 }
+
+window.exportSettings = function() {
+    try {
+        const payload = { format: 'localbox-settings', version: 1, exportedAt: new Date().toISOString(), settings: STATE.settings };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'localbox_settings.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('Settings exported');
+    } catch (error) {
+        console.error(error);
+        showToast('Could not export settings.', true);
+    }
+};
+document.getElementById('settingsImport').addEventListener('change', async event => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    try {
+        if (file.size > 12 * 1024 * 1024) throw new Error('Settings file is too large.');
+        const payload = JSON.parse(await file.text());
+        const imported = payload && payload.format === 'localbox-settings' ? payload.settings : payload;
+        if (!imported || typeof imported !== 'object' || Array.isArray(imported)) throw new Error('This is not a LocalBox settings file.');
+        if (!['theme','bgHue','bgLight','bgGradientHue','bgGradientStrength','bgImage','bgPreset','volume','labs','eq','eqPreset','vis','visColor','visHue'].some(key => Object.prototype.hasOwnProperty.call(imported, key))) {
+            throw new Error('No recognized LocalBox settings were found.');
+        }
+        const next = {
+            ...STATE.settings,
+            ...imported,
+            labs: {...STATE.settings.labs, ...(imported.labs && typeof imported.labs === 'object' && !Array.isArray(imported.labs) ? imported.labs : {})},
+            eq: {...STATE.settings.eq, ...(imported.eq && typeof imported.eq === 'object' && !Array.isArray(imported.eq) ? imported.eq : {})}
+        };
+        next.theme = ['dark','light'].includes(next.theme) ? next.theme : 'dark';
+        next.volume = Number.isFinite(Number(next.volume)) ? Math.max(0, Math.min(1, Number(next.volume))) : 1;
+        next.bgHue = Number.isFinite(Number(next.bgHue)) ? Math.max(0, Math.min(360, Number(next.bgHue))) : 0;
+        next.bgLight = Number.isFinite(Number(next.bgLight)) ? Math.max(0, Math.min(100, Number(next.bgLight))) : 0;
+        next.bgGradientHue = Number.isFinite(Number(next.bgGradientHue)) ? Math.max(0, Math.min(360, Number(next.bgGradientHue))) : 210;
+        next.bgGradientStrength = Number.isFinite(Number(next.bgGradientStrength)) ? Math.max(0, Math.min(100, Number(next.bgGradientStrength))) : 0;
+        next.bgPreset = (Object.prototype.hasOwnProperty.call(BACKGROUND_PRESETS, next.bgPreset) || next.bgPreset === 'custom') ? next.bgPreset : 'custom';
+        next.bgImage = typeof next.bgImage === 'string' && next.bgImage.length <= 10 * 1024 * 1024 && /^data:image\/(?:jpeg|png|webp|gif);base64,/i.test(next.bgImage) ? next.bgImage : '';
+        next.labs.dynamicGlow = Boolean(next.labs.dynamicGlow);
+        next.labs.smartShuffle = Boolean(next.labs.smartShuffle);
+        ['bass','lowMid','mid','highMid','treble'].forEach(key => {
+            const value = Number(next.eq[key]);
+            next.eq[key] = Number.isFinite(value) ? Math.max(-15, Math.min(15, value)) : 0;
+        });
+        next.eqPreset = ['custom','vocals','bass','extraBass','extremeBass','deadlyBass'].includes(next.eqPreset) ? next.eqPreset : 'custom';
+        next.vis = ['bars','mirror','wave','pulse','radial','dots'].includes(next.vis) ? next.vis : 'bars';
+        next.visHue = Number.isFinite(Number(next.visHue)) ? Math.max(0, Math.min(360, Number(next.visHue))) : colorToHue(next.visColor);
+        next.visColor = 'hsl(' + next.visHue + ', 85%, 55%)';
+        STATE.settings = next;
+        persistState();
+        document.getElementById('volSlider').value = next.volume;
+        document.getElementById('localAudio').volume = next.volume;
+        document.getElementById('localVideo').volume = next.volume;
+        if (ytPlayer && typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(next.volume * 100);
+        applyEQ();
+        applySettingsStyle();
+        if (STATE.currentView === 'settings') renderSettings();
+        showToast('Settings imported');
+    } catch (error) {
+        console.error('Settings import failed:', error);
+        showToast(error.message || 'Could not import settings.', true);
+    } finally {
+        event.target.value = '';
+    }
+});
 
 window.hardResetDB = function() {
     if(!confirm("WARNING: This will wipe all data. Are you sure?")) return;
