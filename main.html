@@ -2930,6 +2930,136 @@ document.getElementById('backupImport').addEventListener('change', event => {
     event.target.value = '';
 });
 
+// Read common embedded music tags without uploading or rewriting the audio file.
+function decodeAudioTagText(bytes, encodingByte) {
+    const payload = bytes.subarray(1);
+    const label = encodingByte === 1 ? 'utf-16' : encodingByte === 2 ? 'utf-16be' : encodingByte === 3 ? 'utf-8' : 'windows-1252';
+    let value = '';
+    try { value = new TextDecoder(label).decode(payload); }
+    catch (_) { try { value = new TextDecoder('utf-8').decode(payload); } catch (_) {} }
+    return value.split('\0').map(part => part.trim()).filter(Boolean).join('; ').trim();
+}
+function decodeLegacyTagText(bytes) {
+    return new TextDecoder('windows-1252').decode(bytes).replace(/\0/g, '').trim();
+}
+function parseVorbisComments(bytes, result) {
+    let raw = '';
+    try { raw = new TextDecoder('utf-8').decode(bytes); } catch (_) { return; }
+    const keys = [
+        ['title', /(?:^|\0)TITLE=([^\0\r\n]+)/i],
+        ['artist', /(?:^|\0)ARTIST=([^\0\r\n]+)/i],
+        ['album', /(?:^|\0)ALBUM=([^\0\r\n]+)/i]
+    ];
+    keys.forEach(([key, pattern]) => {
+        if (result[key]) return;
+        const match = raw.match(pattern);
+        if (match && match[1]) result[key] = match[1].trim();
+    });
+}
+async function readEmbeddedAudioTags(file) {
+    const result = { title: '', artist: '', album: '', albumArtist: '' };
+    if (!file || typeof file.slice !== 'function') return result;
+    try {
+        const head = new Uint8Array(await file.slice(0, Math.min(file.size, 10)).arrayBuffer());
+        const startsWith = text => text.split('').every((char, i) => head[i] === char.charCodeAt(0));
+        if (head.length >= 10 && startsWith('ID3')) {
+            const version = head[3], flags = head[5];
+            const tagSize = (head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9];
+            if (version >= 2 && version <= 4 && tagSize > 0) {
+                const body = new Uint8Array(await file.slice(10, 10 + Math.min(tagSize, 8 * 1024 * 1024, Math.max(0, file.size - 10))).arrayBuffer());
+                const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
+                let offset = 0;
+                if ((flags & 0x40) && version >= 3 && body.length >= 4) {
+                    const extendedSize = version === 4
+                        ? ((body[0] & 0x7f) << 21) | ((body[1] & 0x7f) << 14) | ((body[2] & 0x7f) << 7) | (body[3] & 0x7f)
+                        : view.getUint32(0, false);
+                    offset = version === 4 ? extendedSize : 4 + extendedSize;
+                }
+                const frameHeader = version === 2 ? 6 : 10;
+                while (offset + frameHeader <= body.length) {
+                    let frameId = '';
+                    const idLength = version === 2 ? 3 : 4;
+                    for (let i = 0; i < idLength; i++) frameId += String.fromCharCode(body[offset + i] || 0);
+                    if (!frameId.trim() || /[^A-Z0-9]/.test(frameId)) break;
+                    let frameSize = 0;
+                    if (version === 2) frameSize = (body[offset + 3] << 16) | (body[offset + 4] << 8) | body[offset + 5];
+                    else if (version === 4) frameSize = ((body[offset + 4] & 0x7f) << 21) | ((body[offset + 5] & 0x7f) << 14) | ((body[offset + 6] & 0x7f) << 7) | (body[offset + 7] & 0x7f);
+                    else frameSize = view.getUint32(offset + 4, false);
+                    if (!frameSize || frameSize > body.length - offset - frameHeader) break;
+                    const frameStart = offset + frameHeader;
+                    const textBytes = body.subarray(frameStart, frameStart + frameSize);
+                    const fields = version === 2
+                        ? { TT2: 'title', TP1: 'artist', TAL: 'album', TP2: 'albumArtist' }
+                        : { TIT2: 'title', TPE1: 'artist', TALB: 'album', TPE2: 'albumArtist' };
+                    const key = fields[frameId];
+                    if (key && textBytes.length > 1) {
+                        const value = decodeAudioTagText(textBytes, textBytes[0]);
+                        if (value && !result[key]) result[key] = value;
+                    }
+                    offset += frameHeader + frameSize;
+                }
+                if (!result.artist && result.albumArtist) result.artist = result.albumArtist;
+            }
+        } else if (head.length >= 4 && startsWith('fLaC')) {
+            let cursor = 4;
+            const bytes = new Uint8Array(await file.slice(0, Math.min(file.size, 4 * 1024 * 1024)).arrayBuffer());
+            while (cursor + 4 <= bytes.length) {
+                const blockHeader = bytes[cursor];
+                const blockType = blockHeader & 0x7f;
+                const blockSize = (bytes[cursor + 1] << 16) | (bytes[cursor + 2] << 8) | bytes[cursor + 3];
+                cursor += 4;
+                if (cursor + blockSize > bytes.length) break;
+                if (blockType === 4) { parseVorbisComments(bytes.subarray(cursor, cursor + blockSize), result); break; }
+                cursor += blockSize;
+                if (blockHeader & 0x80) break;
+            }
+        } else if (head.length >= 4 && startsWith('OggS')) {
+            const bytes = new Uint8Array(await file.slice(0, Math.min(file.size, 2 * 1024 * 1024)).arrayBuffer());
+            parseVorbisComments(bytes, result);
+        } else if (head.length >= 12 && startsWith('RIFF')) {
+            const bytes = new Uint8Array(await file.slice(0, Math.min(file.size, 2 * 1024 * 1024)).arrayBuffer());
+            const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+            for (let i = 12; i + 8 <= bytes.length;) {
+                const id = String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
+                const size = view.getUint32(i + 4, true);
+                const start = i + 8, end = Math.min(bytes.length, start + size);
+                if (end <= start) break;
+                if (id === 'LIST' && end - start >= 4 && String.fromCharCode(...bytes.subarray(start, start + 4)) === 'INFO') {
+                    for (let p = start + 4; p + 8 <= end;) {
+                        const subId = String.fromCharCode(bytes[p], bytes[p + 1], bytes[p + 2], bytes[p + 3]);
+                        const subSize = view.getUint32(p + 4, true);
+                        const subStart = p + 8, subEnd = Math.min(end, subStart + subSize);
+                        const value = decodeLegacyTagText(bytes.subarray(subStart, subEnd));
+                        if (subId === 'INAM' && !result.title) result.title = value;
+                        if (subId === 'IART' && !result.artist) result.artist = value;
+                        if (subId === 'IPRD' && !result.album) result.album = value;
+                        p = subEnd + (subSize % 2);
+                    }
+                    break;
+                }
+                i = end + (size % 2);
+            }
+        }
+    } catch (error) {
+        console.debug('Could not read embedded audio tags:', error);
+    }
+    try {
+        if (file.size >= 128) {
+            const bytes = new Uint8Array(await file.slice(file.size - 128).arrayBuffer());
+            if (String.fromCharCode(...bytes.subarray(0, 3)) === 'TAG') {
+                if (!result.title) result.title = decodeLegacyTagText(bytes.subarray(3, 33));
+                if (!result.artist) result.artist = decodeLegacyTagText(bytes.subarray(33, 63));
+                if (!result.album) result.album = decodeLegacyTagText(bytes.subarray(63, 93));
+            }
+        }
+    } catch (_) {}
+    return {
+        title: String(result.title || '').replace(/\0/g, '').trim(),
+        artist: String(result.artist || '').replace(/\0/g, '').trim(),
+        album: String(result.album || '').replace(/\0/g, '').trim()
+    };
+}
+
 // Minimal ID3 APIC extraction
 async function extractID3Async(file) {
     return new Promise(res => {
@@ -3160,31 +3290,162 @@ window.saveMetadata = async function() {
     }
 };
 
+function metadataValueIsMissing(value) {
+    const clean = String(value || '').trim();
+    return !clean || /^(local audio|local video|youtube|unknown|unknown artist|n\/a)$/i.test(clean);
+}
+function getLocalAudioDuration(file) {
+    return new Promise(resolve => {
+        let url = '';
+        let done = false;
+        const media = document.createElement('audio');
+        media.preload = 'metadata';
+        const finish = value => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            media.removeAttribute('src');
+            try { media.load(); } catch (_) {}
+            if (url) URL.revokeObjectURL(url);
+            resolve(Number.isFinite(value) && value > 0 && value < 3600 ? value : NaN);
+        };
+        const timer = setTimeout(() => finish(NaN), 2500);
+        media.addEventListener('loadedmetadata', () => finish(media.duration), { once: true });
+        media.addEventListener('error', () => finish(NaN), { once: true });
+        try {
+            url = URL.createObjectURL(file);
+            media.src = url;
+            media.load();
+        } catch (_) { finish(NaN); }
+    });
+}
+function rankImportedMetadataRecords(records, title, artist, album, duration) {
+    const wantedTitle = lyricsNormalize(title);
+    let exact = (Array.isArray(records) ? records : []).filter(record =>
+        lyricsNormalize(record.trackName || record.name) === wantedTitle &&
+        (record.artistName || record.albumName)
+    );
+    const wantedArtist = metadataValueIsMissing(artist) ? '' : lyricsNormalize(artist);
+    if (wantedArtist) {
+        exact = exact.filter(record => {
+            const candidate = lyricsNormalize(record.artistName);
+            return candidate === wantedArtist || candidate.includes(wantedArtist) || wantedArtist.includes(candidate);
+        });
+    }
+    const distinctArtists = new Set(exact.map(record => lyricsNormalize(record.artistName)).filter(Boolean));
+    if (!exact.length) return null;
+    if (!wantedArtist && !(Number.isFinite(duration) && duration > 0) && distinctArtists.size > 1) return null;
+    exact.sort((a, b) => {
+        const score = record => {
+            let value = 100;
+            if (wantedArtist) value += lyricsNormalize(record.artistName) === wantedArtist ? 100 : 30;
+            if (!metadataValueIsMissing(album)) value += lyricsNormalize(record.albumName) === lyricsNormalize(album) ? 30 : 0;
+            if (Number.isFinite(duration) && duration > 0 && Number.isFinite(Number(record.duration)) && Number(record.duration) > 0) {
+                value += Math.max(-100, 50 - Math.abs(Number(record.duration) - duration) * 2);
+            }
+            return value;
+        };
+        return score(b) - score(a);
+    });
+    const best = exact[0];
+    if (!wantedArtist && Number.isFinite(duration) && duration > 0 && Number.isFinite(Number(best.duration)) && Math.abs(Number(best.duration) - duration) > 45) return null;
+    return best;
+}
+async function enrichImportedMetadata(songs) {
+    const candidates = songs.filter(song => !song.isVideo && !song.isYouTube &&
+        (metadataValueIsMissing(song.customMeta?.artist) || metadataValueIsMissing(song.customMeta?.album)));
+    if (!candidates.length) return;
+    showToast(`Finding missing artist/album details for \${candidates.length} track\${candidates.length === 1 ? '' : 's'}…`);
+    let updatedCount = 0;
+    let rateLimited = false;
+    for (let index = 0; index < candidates.length; index++) {
+        const song = candidates[index];
+        const current = song.customMeta || { id: song.id, title: '', artist: '', album: '' };
+        const rawArtist = metadataValueIsMissing(current.artist) ? '' : current.artist;
+        const rawAlbum = metadataValueIsMissing(current.album) ? '' : current.album;
+        const title = current.title || song.name || '';
+        if (!title) continue;
+        try {
+            const duration = await getLocalAudioDuration(song.file);
+            const records = await queryLRCLIB(title, rawArtist, rawAlbum, duration);
+            const match = rankImportedMetadataRecords(records, title, rawArtist, rawAlbum, duration);
+            if (match) {
+                const next = {
+                    id: song.id,
+                    title: current.title || '',
+                    artist: rawArtist || match.artistName || '',
+                    album: rawAlbum || match.albumName || ''
+                };
+                if (next.artist || next.album) {
+                    await dbTx('meta', 'readwrite', store => store.put(next));
+                    song.customMeta = {...current, ...next};
+                    updatedCount++;
+                }
+            }
+        } catch (error) {
+            console.debug('Metadata lookup skipped for', title, error);
+            if (/rate-limiting/i.test(error.message || '')) { rateLimited = true; break; }
+        }
+        if (index < candidates.length - 1) await new Promise(resolve => setTimeout(resolve, 750));
+    }
+    if (updatedCount) {
+        window.nav(STATE.currentView, STATE.currentFilter);
+        showToast(`Found artist/album details for \${updatedCount} of \${candidates.length} tracks\${rateLimited ? ' before rate limiting' : ''}.`);
+    } else {
+        showToast(rateLimited ? 'Metadata lookup was rate-limited. Try importing again later.' : 'No reliable artist/album matches were found online.');
+    }
+}
+
 // --- 8. UPLOAD & YOUTUBE ---
 async function importAudioFiles(fileList) {
     const files = Array.from(fileList || []).filter(f => f.type.startsWith('audio/') || f.type === 'video/mp4' || /\.(mp3|wav|ogg|flac|m4a|aac|mp4)$/i.test(f.name));
     if(!files.length) return showToast("No valid audio files", true);
 
     let added = 0;
+    const addedSongs = [];
     for(const f of files) {
-        if(STATE.songs.some(s => s.name === f.name.replace(/\.[^/.]+$/, "") && s.size === f.size)) continue;
-        const song = { id: createID(), name: cleanSpotdownTitle(f.name.replace(/\.[^/.]+$/, "")), filename: f.name, type: f.type, isVideo: f.type === 'video/mp4' || /\.mp4$/i.test(f.name), size: f.size, file: f, dateAdded: Date.now() };
+        const filenameTitle = cleanSpotdownTitle(f.name.replace(/\.[^/.]+$/, ""));
+        if(STATE.songs.some(s => s.size === f.size && (s.filename === f.name || s.name === filenameTitle))) continue;
+        const isVideo = f.type === 'video/mp4' || /\.mp4$/i.test(f.name);
+        let tags = {title:'', artist:'', album:''};
+        if (!isVideo) tags = await readEmbeddedAudioTags(f);
+        const trackTitle = cleanSpotdownTitle(tags.title || filenameTitle);
+        const song = {
+            id: createID(), name: trackTitle, filename: f.name, type: f.type,
+            isVideo, size: f.size, file: f, dateAdded: Date.now()
+        };
+        const tagMeta = {
+            id: song.id,
+            title: tags.title ? trackTitle : '',
+            artist: tags.artist || '',
+            album: tags.album || ''
+        };
+        const hasEmbeddedMetadata = !!(tagMeta.title || tagMeta.artist || tagMeta.album);
+        if (hasEmbeddedMetadata) song.customMeta = tagMeta;
         try {
-            await dbTx('songs', 'readwrite', s => s.put(song));
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(['songs', 'meta'], 'readwrite');
+                tx.objectStore('songs').put(song);
+                if (hasEmbeddedMetadata) tx.objectStore('meta').put(tagMeta);
+                tx.oncomplete = resolve;
+                tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not save imported track'));
+            });
             STATE.songs.unshift(song);
+            addedSongs.push(song);
             added++;
         } catch(err) {
-            showToast(`Could not import ${f.name}`, true);
+            console.error('Import failed:', f.name, err);
+            showToast(`Could not import \${f.name}`, true);
         }
     }
     if(added > 0) {
         window.nav(STATE.currentView, STATE.currentFilter);
-        showToast(`Imported ${added} tracks`);
+        showToast(`Imported \${added} tracks\${addedSongs.some(song => !song.isVideo && (metadataValueIsMissing(song.customMeta?.artist) || metadataValueIsMissing(song.customMeta?.album))) ? ' · checking artist/album details…' : ''}`);
+        void enrichImportedMetadata(addedSongs);
     } else if(files.length > 0) {
         showToast("No new tracks were added", true);
     }
 }
-
 document.getElementById('fileUpload').addEventListener('change', e => {
     if(e.target.files.length) importAudioFiles(e.target.files);
     e.target.value = "";
