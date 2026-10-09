@@ -310,6 +310,39 @@
     .google-btn svg { width:18px; height:18px; }
     .cloud-note { padding:12px 14px; border-radius:10px; background:var(--bg-hover); color:var(--text-sub); font-size:12px; line-height:1.5; }
 
+
+    /* LYRICS */
+    .lyrics-overlay { position:fixed; inset:0; z-index:2200; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.78); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+    .lyrics-overlay.show { display:flex; }
+    .lyrics-dialog { width:min(760px, 100%); max-height:90vh; display:flex; flex-direction:column; overflow:hidden; background:var(--bg-panel); color:var(--text-main); border:1px solid var(--divider); border-radius:16px; box-shadow:0 24px 64px rgba(0,0,0,.6); }
+    .lyrics-header { display:flex; align-items:center; gap:14px; padding:18px 22px; border-bottom:1px solid var(--divider); }
+    .lyrics-header h2 { margin:0; font-size:22px; flex:1; }
+    .lyrics-close { color:var(--text-sub); font-size:26px; line-height:1; padding:3px 8px; border-radius:8px; }
+    .lyrics-close:hover { color:var(--text-main); background:var(--bg-hover); }
+    .lyrics-search { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:8px; padding:14px 18px 8px; }
+    .lyrics-search input { min-width:0; width:100%; padding:10px 12px; color:var(--text-main); background:var(--bg-elevated); border:1px solid var(--divider); border-radius:8px; }
+    .lyrics-search input:focus { border-color:var(--accent); }
+    .lyrics-status { padding:4px 22px 10px; color:var(--text-sub); font-size:12px; min-height:28px; }
+    .lyrics-matches { display:flex; flex-direction:column; gap:4px; padding:0 18px 8px; max-height:120px; overflow:auto; }
+    .lyrics-match { color:var(--text-sub); text-align:left; padding:8px 10px; border-radius:7px; background:var(--bg-elevated); font-size:12px; }
+    .lyrics-match:hover, .lyrics-match.active { color:var(--text-main); background:var(--bg-hover); box-shadow:inset 3px 0 var(--accent); }
+    .lyrics-content { min-height:180px; overflow:auto; overscroll-behavior:contain; padding:12px clamp(14px, 4vw, 42px) 28px; text-align:center; border-top:1px solid var(--divider); }
+    .lyrics-line { display:block; width:100%; border:0; color:var(--text-sub); text-align:center; white-space:pre-wrap; line-height:1.55; font-size:clamp(16px, 2vw, 21px); font-weight:600; padding:9px 6px; border-radius:9px; background:transparent; }
+    .lyrics-line:disabled { cursor:default; }
+    .lyrics-line:not(:disabled):hover { background:var(--bg-hover); color:var(--text-main); }
+    .lyrics-line.active { color:var(--accent); font-weight:800; transform:scale(1.015); }
+    .lyrics-plain-line { color:var(--text-main); white-space:pre-wrap; line-height:1.65; font-size:16px; margin:0 0 12px; }
+    .lyrics-empty { color:var(--text-sub); padding:34px 10px; line-height:1.6; }
+    @media (max-width:600px) {
+        .lyrics-overlay { padding:8px; }
+        .lyrics-dialog { max-height:94vh; }
+        .lyrics-header { padding:14px; }
+        .lyrics-search { grid-template-columns:1fr; padding:12px 12px 6px; }
+        .lyrics-status { padding-left:14px; padding-right:14px; }
+        .lyrics-matches { padding-left:12px; padding-right:12px; }
+        .lyrics-content { padding:12px 10px 22px; }
+    }
+
 </style>
 </head>
 <body data-mode="local">
@@ -597,6 +630,7 @@
     <div class="pb-right">
         <button class="icon-btn" onclick="toggleNowPlaying()" title="Full-screen now playing" aria-label="Open full-screen player">⛶</button>
         <button class="icon-btn" id="ytToggleBtn" onclick="toggleYtUI()" title="Show or hide YouTube player">📺</button>
+        <button class="icon-btn" id="lyricsToggleBtn" onclick="openLyrics()" title="Open lyrics" aria-label="Open lyrics">♫</button>
         <button class="icon-btn" onclick="setSleepTimer()" title="Sleep timer">⏲</button>
         <div class="vol-container">
             <span style="color:var(--text-sub)">🔊</span>
@@ -637,6 +671,25 @@
 </div>
 <div id="ytEngine"></div>
 <audio id="localAudio" crossorigin="anonymous"></audio>
+
+
+<!-- LYRICS MODAL -->
+<div id="lyricsModal" class="lyrics-overlay" role="dialog" aria-modal="true" aria-labelledby="lyricsHeading" onclick="if(event.target===this)closeLyrics()">
+    <div class="lyrics-dialog">
+        <div class="lyrics-header">
+            <h2 id="lyricsHeading">Lyrics</h2>
+            <button class="lyrics-close" type="button" onclick="closeLyrics()" aria-label="Close lyrics">×</button>
+        </div>
+        <form class="lyrics-search" onsubmit="event.preventDefault();searchLyricsManually();">
+            <input id="lyricsTrackInput" type="search" placeholder="Song title" aria-label="Song title" autocomplete="off">
+            <input id="lyricsArtistInput" type="search" placeholder="Artist (optional)" aria-label="Artist" autocomplete="off">
+            <button class="btn-solid" type="submit">Search</button>
+        </form>
+        <div id="lyricsStatus" class="lyrics-status" role="status" aria-live="polite">Open Lyrics while a song is playing to look it up.</div>
+        <div id="lyricsMatches" class="lyrics-matches"></div>
+        <div id="lyricsContent" class="lyrics-content"><div class="lyrics-empty">Lyrics will appear here. Internet access is required to look them up.</div></div>
+    </div>
+</div>
 
 <!-- CONTEXT MENU -->
 <div id="contextMenu" class="context-menu"></div>
@@ -1385,6 +1438,7 @@ async function playActiveIndex(skipHistory = false) {
         }
     }
     if (requestId !== playRequestId) return;
+    refreshLyricsForActiveTrack();
     updatePlayStateUI();
     renderTrackList(STATE.currentView === 'home' ? STATE.songs : (STATE.currentView === 'favorites' ? STATE.songs.filter(s=>STATE.favorites.has(s.id)) : STATE.songs));
     renderRightQueue();
@@ -1642,7 +1696,345 @@ function updateTimeline(curr, dur) {
     document.getElementById('fullTimeCurrent').textContent = formatTime(curr);
     document.getElementById('fullTimeTotal').textContent = formatTime(dur);
     document.getElementById('fullProgressSlider').value = value;
+    updateLyricsHighlight(curr);
 }
+
+
+
+// --- LYRICS (LRCLIB) ---
+const lyricsCache = new Map();
+let lyricsRequestToken = 0;
+let lyricsCurrentSongId = null;
+let lyricsCurrentRecord = null;
+let lyricsActiveLines = [];
+let lyricsLineNodes = [];
+let lyricsActiveLineIndex = -1;
+let lyricsSearchMatches = [];
+
+function lyricsStatus(message, isError) {
+    const status = document.getElementById('lyricsStatus');
+    status.textContent = message;
+    status.style.color = isError ? 'var(--danger)' : 'var(--text-sub)';
+}
+function lyricsContentMessage(message) {
+    const content = document.getElementById('lyricsContent');
+    content.innerHTML = '';
+    const empty = document.createElement('div');
+    empty.className = 'lyrics-empty';
+    empty.textContent = message;
+    content.appendChild(empty);
+    lyricsCurrentRecord = null;
+    lyricsActiveLines = [];
+    lyricsLineNodes = [];
+    lyricsActiveLineIndex = -1;
+}
+function activeLyricsSong() {
+    return STATE.songs.find(song => song.id === STATE.activeId) || null;
+}
+function lyricsNormalize(value) {
+    return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function lyricsArtistIsKnown(artist) {
+    const value = lyricsNormalize(artist);
+    return !!value && !['local audio', 'local video', 'youtube', 'unknown', ''].includes(value);
+}
+function lyricsRecordMatchesActiveSong(record) {
+    const song = activeLyricsSong();
+    if (!song || !record) return false;
+    const meta = getMeta(song);
+    const wantedTitle = lyricsNormalize(meta.title);
+    const foundTitle = lyricsNormalize(record.trackName || record.name);
+    if (!wantedTitle || !foundTitle || !(wantedTitle === foundTitle || wantedTitle.includes(foundTitle) || foundTitle.includes(wantedTitle))) return false;
+    if (lyricsArtistIsKnown(meta.artist)) {
+        const wantedArtist = lyricsNormalize(meta.artist);
+        const foundArtist = lyricsNormalize(record.artistName);
+        if (foundArtist && wantedArtist !== foundArtist && !wantedArtist.includes(foundArtist) && !foundArtist.includes(wantedArtist)) return false;
+    }
+    return true;
+}
+function lyricsRequestOptions() {
+    return { headers: { 'X-User-Agent': 'LocalBox Music v8.1 (https://github.com/LlamaHasCandy/LocalBox)' } };
+}
+async function fetchLyricsJSON(url) {
+    const response = await fetch(url, lyricsRequestOptions());
+    if (response.status === 429) {
+        const retryAfter = response.headers.get('Retry-After');
+        throw new Error('LRCLIB is rate-limiting requests.' + (retryAfter ? ' Try again in ' + retryAfter + ' seconds.' : ' Please try again later.'));
+    }
+    return response;
+}
+async function queryLRCLIB(trackTitle, trackArtist, albumName, duration) {
+    const knownArtist = lyricsArtistIsKnown(trackArtist);
+    if (knownArtist && Number.isFinite(duration) && duration > 0 && duration <= 3600) {
+        const exact = new URLSearchParams();
+        exact.set('track_name', trackTitle);
+        exact.set('artist_name', trackArtist);
+        if (albumName) exact.set('album_name', albumName);
+        exact.set('duration', String(Math.round(duration)));
+        const exactResponse = await fetchLyricsJSON('https://lrclib.net/api/get?' + exact.toString());
+        if (exactResponse.ok) return [await exactResponse.json()];
+        if (exactResponse.status >= 500) throw new Error('LRCLIB is temporarily unavailable (HTTP ' + exactResponse.status + ').');
+    }
+    const params = new URLSearchParams();
+    params.set('track_name', trackTitle);
+    if (knownArtist) params.set('artist_name', trackArtist);
+    if (albumName) params.set('album_name', albumName);
+    const response = await fetchLyricsJSON('https://lrclib.net/api/search?' + params.toString());
+    if (!response.ok) throw new Error('Lyrics lookup failed (HTTP ' + response.status + ').');
+    const records = await response.json();
+    return Array.isArray(records) ? records : [];
+}
+function lyricsScore(record, title, artist, album) {
+    const resultTitle = lyricsNormalize(record.trackName || record.name);
+    const wantedTitle = lyricsNormalize(title);
+    const resultArtist = lyricsNormalize(record.artistName);
+    const wantedArtist = lyricsArtistIsKnown(artist) ? lyricsNormalize(artist) : '';
+    const resultAlbum = lyricsNormalize(record.albumName);
+    const wantedAlbum = lyricsNormalize(album);
+    let score = 0;
+    if (resultTitle === wantedTitle) score += 100;
+    else if (resultTitle && wantedTitle && (resultTitle.includes(wantedTitle) || wantedTitle.includes(resultTitle))) score += 35;
+    if (wantedArtist && resultArtist === wantedArtist) score += 70;
+    else if (wantedArtist && resultArtist && (resultArtist.includes(wantedArtist) || wantedArtist.includes(resultArtist))) score += 30;
+    if (wantedAlbum && resultAlbum === wantedAlbum) score += 12;
+    if (record.syncedLyrics) score += 5;
+    if (record.plainLyrics) score += 2;
+    return score;
+}
+function rankLyricsRecords(records, title, artist, album) {
+    return records.slice().sort((a, b) => lyricsScore(b, title, artist, album) - lyricsScore(a, title, artist, album));
+}
+function renderLyricsMatches(records) {
+    const container = document.getElementById('lyricsMatches');
+    container.innerHTML = '';
+    lyricsSearchMatches = records.slice(0, 8);
+    if (lyricsSearchMatches.length < 2) return;
+    lyricsSearchMatches.forEach(record => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'lyrics-match';
+        button.textContent = (record.trackName || record.name || 'Unknown title') + ' — ' + (record.artistName || 'Unknown artist');
+        button.addEventListener('click', () => chooseLyricsMatch(record, button));
+        container.appendChild(button);
+    });
+}
+function chooseLyricsMatch(record, button) {
+    document.querySelectorAll('.lyrics-match').forEach(item => item.classList.remove('active'));
+    if (button) button.classList.add('active');
+    const song = activeLyricsSong();
+    if (song && lyricsRecordMatchesActiveSong(record)) lyricsCache.set(song.id, record);
+    renderLyricsRecord(record);
+}
+function lyricsCanSeek() {
+    if (!lyricsRecordMatchesActiveSong(lyricsCurrentRecord)) return false;
+    if (STATE.playbackMode === 'local') return Number.isFinite(document.getElementById('localAudio').duration);
+    if (STATE.playbackMode === 'video') return Number.isFinite(document.getElementById('localVideo').duration);
+    return STATE.playbackMode === 'youtube' && !!ytPlayer && typeof ytPlayer.seekTo === 'function';
+}
+function seekToLyricsTime(seconds) {
+    if (!lyricsCanSeek()) return;
+    if (STATE.playbackMode === 'local') document.getElementById('localAudio').currentTime = seconds;
+    else if (STATE.playbackMode === 'video') document.getElementById('localVideo').currentTime = seconds;
+    else if (STATE.playbackMode === 'youtube' && ytPlayer) ytPlayer.seekTo(seconds, true);
+}
+function renderLyricsRecord(record) {
+    lyricsCurrentRecord = record;
+    lyricsActiveLines = [];
+    lyricsLineNodes = [];
+    lyricsActiveLineIndex = -1;
+    const content = document.getElementById('lyricsContent');
+    content.innerHTML = '';
+    if (!record) {
+        lyricsContentMessage('No lyrics record was selected.');
+        return;
+    }
+    const title = record.trackName || record.name || 'Unknown title';
+    const artist = record.artistName || 'Unknown artist';
+    const syncedText = typeof record.syncedLyrics === 'string' ? record.syncedLyrics.trim() : '';
+    const plainText = typeof record.plainLyrics === 'string' ? record.plainLyrics.trim() : '';
+    if (record.instrumental || (!syncedText && !plainText)) {
+        lyricsStatus(record.instrumental ? 'LRCLIB marks this track as instrumental.' : 'A match was found, but it has no readable lyrics.', false);
+        lyricsContentMessage('No lyrics are available for ' + title + '.');
+        lyricsCurrentRecord = record;
+        return;
+    }
+    const syncedLines = [];
+    if (syncedText) {
+        syncedText.split(/\r?\n/).forEach(rawLine => {
+            const timePattern = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+            const timestamps = [];
+            let match;
+            while ((match = timePattern.exec(rawLine)) !== null) {
+                const fraction = match[3] || '';
+                const secondsFraction = fraction ? Number(fraction) / Math.pow(10, fraction.length) : 0;
+                timestamps.push(Number(match[1]) * 60 + Number(match[2]) + secondsFraction);
+            }
+            const lyricText = rawLine.replace(/\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]/g, '').trim();
+            timestamps.forEach(time => {
+                if (lyricText) syncedLines.push({ time: time, text: lyricText });
+            });
+        });
+    }
+    if (syncedLines.length) {
+        syncedLines.sort((a, b) => a.time - b.time);
+        lyricsActiveLines = syncedLines;
+        syncedLines.forEach((line, index) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'lyrics-line';
+            button.textContent = line.text;
+            button.disabled = !lyricsCanSeek();
+            button.title = lyricsCanSeek() ? 'Jump to ' + formatTime(line.time) : 'Synchronized lyrics';
+            button.setAttribute('aria-label', 'Lyric at ' + formatTime(line.time) + ': ' + line.text);
+            button.addEventListener('click', () => seekToLyricsTime(line.time));
+            content.appendChild(button);
+            lyricsLineNodes.push(button);
+        });
+        lyricsStatus('Synchronized lyrics · ' + title + ' — ' + artist + (lyricsCanSeek() ? ' · Select a line to jump' : ''), false);
+        updateLyricsHighlight(currentLyricsTime());
+        return;
+    }
+    if (plainText) {
+        plainText.split(/\r?\n/).forEach(line => {
+            const paragraph = document.createElement('div');
+            paragraph.className = 'lyrics-plain-line';
+            paragraph.textContent = line || ' ';
+            content.appendChild(paragraph);
+        });
+        lyricsStatus('Plain lyrics · not synchronized · ' + title + ' — ' + artist, false);
+    }
+}
+function currentLyricsTime() {
+    if (STATE.playbackMode === 'local') return document.getElementById('localAudio').currentTime || 0;
+    if (STATE.playbackMode === 'video') return document.getElementById('localVideo').currentTime || 0;
+    if (STATE.playbackMode === 'youtube' && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') return ytPlayer.getCurrentTime() || 0;
+    return 0;
+}
+function updateLyricsHighlight(currentTime) {
+    const modal = document.getElementById('lyricsModal');
+    if (!modal || !modal.classList.contains('show') || !lyricsActiveLines.length || !lyricsRecordMatchesActiveSong(lyricsCurrentRecord)) return;
+    let nextIndex = -1;
+    for (let i = 0; i < lyricsActiveLines.length; i++) {
+        if (lyricsActiveLines[i].time <= currentTime) nextIndex = i;
+        else break;
+    }
+    if (nextIndex === lyricsActiveLineIndex) return;
+    if (lyricsActiveLineIndex >= 0 && lyricsLineNodes[lyricsActiveLineIndex]) lyricsLineNodes[lyricsActiveLineIndex].classList.remove('active');
+    lyricsActiveLineIndex = nextIndex;
+    if (nextIndex >= 0 && lyricsLineNodes[nextIndex]) {
+        lyricsLineNodes[nextIndex].classList.add('active');
+        lyricsLineNodes[nextIndex].scrollIntoView({ block: 'nearest' });
+    }
+}
+async function loadLyricsForActiveSong(song) {
+    const token = ++lyricsRequestToken;
+    lyricsCurrentSongId = song.id;
+    const meta = getMeta(song);
+    document.getElementById('lyricsTrackInput').value = meta.title || '';
+    document.getElementById('lyricsArtistInput').value = lyricsArtistIsKnown(meta.artist) ? meta.artist : '';
+    document.getElementById('lyricsMatches').innerHTML = '';
+    lyricsContentMessage('Looking for lyrics…');
+    lyricsStatus('Searching LRCLIB for ' + meta.title + '…', false);
+    if (lyricsCache.has(song.id)) {
+        const cached = lyricsCache.get(song.id);
+        if (cached) renderLyricsRecord(cached);
+        else {
+            lyricsStatus('No automatic match was found. Check the title or artist and search again.', false);
+            lyricsContentMessage('Try correcting the song title or entering the artist.');
+        }
+        return;
+    }
+    let duration = NaN;
+    if (STATE.activeId === song.id) {
+        if (STATE.playbackMode === 'local') duration = document.getElementById('localAudio').duration;
+        else if (STATE.playbackMode === 'video') duration = document.getElementById('localVideo').duration;
+        else if (STATE.playbackMode === 'youtube' && ytPlayer && typeof ytPlayer.getDuration === 'function') duration = ytPlayer.getDuration();
+    }
+    try {
+        const matches = rankLyricsRecords(await queryLRCLIB(meta.title, meta.artist, meta.album, duration), meta.title, meta.artist, meta.album);
+        if (token !== lyricsRequestToken) return;
+        if (!matches.length) {
+            lyricsCache.set(song.id, null);
+            lyricsStatus('No lyrics found automatically. Check the details or use Search.', false);
+            lyricsContentMessage('LRCLIB did not return a match for ' + meta.title + '.');
+            return;
+        }
+        lyricsCache.set(song.id, matches[0]);
+        renderLyricsMatches(matches);
+        if (matches.length > 1) {
+            const firstButton = document.querySelector('.lyrics-match');
+            if (firstButton) firstButton.classList.add('active');
+        }
+        renderLyricsRecord(matches[0]);
+    } catch (error) {
+        if (token !== lyricsRequestToken) return;
+        console.error('Lyrics lookup failed:', error);
+        lyricsStatus(error.message || 'Lyrics lookup failed. Try again.', true);
+        lyricsContentMessage('Could not reach LRCLIB. Check your internet connection and try Search again.');
+    }
+}
+function refreshLyricsForActiveTrack() {
+    const modal = document.getElementById('lyricsModal');
+    const song = activeLyricsSong();
+    if (modal && modal.classList.contains('show') && song) loadLyricsForActiveSong(song);
+}
+window.openLyrics = function() {
+    document.getElementById('lyricsModal').classList.add('show');
+    const song = activeLyricsSong();
+    if (!song) {
+        document.getElementById('lyricsTrackInput').value = '';
+        document.getElementById('lyricsArtistInput').value = '';
+        document.getElementById('lyricsMatches').innerHTML = '';
+        lyricsStatus('Choose a track first, or enter a title and artist to search.', false);
+        lyricsContentMessage('No track is currently playing. You can still search manually above.');
+        document.getElementById('lyricsTrackInput').focus();
+        return;
+    }
+    loadLyricsForActiveSong(song);
+};
+window.closeLyrics = function() {
+    document.getElementById('lyricsModal').classList.remove('show');
+};
+window.searchLyricsManually = async function() {
+    const title = document.getElementById('lyricsTrackInput').value.trim();
+    const artist = document.getElementById('lyricsArtistInput').value.trim();
+    if (!title) {
+        lyricsStatus('Enter a song title first.', true);
+        return;
+    }
+    const token = ++lyricsRequestToken;
+    lyricsContentMessage('Searching…');
+    lyricsStatus('Searching LRCLIB…', false);
+    document.getElementById('lyricsMatches').innerHTML = '';
+    try {
+        const matches = rankLyricsRecords(await queryLRCLIB(title, artist, '', NaN), title, artist, NaN);
+        if (token !== lyricsRequestToken) return;
+        if (!matches.length) {
+            lyricsStatus('No lyrics found. Try a different title or artist.', false);
+            lyricsContentMessage('No LRCLIB results for ' + title + '.');
+            const song = activeLyricsSong();
+            if (song && lyricsRecordMatchesActiveSong({ trackName: title, artistName: artist })) lyricsCache.set(song.id, null);
+            return;
+        }
+        renderLyricsMatches(matches);
+        renderLyricsRecord(matches[0]);
+        const song = activeLyricsSong();
+        if (song && lyricsRecordMatchesActiveSong(matches[0])) lyricsCache.set(song.id, matches[0]);
+        if (matches.length > 1) {
+            const firstButton = document.querySelector('.lyrics-match');
+            if (firstButton) firstButton.classList.add('active');
+        }
+    } catch (error) {
+        if (token !== lyricsRequestToken) return;
+        console.error('Manual lyrics search failed:', error);
+        lyricsStatus(error.message || 'Lyrics search failed.', true);
+        lyricsContentMessage('Could not reach LRCLIB. Check your internet connection and try again.');
+    }
+}
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && document.getElementById('lyricsModal').classList.contains('show')) window.closeLyrics();
+});
+
 
 document.getElementById('progressSlider').addEventListener('input', e => {
     const f = e.target.value / 100;
