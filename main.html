@@ -582,6 +582,8 @@
                         <input type="file" id="settingsImport" accept="application/json,.json" class="hidden">
                     </div>
                     <small style="display:block; margin:10px 0; color:var(--text-sub);">Library backups are ZIP files and include your local audio/video. In private/incognito browsing, browser storage is temporary; download a backup to keep your data between sessions.</small>
+                    <button class="nav-btn" style="width:auto; background:var(--bg-elevated);" onclick="restoreLatestRecoveryCheckpoint()">Restore previous recovery checkpoint</button>
+                    <small style="display:block; margin:8px 0 12px; color:var(--text-sub);">Restores are protected with local recovery checkpoints. These can use significant browser storage; ZIP exports remain your portable backups.</small>
                     <button class="nav-btn" style="width:auto; background:var(--danger); color:#fff;" onclick="hardResetDB()">Wipe All Data</button>
                 </div>
 
@@ -1161,6 +1163,22 @@ async function rollbackRecoveryCheckpoint(checkpointId) {
     });
     restoreLocalKeys(checkpoint.localState);
 }
+window.restoreLatestRecoveryCheckpoint = async function() {
+    try {
+        const saved = await dbTx('recovery', 'readonly', store => store.getAll());
+        const latest = (saved || []).sort((a, b) => b.createdAt - a.createdAt)[0];
+        if (!latest) return showToast('No recovery checkpoint has been saved yet.', true);
+        if (!confirm(`Restore the library and settings from the recovery checkpoint dated ${new Date(latest.createdAt).toLocaleString()}? Current data will first receive its own checkpoint.`)) return;
+        // The undo operation is itself undoable: keep a checkpoint of current data.
+        await commitSongsWithRecovery([], 'before-manual-recovery', false);
+        await rollbackRecoveryCheckpoint(latest.id);
+        location.reload();
+    } catch (error) {
+        console.error('Recovery checkpoint restoration failed:', error);
+        showToast('Could not restore recovery checkpoint: ' + error.message, true);
+    }
+};
+
 // --- DATA PROTECTION HELPERS END ---
 
 // --- 3. UI ENGINE ---
