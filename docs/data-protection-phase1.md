@@ -16,11 +16,29 @@ Branch: `pixel/localbox-data-protection-20261119`. This document describes web-a
 
 The `LocalBoxMusic` IndexedDB schema increases from version 1 to 2 to add a `recovery` object store. Before a cloud or ZIP restore commits, one IndexedDB transaction reads the original `songs` and `meta`, writes the recovery checkpoint, then makes the new `songs`/`meta` changes. A quota error or aborted transaction preserves the original IndexedDB contents.
 
-A checkpoint includes the prior media Blobs, metadata, and relevant LocalStorage values. After IndexedDB commit, LocalStorage state is written separately with best-effort rollback. Browser APIs do not permit an atomic transaction across LocalStorage and IndexedDB.
+A checkpoint includes the prior media Blobs, metadata, and relevant LocalStorage values. After the IndexedDB commit, LocalStorage state is written separately. Browser APIs do not permit an atomic transaction across LocalStorage and IndexedDB.
+
+### Interrupted LocalStorage writes
+
+- The IndexedDB restore transaction also writes the reserved `__localbox_pending_restore__` marker, pointing to the pre-restore checkpoint.
+- Once the LocalStorage state has been written, the marker is deleted. The user sees a successful restore only after these steps.
+- If LocalStorage cannot be written, LocalBox attempts immediate rollback of the IndexedDB songs/metadata and every LocalStorage key. Failures are logged and surfaced, not suppressed.
+- If a crash or persistent LocalStorage failure interrupts rollback, the marker remains. On next launch **before legacy migration and normal library loading**, LocalBox restores the pre-operation IndexedDB and LocalStorage data and clears the marker only after successful recovery.
+- If browser storage remains unwritable on the next launch, startup aborts and the checkpoint is retained. Free browser storage and reload; do not wipe the origin as a workaround. The user may still need to export a backup from another healthy profile.
+
+This is crash recovery, not a cross-API atomic transaction; it follows a **rollback-to-pre-operation** policy rather than silently finishing an incomplete restore.
+
+### Recovery retention and storage estimates
 
 The Settings screen adds **Restore previous recovery checkpoint**. It first records another checkpoint of the current library and then restores the previous snapshot. This is a local recovery mechanism, **not** a portable cloud backup or replacement for a ZIP export.
 
-**Storage caveat:** checkpoints include media and may be large. Browsers can reject restores if insufficient storage is available to preserve an undo copy. No automatic checkpoint pruning is implemented in this PR; the retention/cleanup policy should be decided before widespread release.
+- **Retention:** Keep at most **three** most recent successful recovery checkpoints. Older checkpoints are pruned inside the *same IndexedDB transaction* that adds a new checkpoint. If the new transaction aborts, earlier checkpoints are not pruned.
+- **Protected marker:** The pending-recovery marker is excluded from ordinary retention counts; an unresolved marker blocks new restores.
+- **Estimated logical bytes:** Sum Blob sizes + serialized song metadata + metadata store + saved LocalStorage strings, kept in `estimatedLogicalBytes` alongside `mediaBytes` and `metadataBytes` per checkpoint.
+- **Actual browser storage:** `navigator.storage.estimate().usage` is measured before and after checkpoints in Chromium and Firefox acceptance tests. This includes other storage for the same origin and need not equal the logical estimate. IndexedDB engines may deduplicate Blob backing files or add storage overhead.
+- **Quota behavior:** Checkpoint creation may require substantial space. If it fails, the restore is aborted and existing music is preserved. This PR deliberately does **not** fall back to an unprotected restore.
+
+**Release limitation:** The three-checkpoint retention rule is a starting policy for Patch/Newsy review. No manual list/delete UI or cross-provider backup versioning is included. Users should export and verify ZIP backups before significant changes.
 
 ## ZIP safety
 
@@ -47,7 +65,9 @@ Use a **disposable browser profile**, test media, and a throwaway cloud-save fil
 node --test tests/*.test.mjs
 ```
 
-Uses Node 22 built-ins and no npm dependencies. CI runs on push to the feature branch and on PR updates.
+Node regression tests use Node 22 built-ins with no npm dependencies. CI also installs Playwright and runs `node tests/browser-acceptance.mjs` against Chromium and Firefox in clean, disposable contexts. Browser suites use intercepted Google Drive API requests and fake userinfo; they **do not** authenticate to an actual Google account.
+
+Browser acceptance measures disk usage using `navigator.storage.estimate().usage` and includes migration conflicts/relaunch, local audio import, ZIP backup, cloud v1 metadata round-trip, and recovery undo.
 
 ## Intentionally deferred
 
