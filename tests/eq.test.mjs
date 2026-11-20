@@ -176,7 +176,7 @@ test('bypass and preamp are applied by Web Audio node, not simulated by volume s
 });
 
 test('EQ settings are saved with existing LocalBox settings rather than a new origin-wide key',()=>{
-    assert.match(html,/\\["lb_settings", STATE\.settings\\]/);
+    assert.match(html,/\["lb_settings", STATE\.settings\]/);
     assert.match(html,/eqSavedPresets/);
     assert.match(html,/next\.eqPreampDb = clampEQ/);
     assert.match(html,/format:'localbox-cloud-save', version:1/);
