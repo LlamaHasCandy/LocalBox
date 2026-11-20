@@ -330,3 +330,50 @@ test('Google v1 save format and existing Google sign-in remain available', () =>
     assert.match(html, /window\.restoreFromGoogleDrive = restoreFromGoogleDrive/);
     assert.match(html, /version !== 1/);
 });
+
+test('partial LocalStorage failure is reported and rollback retries other keys', () => {
+    const keys = ['lb_playlists','lb_settings','lb_library_id'];
+    const values = new Map([['lb_playlists','old-playlist'],['lb_settings','old-settings'],['lb_library_id','lb-library123']]);
+    let failSettings = 2;
+    const storage = {
+        getItem:key => values.get(key) ?? null,
+        setItem:(key,value) => {
+            if (key==='lb_settings' && failSettings-- > 0) throw new Error('StorageQuotaExceeded');
+            values.set(key,String(value));
+        },
+        removeItem:key => values.delete(key)
+    };
+    const scope = vm.createContext({
+        window:{},console,localStorage:storage,
+        LOCAL_DATA_KEYS:keys, LIBRARY_ID_KEY:'lb_library_id', libraryId:null,
+        RECOVERY_PENDING_ID:'__localbox_pending_restore__',RECOVERY_MAX_CHECKPOINTS:3
+    });
+    const fns = vm.runInContext(
+        section('// --- DATA PROTECTION HELPERS START ---','// --- DATA PROTECTION HELPERS END ---') +
+        '\n({persistCoreStateStrict,restoreLocalKeys});',
+        scope
+    );
+    const next = {
+        playlists:{New:['track']},history:[],queue:[],favorites:new Set(),
+        youtubePlaylists:new Set(),settings:{eq:{}}
+    };
+    assert.throws(()=>fns.persistCoreStateStrict(next,'lb-different456'),
+        /rollback also failed/);
+    // No silent success: the original playlist and library ID are recovered.
+    assert.equal(values.get('lb_playlists'),'old-playlist');
+    assert.equal(values.get('lb_library_id'),'lb-library123');
+    // When storage becomes writable again, the checkpoint can restore all keys.
+    fns.restoreLocalKeys(Object.fromEntries(keys.map(k=>[k, {
+        lb_playlists:'old-playlist',lb_settings:'old-settings',lb_library_id:'lb-library123'
+    }[k]])));
+    assert.equal(values.get('lb_settings'),'old-settings');
+});
+
+test('startup includes recovery replay and limits checkpoints to three', () => {
+    const helper=section('// --- DATA PROTECTION HELPERS START ---','// --- DATA PROTECTION HELPERS END ---');
+    assert.match(html,/await recoverPendingRestore\(\); await migrateLegacy\(\)/);
+    assert.match(helper,/checkpointStore\.put\(\{ id:RECOVERY_PENDING_ID/);
+    assert.match(helper,/\.slice\(RECOVERY_MAX_CHECKPOINTS - 1\)/);
+    assert.match(helper,/rollbackRecoveryCheckpoint\(marker\.checkpointId\)/);
+    assert.match(helper,/await finishRecoveryCheckpoint\(marker\.checkpointId\)/);
+});
