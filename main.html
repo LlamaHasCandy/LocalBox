@@ -4176,6 +4176,7 @@ initDB().then(() => {
     document.getElementById('localAudio').volume = Number(document.getElementById('volSlider').value);
     document.getElementById('localVideo').volume = Number(document.getElementById('volSlider').value);
     applySettingsStyle(); window.nav('home'); renderRightQueue();
+    window.localBoxReady = true;
 }).catch(e => { console.error(e); alert('Could not open library storage. Check browser storage permissions or available space.'); });
 
 });
