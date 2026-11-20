@@ -82,7 +82,7 @@ test('library identity persists and is reused between reads', () => {
     assert.ok(functions.isValidLibraryId(first));
     assert.equal(first, functions.currentLibraryId());
     assert.equal(store.get('lb_library_id'), first);
-    assert.equal(functions.isValidLibraryId('__proto__'), true); // Valid identifier, not an object key.
+    assert.equal(functions.isValidLibraryId('__proto__'), false); // Reject potentially unsafe object keys.
     assert.equal(functions.isValidLibraryId(''), false);
 });
 
