@@ -78,7 +78,35 @@
     .background-swatch-forest { background:linear-gradient(135deg,#166534,#365314,#713f12); }
     .background-swatch-amber { background:linear-gradient(135deg,#b45309,#7c2d12,#581c87); }
     .background-swatch-monochrome { background:linear-gradient(135deg,#030712,#4b5563,#111827); }
-    .eq-preset-note { color: var(--text-sub); font-size: 12px; margin: 10px 0 0; }
+    .eq-preset-note { color: var(--text-sub); font-size: 12px; margin: 0; }
+
+    /* Equalizer: keyboard-friendly faders and responsive frequency curve. */
+    .eq-panel { max-width:760px; display:flex; flex-direction:column; gap:16px; }
+    .eq-toolbar { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; }
+    .eq-toolbar .form-group { flex:1 1 200px; }
+    .eq-presets-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .eq-presets-row input { min-width:140px; max-width:220px; width:100%; }
+    .eq-faders { display:grid; grid-template-columns:repeat(5,minmax(60px,1fr)); gap:8px; padding:14px 8px; border:1px solid var(--divider); background:var(--bg-elevated); border-radius:12px; }
+    .eq-fader { display:flex; flex-direction:column; align-items:center; gap:8px; min-width:0; text-align:center; }
+    .eq-fader output { font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--accent); }
+    .eq-fader input[type=range] { width:18px; height:146px; writing-mode:vertical-lr; direction:rtl; appearance:slider-vertical; }
+    @supports (writing-mode:vertical-lr) { .eq-fader input[type=range] { appearance:auto; } }
+    .eq-fader label { font-size:12px; font-weight:600; line-height:1.3; color:var(--text-main); }
+    .eq-fader small { color:var(--text-sub); font-size:11px; }
+    .eq-fader input[type=range]:focus-visible, .eq-panel input[type=range]:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+    .eq-fader input[type=range]:disabled { opacity:0.4; }
+    .eq-panel input[type=range]::-webkit-slider-thumb { opacity:1; }
+    .eq-curve-shell { border:1px solid var(--divider); background:var(--bg-elevated); border-radius:12px; padding:12px; }
+    #eqResponseCurve { display:block; width:100%; height:170px; }
+    .eq-curve-label { display:flex; justify-content:space-between; font-size:11px; color:var(--text-sub); margin-top:2px; }
+    .eq-details { display:flex; flex-wrap:wrap; gap:16px; align-items:center; }
+    .eq-preamp { flex:1 1 220px; }
+    .eq-status { color:var(--text-sub); font-size:12px; min-height:16px; }
+    .eq-status strong { color:var(--text-main); }
+    .eq-switch { display:flex; gap:8px; align-items:center; font-size:13px; }
+    .eq-switch input { width:16px; height:16px; }
+    @media (max-width:530px) { .eq-faders { gap:4px; padding:10px 4px; } .eq-fader label { font-size:11px; } .eq-fader input[type=range] { height:120px; } }
+
     .artwork-preview { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: var(--bg-active); }
     .artwork-editor-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .hue-range { background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00) !important; }
@@ -535,46 +563,81 @@
                     </div>
                 </div>
 
-                <div>
-                    <h3>Audio Equalizer</h3>
-                    <div class="form-group" style="max-width:280px; margin-bottom:16px;">
-                        <label for="eqPreset">EQ preset</label>
-                        <select id="eqPreset" onchange="applyEQPreset(this.value)">
-                            <option value="custom">Custom</option>
-                            <option value="vocals">Vocal Focus</option>
-                            <option value="bass">Bass</option>
-                            <option value="extraBass">Extra Bass</option>
-                            <option value="extremeBass">Extreme Bass</option>
-                            <option value="deadlyBass">Deadly Bass</option>
-                        </select>
+
+                <div class="eq-panel">
+                    <div>
+                        <h3>Audio Equalizer</h3>
+                        <p class="eq-preset-note">Five-band EQ for locally played audio. Local videos and YouTube are not processed by this EQ.</p>
                     </div>
-                    <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end;">
-                        <div class="form-group" style="align-items:center;">
-                            <input type="range" id="eqBass" min="-15" max="15" value="0" orient="vertical" style="width:4px; height:100px; -webkit-appearance:slider-vertical;" oninput="updateEQ()">
-                            <label>Bass · 60 Hz</label>
+                    <div class="eq-toolbar">
+                        <div class="form-group">
+                            <label for="eqPreset">Sound preset</label>
+                            <select id="eqPreset" onchange="applyEQPreset(this.value)">
+                                <option value="custom">Custom</option>
+                                <option value="flat">Flat / Balanced</option>
+                                <option value="warm">Warm</option>
+                                <option value="clarity">Clarity</option>
+                                <option value="vocals">Vocal Focus</option>
+                                <option value="bass">Bass</option>
+                                <option value="extraBass">Extra Bass</option>
+                                <option value="extremeBass">Extreme Bass (legacy)</option>
+                                <option value="deadlyBass">Deadly Bass (legacy)</option>
+                            </select>
                         </div>
-                        <div class="form-group" style="align-items:center;">
-                            <input type="range" id="eqLowMid" min="-15" max="15" value="0" orient="vertical" style="width:4px; height:100px; -webkit-appearance:slider-vertical;" oninput="updateEQ()">
-                            <label>Low-mid · 250 Hz</label>
+                        <label class="eq-switch" for="eqBypass"><input type="checkbox" id="eqBypass" onchange="updateEQOptions()"> Bypass EQ</label>
+                    </div>
+                    <div class="eq-presets-row">
+                        <input type="text" id="eqPresetName" maxlength="32" placeholder="Name your custom preset" aria-label="New custom EQ preset name">
+                        <button class="nav-btn" type="button" style="width:auto; background:var(--bg-elevated);" onclick="saveCustomEQPreset()">Save preset</button>
+                        <button class="nav-btn" type="button" id="eqDeletePreset" style="width:auto; background:var(--bg-elevated);" onclick="deleteCustomEQPreset()" disabled>Delete saved preset</button>
+                    </div>
+                    <div class="eq-curve-shell">
+                        <canvas id="eqResponseCurve" width="680" height="170" role="img" aria-label="Approximate EQ response curve from 20 Hz to 20 kHz"></canvas>
+                        <div class="eq-curve-label"><span>20 Hz</span><span>100 Hz</span><span>1 kHz</span><span>10 kHz</span><span>20 kHz</span></div>
+                        <div id="eqCurveNote" class="eq-status">Response preview; live filter response when local audio is active.</div>
+                    </div>
+                    <div class="eq-faders" aria-label="Five-band audio equalizer">
+                        <div class="eq-fader">
+                            <output id="eqBassValue" for="eqBass">0 dB</output>
+                            <input type="range" id="eqBass" min="-15" max="15" step="0.5" value="0" aria-label="Bass 60 Hz gain in decibels" oninput="updateEQ()">
+                            <label for="eqBass">Bass</label><small>60 Hz</small>
                         </div>
-                        <div class="form-group" style="align-items:center;">
-                            <input type="range" id="eqMid" min="-15" max="15" value="0" orient="vertical" style="width:4px; height:100px; -webkit-appearance:slider-vertical;" oninput="updateEQ()">
-                            <label>Mid · 1 kHz</label>
+                        <div class="eq-fader">
+                            <output id="eqLowMidValue" for="eqLowMid">0 dB</output>
+                            <input type="range" id="eqLowMid" min="-15" max="15" step="0.5" value="0" aria-label="Low-mid 250 Hz gain in decibels" oninput="updateEQ()">
+                            <label for="eqLowMid">Low-mid</label><small>250 Hz</small>
                         </div>
-                        <div class="form-group" style="align-items:center;">
-                            <input type="range" id="eqHighMid" min="-15" max="15" value="0" orient="vertical" style="width:4px; height:100px; -webkit-appearance:slider-vertical;" oninput="updateEQ()">
-                            <label>High-mid · 4 kHz</label>
+                        <div class="eq-fader">
+                            <output id="eqMidValue" for="eqMid">0 dB</output>
+                            <input type="range" id="eqMid" min="-15" max="15" step="0.5" value="0" aria-label="Midrange 1 kHz gain in decibels" oninput="updateEQ()">
+                            <label for="eqMid">Mid</label><small>1 kHz</small>
                         </div>
-                        <div class="form-group" style="align-items:center;">
-                            <input type="range" id="eqTreble" min="-15" max="15" value="0" orient="vertical" style="width:4px; height:100px; -webkit-appearance:slider-vertical;" oninput="updateEQ()">
-                            <label>Treble · 10 kHz</label>
+                        <div class="eq-fader">
+                            <output id="eqHighMidValue" for="eqHighMid">0 dB</output>
+                            <input type="range" id="eqHighMid" min="-15" max="15" step="0.5" value="0" aria-label="High-mid 4 kHz gain in decibels" oninput="updateEQ()">
+                            <label for="eqHighMid">High-mid</label><small>4 kHz</small>
+                        </div>
+                        <div class="eq-fader">
+                            <output id="eqTrebleValue" for="eqTreble">0 dB</output>
+                            <input type="range" id="eqTreble" min="-15" max="15" step="0.5" value="0" aria-label="Treble 10 kHz gain in decibels" oninput="updateEQ()">
+                            <label for="eqTreble">Treble</label><small>10 kHz</small>
                         </div>
                     </div>
-                    <p class="eq-preset-note">Strong bass boosts can distort audio and may damage speakers or hearing at high volumes. Start with a low volume.</p>
-                    <button class="nav-btn" style="width:auto; margin-top:16px; background:var(--bg-elevated);" onclick="resetEQ()">Reset EQ</button>
+                    <div class="eq-details">
+                        <div class="eq-preamp">
+                            <label for="eqPreamp">Preamp <output id="eqPreampValue" for="eqPreamp">0 dB</output></label>
+                            <input type="range" id="eqPreamp" min="-24" max="0" step="0.5" value="0" oninput="updateEQOptions()">
+                        </div>
+                        <label class="eq-switch" for="eqAutoHeadroom"><input id="eqAutoHeadroom" type="checkbox" checked onchange="updateEQOptions()"> Automatic boost compensation</label>
+                    </div>
+                    <div class="eq-status" id="eqHeadroomStatus" role="status">Output compensation: 0 dB</div>
+                    <div class="eq-presets-row">
+                        <button class="nav-btn" type="button" style="width:auto; background:var(--bg-elevated);" onclick="resetEQ()">Reset EQ to flat</button>
+                    </div>
+                    <p class="eq-preset-note">Boosting frequencies raises peaks. Automatic compensation reduces gain but is not a brick-wall limiter. Keep listening levels comfortable.</p>
                 </div>
                 
-                                    <div>
+                <div>
                     <h3>Database & Backups</h3>
                     <div style="display:flex; flex-wrap:wrap; gap:8px;">
                         <button class="nav-btn" style="width:auto; background:var(--bg-elevated);" onclick="exportSettings()">Export settings</button>
@@ -818,7 +881,7 @@ document.addEventListener("DOMContentLoaded", function() {
 // --- 1. GLOBAL STATE & INIT ---
 const STATE = {
     songs: [], playlists: {}, history: [], playbackHistory: [], historyIndex: -1, queue: [], favorites: new Set(),
-    settings: { theme: 'dark', bgHue: 0, bgLight: 0, bgGradientHue: 210, bgGradientStrength: 0, bgImage: '', bgPreset: 'default', volume: 1, labs: { dynamicGlow: true, smartShuffle: true }, eq: { bass: 0, lowMid: 0, mid: 0, highMid: 0, treble: 0 }, eqPreset: 'custom', vis: 'bars', visColor: '#1ed760', visHue: null },
+    settings: { theme: 'dark', bgHue: 0, bgLight: 0, bgGradientHue: 210, bgGradientStrength: 0, bgImage: '', bgPreset: 'default', volume: 1, labs: { dynamicGlow: true, smartShuffle: true }, eq: { bass: 0, lowMid: 0, mid: 0, highMid: 0, treble: 0 }, eqPreset: 'custom', eqPreampDb: 0, eqAutoHeadroom: true, eqBypass: false, eqSavedPresets: {}, vis: 'bars', visColor: '#1ed760', visHue: null },
     currentView: 'home', currentFilter: '', activeId: null, playbackMode: 'none', selectedSongs: new Set(), youtubePlaylists: new Set(),
     queueIndex: -1, isPlaying: false, shuffleMode: 0, repeatMode: 0
 };
@@ -830,7 +893,7 @@ let ytPlayer = null;
 let ytReadyPromise = null;
 let playRequestId = 0;
 let currentObjectURL = null;
-let audioCtx = null, sourceNode = null, analyser = null, filterBass, filterLowMid, filterMid, filterHighMid, filterTreble;
+let audioCtx = null, sourceNode = null, analyser = null, eqOutputGain = null, filterBass, filterLowMid, filterMid, filterHighMid, filterTreble;
 let sleepTimerId = null;
 const artworkCache = new Map();
 
