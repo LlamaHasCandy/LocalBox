@@ -828,6 +828,8 @@ const STATE = {
 const DB_NAME = "LocalBoxMusic"; const DB_VER = 2; let db = null;
 const LIBRARY_ID_KEY = "lb_library_id";
 const LOCAL_DATA_KEYS = ["lb_playlists", "lb_history", "lb_queue", "lb_favs", "lb_youtube_playlists", "lb_settings", "lb_session", LIBRARY_ID_KEY];
+const RECOVERY_PENDING_ID = "__localbox_pending_restore__";
+const RECOVERY_MAX_CHECKPOINTS = 3;
 let libraryId = null;
 let storageWarningShown = false;
 const YT_AVAILABLE = window.location.protocol !== "file:";
@@ -857,7 +859,7 @@ async function initDB() {
         req.onsuccess = async e => {
             db = e.target.result;
             db.onversionchange = () => db.close();
-            try { await migrateLegacy(); await loadCoreData(); resolve(); }
+            try { await recoverPendingRestore(); await migrateLegacy(); await loadCoreData(); resolve(); }
             catch (error) { reject(error); }
         };
         req.onerror = () => reject(req.error || new Error('Database could not be opened'));
@@ -1042,11 +1044,16 @@ function snapshotLocalKeys() {
 }
 
 function restoreLocalKeys(values) {
+    const failures = [];
     LOCAL_DATA_KEYS.forEach(key => {
-        if (values[key] === null || values[key] === undefined) localStorage.removeItem(key);
-        else localStorage.setItem(key, values[key]);
+        try {
+            if (values[key] === null || values[key] === undefined) localStorage.removeItem(key);
+            else localStorage.setItem(key, values[key]);
+        } catch (error) { failures.push(key); }
     });
     libraryId = null;
+    if (failures.length) throw new Error('Could not restore LocalStorage keys: ' +
+        failures.join(', ') + '. Recovery remains available for retry on next launch.');
 }
 
 function persistCoreStateStrict(next, nextLibraryId) {
@@ -1064,9 +1071,13 @@ function persistCoreStateStrict(next, nextLibraryId) {
         localStorage.setItem(LIBRARY_ID_KEY, nextLibraryId);
         libraryId = nextLibraryId;
     } catch (error) {
+        let rollbackDetail = '';
         try { restoreLocalKeys(before); }
-        catch (rollbackError) { console.error('Local state rollback failed:', rollbackError); }
-        throw new Error('Could not safely save restored settings and playlists: ' + error.message);
+        catch (rollbackError) {
+            console.error('Local state rollback failed:', rollbackError);
+            rollbackDetail = ' LocalStorage rollback also failed; recovery will retry on next launch.';
+        }
+        throw new Error('Could not safely save restored settings and playlists: ' + error.message + rollbackDetail);
     }
 }
 
@@ -2999,6 +3010,7 @@ async function restoreFromGoogleDrive() {
         const checkpointId = await commitSongsWithRecovery(updatedSongs, 'google-drive-restore', false);
         try {
             persistCoreStateStrict(next, remoteLibraryId || existingId);
+            await finishRecoveryCheckpoint(checkpointId);
             applyCoreState(next);
             applySettingsStyle();
             window.nav(STATE.currentView || 'home');
@@ -3008,6 +3020,7 @@ async function restoreFromGoogleDrive() {
         } catch (error) {
             try {
                 await rollbackRecoveryCheckpoint(checkpointId);
+                await finishRecoveryCheckpoint(checkpointId);
                 await loadCoreData();
             } catch (rollbackError) {
                 console.error('Cloud restore rollback failed; recovery checkpoint retained:', rollbackError);
@@ -3322,6 +3335,7 @@ async function restoreBackup(file) {
         const checkpointId = await commitSongsWithRecovery(songs, 'zip-restore', true);
         try {
             persistCoreStateStrict(next, restoredLibraryId);
+            await finishRecoveryCheckpoint(checkpointId);
             playRequestId++;
             document.getElementById('localAudio').pause();
             const video = document.getElementById('localVideo');
@@ -3345,6 +3359,7 @@ async function restoreBackup(file) {
         } catch (error) {
             try {
                 await rollbackRecoveryCheckpoint(checkpointId);
+                await finishRecoveryCheckpoint(checkpointId);
                 await loadCoreData();
             } catch (rollbackError) {
                 console.error('ZIP restore rollback failed; recovery checkpoint retained:', rollbackError);
