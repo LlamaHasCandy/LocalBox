@@ -692,6 +692,7 @@
                             </div>
                         </div></div>
                     </div>
+                    <div class="eq-status" id="eqEngineStatus" role="status">Play a local audio or video file to activate the EQ engine.</div>
                     <div class="eq-details">
                         <div class="eq-preamp">
                             <label for="eqPreamp">Preamp <output id="eqPreampValue" for="eqPreamp">0.0 dB</output></label>
@@ -1623,7 +1624,7 @@ async function setupWebAudio(){
         analyser.connect(audioCtx.destination);
         [filterBass,filterLowMid,filterMid,filterHighMid,filterTreble]=
             [eqBandNodes[0],eqBandNodes[2],eqBandNodes[4],eqBandNodes[7],eqBandNodes[9]];
-        applyEQ();drawEQCurve();
+        applyEQ();drawEQCurve();updateEQEngineStatus();
     }catch(error){
         console.error('Web Audio EQ setup error:',error);
         showToast('Audio processing could not start: '+error.message,true);
@@ -1640,6 +1641,27 @@ function applyEQ(){
         setEQAudioParam(eqCompressor.threshold,st.eqBypass?-1:-2-st.eqDynamics*2.1);
         setEQAudioParam(eqCompressor.ratio,st.eqBypass?1:1.5+st.eqDynamics*.52);
     }
+}
+function getEQDiagnostics(){
+    const ready=Boolean(audioCtx && sourceNode && eqBandNodes.length===10);
+    let bassRelativeDb=null;
+    if(ready && eqBassEnhancer && typeof eqBassEnhancer.getFrequencyResponse==='function'){
+        const f=new Float32Array([62,1000]),m=new Float32Array(2),p=new Float32Array(2);
+        eqBassEnhancer.getFrequencyResponse(f,m,p);
+        bassRelativeDb=20*Math.log10(Math.max(m[0],1e-8)/Math.max(m[1],1e-8));
+    }
+    return {ready,bands:eqBandNodes.length,localAudio:!!sourceNode,
+        localVideo:!!videoSourceNode,bassRelativeDb};
+}
+window.localBoxEQDiagnostics=getEQDiagnostics;
+function updateEQEngineStatus(){
+    const status=document.getElementById('eqEngineStatus');
+    if(!status)return;
+    const result=getEQDiagnostics();
+    status.textContent=result.ready?
+        'Audio processing active · 10 bands · local audio'+
+        (result.localVideo?' + video':' (video bypasses EQ in this browser)'):
+        'Play a local audio or video file to activate the EQ engine.';
 }
 function eqGraphGeometry(canvas){
     const width=Math.max(300,Math.round(canvas.clientWidth||680));
@@ -1736,7 +1758,7 @@ function updateEQReadouts(){
     const status=document.getElementById('eqHeadroomStatus');
     if(status)status.textContent=st.eqBypass?'EQ bypassed':
         'Output trim: '+formatEQGain(eqOutputDb())+(st.eqAutoHeadroom?' · auto':' · manual');
-    drawEQCurve();
+    drawEQCurve();updateEQEngineStatus();
 }
 function renderSavedEQPresets(){
     const select=document.getElementById('eqPreset');
