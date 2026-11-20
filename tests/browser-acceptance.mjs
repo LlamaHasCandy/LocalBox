@@ -290,6 +290,45 @@ async function testBrowser(browserType,name) {
                 assert.equal(exists,2);
             });
         } finally {await m.context.close();}
+        const interrupted = await launch(browser,name);
+        currentPage=interrupted.page;
+        try {
+            await run('Interrupted LocalStorage restore retries safely on next launch',async()=>{
+                await interrupted.app();
+                await interrupted.page.locator('#fileUpload').setInputFiles({
+                    name:'protected.wav',mimeType:'audio/wav',buffer:waveBuffer(4000)
+                });
+                await interrupted.page.waitForFunction(()=>document.querySelectorAll('#trackList .track-row').length===1);
+                const initial=await readDb(interrupted.page);
+                interrupted.cloud.value={format:'localbox-cloud-save',version:1,
+                    songs:[{id:initial.songs[0].id,name:'Would be cloud edit',
+                        customMeta:{title:'Should be rolled back'}}],
+                    playlists:{Failed:['not-in-library']},settings:{}};
+                await interrupted.page.evaluate(()=>window.googleSignIn());
+                await interrupted.page.waitForFunction(()=>document.getElementById('googleSignedIn')?.classList.contains('hidden')===false);
+                await interrupted.page.evaluate(()=>{
+                    const original=Storage.prototype.setItem;
+                    Storage.prototype.setItem=function(key,value){
+                        if(key==='lb_settings')throw new Error('Simulated local storage failure');
+                        return original.call(this,key,value);
+                    };
+                });
+                await interrupted.page.evaluate(()=>window.restoreFromGoogleDrive());
+                await interrupted.page.waitForFunction(()=>
+                    [...document.querySelectorAll('.toast')].some(el=>el.textContent.includes('Cloud restore failed')),null,{timeout:20000});
+                const broken=await readDb(interrupted.page);
+                assert.ok(broken.recovery.some(x=>x.id==='__localbox_pending_restore__'),
+                    'Failed rollback should retain a restart marker');
+                await interrupted.page.reload();
+                await interrupted.page.waitForFunction(()=>
+                    [...document.querySelectorAll('.toast')].some(el=>el.textContent.includes('Interrupted restore recovered')),null,{timeout:20000});
+                const recovered=await readDb(interrupted.page);
+                assert.ok(!recovered.recovery.some(x=>x.id==='__localbox_pending_restore__'));
+                assert.equal(recovered.songs.length,1);
+                assert.equal(recovered.songs[0].fileSize,waveBuffer(4000).length);
+                assert.notEqual(recovered.songs[0].meta?.title,'Should be rolled back');
+            });
+        } finally {await interrupted.context.close();}
     } catch(error) {
         result.failed.push({test:'Browser setup',error:String(error.stack||error)});
     } finally {await browser.close();}
