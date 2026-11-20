@@ -81,7 +81,7 @@ Browser acceptance measures disk usage using `navigator.storage.estimate().usage
 
 Executed using Playwright Chromium **145.0.7632.6** and Firefox **146.0.1** on an Ubuntu 24.04 GitHub Actions runner with two clean, disposable browser contexts. Google's browser OAuth UI was stubbed and Google Drive network responses were intercepted, so this is a **mock-provider acceptance test**, not real-account authorization.
 
-Core scenarios passed in both engines:
+All seven browser acceptance scenarios passed in both engines:
 - Import and reopen one local WAV and verify stable library ID.
 - Restore Google Drive **v1** track metadata from mock API without changing local audio or filenames; reload and confirm persistence.
 - Upload a v1 cloud save payload without audio bytes, using the mock provider endpoint.
@@ -102,7 +102,7 @@ Core scenarios passed in both engines:
 
 The 48,044-byte local test WAV yielded a **48,380–48,381-byte logical cloud checkpoint estimate**, but the *measured* browser storage increase was much smaller and engine-dependent. This is expected because browsers may share Blob backing storage and use different quota accounting.
 
-The latest stress test for **persistent LocalStorage write/remove failures**, followed by a clean restart, is tracked separately in CI. Until it passes, the new interruption path should not be considered fully accepted.
+A follow-up browser acceptance test simulated **persistent LocalStorage write/remove failures** during Google v1 restore. It verified that the pending-recovery marker remained in IndexedDB and that the previous songs, local media, settings, and marker state were safely recovered on a clean restart in **both Chromium and Firefox**. This scenario passed in [GitHub Actions run 44731307078](https://github.com/LlamaHasCandy/LocalBox/actions/runs/44731307078).
 
 ### Browser-specific observations
 
