@@ -1582,7 +1582,9 @@ function eqOutputDb(){
 }
 function setEQAudioParam(param,value){
     if(!param)return;
-    if(audioCtx&&typeof param.setTargetAtTime==='function')
+    // Initial/suspended contexts must receive the target immediately.
+    // Smooth subsequent changes while audio is actually rendering.
+    if(audioCtx?.state==='running'&&typeof param.setTargetAtTime==='function')
         param.setTargetAtTime(value,audioCtx.currentTime,0.02);
     else param.value=value;
 }
