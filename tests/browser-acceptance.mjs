@@ -203,13 +203,12 @@ async function testBrowser(browserType,name) {
                 await t.page.waitForFunction(()=>document.querySelectorAll('#trackList .track-row').length===2,null,{timeout:20000});
                 const before=await readDb(t.page);
                 await t.page.locator('#backupImport').setInputFiles(backupPath);
-                await t.page.waitForFunction(async()=>{
-                    const request=indexedDB.open('LocalBoxMusic');
-                    const db=await new Promise(resolve=>{request.onsuccess=()=>resolve(request.result)});
-                    const tx=db.transaction('songs','readonly'),get=tx.objectStore('songs').count();
-                    const n=await new Promise(resolve=>{get.onsuccess=()=>resolve(get.result)});
-                    db.close();return n===1;
-                },null,{timeout:20000});
+                // Observe completion at the app layer, not a transient DB count.
+                await t.page.waitForFunction(()=>
+                    [...document.querySelectorAll('.toast')].some(el=>
+                        el.textContent.includes('Restored 1 tracks from ZIP') ||
+                        el.textContent.includes('Could not restore ZIP backup')
+                    ),null,{timeout:30000});
                 const restored=await readDb(t.page);
                 assert.equal(restored.songs.length,1,'ZIP restore may not roll back silently');
                 assert.ok(restored.recovery.some(x=>x.reason==='zip-restore'));
