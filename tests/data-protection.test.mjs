@@ -206,6 +206,84 @@ test('restore transaction includes checkpoint and both library stores', () => {
     assert.match(html, /commitSongsWithRecovery\(songs, 'zip-restore', true\)/);
 });
 
+
+test('Google v1 restoration persists cloud metadata while retaining local audio', async () => {
+    const {functions} = testHelpers();
+    const file = new Blob([Uint8Array.of(99, 42)], {type:'audio/mpeg'});
+    const existing = {id:'track-1',name:'Original',file,filename:'original.mp3',type:'audio/mpeg',size:2};
+    const state = {songs:[existing],playlists:{},youtubePlaylists:new Set(),
+        history:[],favorites:new Set(),queue:[],settings:{labs:{},eq:{}},currentView:'home'};
+    const cloud = {
+        format:'localbox-cloud-save',version:1,songs:[{
+            id:'track-1',name:'Edited on other device',file:null,filename:'bad.mp3',
+            customMeta:{title:'Cloud title', artist:'Cloud artist'}
+        }],
+        playlists:{'Saved':['track-1']}, favorites:['track-1'], queue:['track-1']
+    };
+    let committed = null, persisted = null, rollbackCalled = false;
+    const scope = vm.createContext({
+        googleUser:{email:'test@example.com'}, googleDriveFileId:'test-file',
+        findOrCreateGoogleDriveSave:async()=>{}, driveRequest:async()=>({json:async()=>cloud}),
+        currentLibraryId:()=> 'lb-00000000-1111-4222-8333-123456789abc',
+        isValidLibraryId:functions.isValidLibraryId,
+        mergeCloudSongMetadata:functions.mergeCloudSongMetadata,
+        safeRestoredPlaylists:functions.safeRestoredPlaylists,
+        STATE:state, confirm:()=>true, console, Set, Map, Date,
+        commitSongsWithRecovery:async(songs,reason,replace)=>{
+            committed={songs,reason,replace}; return 'checkpoint-1';
+        },
+        persistCoreStateStrict:(next,id)=>{persisted={next,id};},
+        applyCoreState:next=>{Object.assign(state,next);},
+        rollbackRecoveryCheckpoint:async()=>{rollbackCalled=true;},
+        loadCoreData:async()=>{},
+        applySettingsStyle:()=>{},window:{nav:()=>{}},
+        renderRightQueue:()=>{},setGoogleSyncStatus:()=>{},showToast:()=>{}
+    });
+    const restore = vm.runInContext(
+        'async function restoreFromGoogleDrive() {' +
+        section('async function restoreFromGoogleDrive() {',
+                'window.restoreFromGoogleDrive = restoreFromGoogleDrive;') +
+        '\nrestoreFromGoogleDrive;',scope
+    );
+    await restore();
+    assert.ok(committed);
+    assert.equal(committed.reason, 'google-drive-restore');
+    assert.equal(committed.replace, false);
+    assert.strictEqual(committed.songs[0].file, file);
+    assert.equal(committed.songs[0].filename, 'original.mp3');
+    assert.equal(committed.songs[0].customMeta.title, 'Cloud title');
+    assert.equal(persisted.next.playlists.Saved[0], 'track-1');
+    assert.strictEqual(state.songs[0].file, file);
+    assert.equal(rollbackCalled, false);
+});
+
+test('Google restoration rejects a different non-empty library identity', async () => {
+    const {functions} = testHelpers();
+    let wrote = false, errors = [];
+    const cloud = {format:'localbox-cloud-save', version:1,libraryId:'lb-remote-12345678',
+        songs:[{id:'track-1',name:'Remote'}],playlists:{}};
+    const scope = vm.createContext({
+        googleUser:{},googleDriveFileId:'file',
+        findOrCreateGoogleDriveSave:async()=>{},
+        driveRequest:async()=>({json:async()=>cloud}),
+        currentLibraryId:()=> 'lb-local-12345678',
+        isValidLibraryId:functions.isValidLibraryId,
+        STATE:{songs:[{id:'track-1'}]},
+        commitSongsWithRecovery:async()=>{wrote=true;},
+        console:{error:()=>{}},
+        showToast:(message,isError)=>{if(isError)errors.push(message);}
+    });
+    const restore = vm.runInContext(
+        'async function restoreFromGoogleDrive() {' +
+        section('async function restoreFromGoogleDrive() {',
+                'window.restoreFromGoogleDrive = restoreFromGoogleDrive;') +
+        '\nrestoreFromGoogleDrive;',scope
+    );
+    await restore();
+    assert.equal(wrote,false);
+    assert.ok(errors.some(message=>message.includes('another library')));
+});
+
 test('Google v1 save format and existing Google sign-in remain available', () => {
     assert.match(html, /format:'localbox-cloud-save', version:1/);
     assert.match(html, /google\.accounts\.oauth2\.initTokenClient/);
