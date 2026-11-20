@@ -867,7 +867,7 @@ async function initDB() {
 }
 
 async function migrateLegacy() {
-    // The old database is deliberately retained. Never delete the user's only copy.
+    // Preserve GreenBoxMusic on all outcomes. Never overwrite an existing ID.
     return new Promise(resolve => {
         let legacy = null;
         try {
@@ -882,26 +882,47 @@ async function migrateLegacy() {
                         req.onsuccess = () => done(req.result || []);
                         req.onerror = () => fail(req.error);
                     });
-                    if (!oldSongs.length) return;
-                    const existingIds = new Set(await dbTx('songs', 'readonly', store => store.getAllKeys()));
-                    const missing = oldSongs.filter(song => song && typeof song.id === 'string' && !existingIds.has(song.id));
-                    if (missing.length) {
-                        await new Promise((done, fail) => {
-                            const tx = db.transaction('songs', 'readwrite');
-                            missing.forEach(song => tx.objectStore('songs').put(song));
-                            tx.oncomplete = done;
-                            tx.onerror = tx.onabort = () => fail(tx.error || new Error('Legacy import failed'));
+                    const ids = new Set();
+                    let duplicateIds = 0;
+                    const validSongs = oldSongs.filter(song => {
+                        if (!song || typeof song.id !== 'string' || !song.id) return false;
+                        if (ids.has(song.id)) { duplicateIds++; return false; }
+                        ids.add(song.id); return true;
+                    });
+                    if (!validSongs.length) return;
+                    let imported = 0, conflicts = 0;
+                    // All get+conditional put operations share one transaction,
+                    // avoiding time-of-check/time-of-use races between tabs.
+                    await new Promise((done, fail) => {
+                        const tx = db.transaction('songs', 'readwrite');
+                        const store = tx.objectStore('songs');
+                        validSongs.forEach(song => {
+                            const req = store.get(song.id);
+                            req.onsuccess = () => {
+                                if (req.result) {
+                                    if (req.result.file?.size !== song.file?.size ||
+                                        req.result.name !== song.name) conflicts++;
+                                    return;
+                                }
+                                store.put(song);
+                                imported++;
+                            };
                         });
-                    }
+                        tx.oncomplete = done;
+                        tx.onerror = tx.onabort = () => fail(tx.error || new Error('Legacy migration aborted'));
+                    });
                     const saved = new Map((await dbTx('songs', 'readonly', store => store.getAll())).map(song => [song.id, song]));
-                    if (missing.some(song => !saved.has(song.id) ||
-                        (song.file && saved.get(song.id).file?.size !== song.file.size))) {
-                        throw new Error('Legacy import verification failed');
+                    if (validSongs.some(song => !saved.has(song.id))) {
+                        throw new Error('Legacy migration verification failed');
                     }
-                    if (missing.length) showToast(`Migrated ${missing.length} tracks; legacy library retained as a recovery copy.`);
+                    if (imported) showToast(`Migrated ${imported} tracks; legacy database retained.`);
+                    if (conflicts || duplicateIds) {
+                        console.warn('Legacy migration skipped conflicting IDs:', {conflicts, duplicateIds});
+                        showToast(`${conflicts + duplicateIds} legacy track conflicts kept without overwriting local tracks.`, true);
+                    }
                 } catch (error) {
-                    console.warn('Legacy library retained after migration error:', error);
-                    showToast('Some legacy tracks could not be migrated. Your old library is untouched.', true);
+                    console.warn('Legacy migration incomplete; can retry next launch:', error);
+                    showToast('Legacy migration interrupted. Source library retained; retry on next launch.', true);
                 } finally {
                     legacy.close();
                     resolve();
