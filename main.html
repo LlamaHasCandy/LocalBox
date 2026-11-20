@@ -1119,9 +1119,22 @@ function safeRestoredPlaylists(raw, validIds) {
     return playlists;
 }
 
-// Save the old IndexedDB tracks (including Blob references), metadata and
-// LocalStorage keys in a recovery record in THE SAME transaction as a restore.
-// Quota errors abort the entire transaction before anything is replaced.
+// Checkpoint estimates are logical bytes; browser disk accounting can differ.
+function estimateCheckpointBytes(songs, meta, keys) {
+    const encoder = new TextEncoder();
+    let mediaBytes = 0, metadataBytes = 0;
+    songs.forEach(song => {
+        if (song.file instanceof Blob) mediaBytes += song.file.size;
+        if (song.backupFile instanceof Blob) mediaBytes += song.backupFile.size;
+        metadataBytes += encoder.encode(JSON.stringify({...song, file:undefined, backupFile:undefined})).length;
+    });
+    metadataBytes += encoder.encode(JSON.stringify(meta)).length;
+    metadataBytes += encoder.encode(JSON.stringify(keys)).length;
+    return {mediaBytes, metadataBytes, estimatedLogicalBytes:mediaBytes + metadataBytes};
+}
+
+// One transaction checkpoints the old tracks and commits the new tracks and a
+// "pending" marker. An interrupted LocalStorage write can be reversed on boot.
 async function commitSongsWithRecovery(songs, reason, replaceLibrary) {
     const previousLocalState = snapshotLocalKeys();
     const checkpointId = 'recovery-' + createID();
@@ -1132,15 +1145,26 @@ async function commitSongsWithRecovery(songs, reason, replaceLibrary) {
             const songStore = tx.objectStore('songs');
             const metaStore = tx.objectStore('meta');
             const checkpointStore = tx.objectStore('recovery');
-            let oldSongs = null, oldMeta = null, staged = false;
+            let oldSongs = null, oldMeta = null, oldRecovery = null, staged = false;
             function stage() {
-                if (staged || !oldSongs || !oldMeta) return;
+                if (staged || !oldSongs || !oldMeta || !oldRecovery) return;
                 staged = true;
                 try {
+                    if (oldRecovery.some(record => record.id === RECOVERY_PENDING_ID)) {
+                        throw new Error('An earlier restore is unresolved. Reload to recover first.');
+                    }
                     checkpointStore.put({
                         id:checkpointId, reason, createdAt:Date.now(),
+                        ...estimateCheckpointBytes(oldSongs, oldMeta, previousLocalState),
                         songs:oldSongs, meta:oldMeta, localState:previousLocalState
                     });
+                    checkpointStore.put({ id:RECOVERY_PENDING_ID, checkpointId, createdAt:Date.now() });
+                    // Retain the three newest checkpoints. Pruning is atomic with
+                    // the new checkpoint; a failed transaction retains all originals.
+                    oldRecovery.filter(record => record.id !== RECOVERY_PENDING_ID)
+                        .sort((a,b) => b.createdAt - a.createdAt)
+                        .slice(RECOVERY_MAX_CHECKPOINTS - 1)
+                        .forEach(record => checkpointStore.delete(record.id));
                     if (replaceLibrary) { songStore.clear(); metaStore.clear(); }
                     songs.forEach(song => {
                         songStore.put(song);
@@ -1148,14 +1172,20 @@ async function commitSongsWithRecovery(songs, reason, replaceLibrary) {
                             metaStore.put({...song.customMeta, id:song.id});
                         }
                     });
-                } catch (error) { tx.abort(); }
+                } catch (error) {
+                    console.error('Could not stage restore checkpoint:', error);
+                    tx.abort();
+                }
             }
-            const songsRead = songStore.getAll();
-            const metaRead = metaStore.getAll();
-            songsRead.onsuccess = () => { oldSongs = songsRead.result; stage(); };
-            metaRead.onsuccess = () => { oldMeta = metaRead.result; stage(); };
+            const oldSongRequest = songStore.getAll();
+            const oldMetaRequest = metaStore.getAll();
+            const oldRecoveryRequest = checkpointStore.getAll();
+            oldSongRequest.onsuccess = () => { oldSongs = oldSongRequest.result; stage(); };
+            oldMetaRequest.onsuccess = () => { oldMeta = oldMetaRequest.result; stage(); };
+            oldRecoveryRequest.onsuccess = () => { oldRecovery = oldRecoveryRequest.result; stage(); };
             tx.oncomplete = () => resolve(checkpointId);
-            tx.onerror = tx.onabort = () => reject(tx.error || new Error('Restore transaction aborted; original library preserved'));
+            tx.onerror = tx.onabort = () => reject(tx.error ||
+                new Error('Restore transaction aborted; original library preserved'));
         } catch (error) { try { tx?.abort(); } catch (_) {} reject(error); }
     });
 }
@@ -1174,16 +1204,44 @@ async function rollbackRecoveryCheckpoint(checkpointId) {
     });
     restoreLocalKeys(checkpoint.localState);
 }
+
+async function finishRecoveryCheckpoint(checkpointId) {
+    const marker = await dbTx('recovery', 'readonly', store => store.get(RECOVERY_PENDING_ID));
+    if (!marker || marker.checkpointId !== checkpointId) {
+        throw new Error('Recovery checkpoint marker missing or mismatched');
+    }
+    await dbTx('recovery', 'readwrite', store => store.delete(RECOVERY_PENDING_ID));
+}
+
+async function recoverPendingRestore() {
+    const marker = await dbTx('recovery', 'readonly', store => store.get(RECOVERY_PENDING_ID));
+    if (!marker) return;
+    await rollbackRecoveryCheckpoint(marker.checkpointId);
+    await finishRecoveryCheckpoint(marker.checkpointId);
+    showToast('Interrupted restore recovered from the previous local checkpoint.');
+}
+
 window.restoreLatestRecoveryCheckpoint = async function() {
     try {
         const saved = await dbTx('recovery', 'readonly', store => store.getAll());
-        const latest = (saved || []).sort((a, b) => b.createdAt - a.createdAt)[0];
+        const latest = (saved || []).filter(record => record.id !== RECOVERY_PENDING_ID)
+            .sort((a,b) => b.createdAt - a.createdAt)[0];
         if (!latest) return showToast('No recovery checkpoint has been saved yet.', true);
-        if (!confirm(`Restore the library and settings from the recovery checkpoint dated ${new Date(latest.createdAt).toLocaleString()}? Current data will first receive its own checkpoint.`)) return;
-        // The undo operation is itself undoable: keep a checkpoint of current data.
-        await commitSongsWithRecovery([], 'before-manual-recovery', false);
-        await rollbackRecoveryCheckpoint(latest.id);
-        location.reload();
+        if (!confirm(`Restore the library and settings from ${new Date(latest.createdAt).toLocaleString()}? Current data will first be checkpointed.`)) return;
+        const undoId = await commitSongsWithRecovery([], 'before-manual-recovery', false);
+        try {
+            await rollbackRecoveryCheckpoint(latest.id);
+            await finishRecoveryCheckpoint(undoId);
+            location.reload();
+        } catch (error) {
+            try {
+                await rollbackRecoveryCheckpoint(undoId);
+                await finishRecoveryCheckpoint(undoId);
+            } catch (rollbackError) {
+                console.error('Manual recovery incomplete; will retry on next launch:', rollbackError);
+            }
+            throw error;
+        }
     } catch (error) {
         console.error('Recovery checkpoint restoration failed:', error);
         showToast('Could not restore recovery checkpoint: ' + error.message, true);
