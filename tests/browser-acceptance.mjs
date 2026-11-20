@@ -106,13 +106,35 @@ async function launch(browser, browserName) {
 
 async function testBrowser(browserType,name) {
     const browser = await browserType.launch({headless:true});
-    const result={browser:name,version:browser.version(),passed:[],failed:[],metrics:{}};
+    const result={browser:name,version:browser.version(),passed:[],failed:[],metrics:{},consoleWarnings:[]};
+    let currentPage = null;
     const run = async (testName,fn) => {
         try {await fn();result.passed.push(testName);}
-        catch (error) {result.failed.push({test:testName,error:String(error.stack||error)});}
+        catch (error) {
+            let diagnostics=null;
+            try {diagnostics = await currentPage?.evaluate(async() => {
+                const db=await new Promise((resolve,reject)=>{
+                    const req=indexedDB.open('LocalBoxMusic');
+                    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+                });
+                const tx=db.transaction(['songs','recovery'],'readonly');
+                const count=await new Promise(resolve=>{
+                    const req=tx.objectStore('songs').count();req.onsuccess=()=>resolve(req.result);
+                });
+                const recovery=await new Promise(resolve=>{
+                    const req=tx.objectStore('recovery').getAll();req.onsuccess=()=>resolve(req.result.map(x=>({id:x.id,reason:x.reason,createdAt:x.createdAt,songCount:x.songs?.length})));
+                });
+                db.close();
+                return {count,recovery,toasts:[...document.querySelectorAll('.toast')].map(el=>el.textContent),
+                    libraryId:localStorage.getItem('lb_library_id')};
+            });} catch(_){}
+            result.failed.push({test:testName,error:String(error.stack||error),diagnostics});
+        }
     };
     try {
         const t = await launch(browser,name);
+        currentPage=t.page;
+        t.page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')result.consoleWarnings.push(msg.text().slice(0,300));});
         try {
             await run('Fresh library / stable ID / audio import',async()=>{
                 await t.app();
@@ -189,13 +211,15 @@ async function testBrowser(browserType,name) {
                     db.close();return n===1;
                 },null,{timeout:20000});
                 const restored=await readDb(t.page);
-                assert.equal(restored.songs.length,1);
+                assert.equal(restored.songs.length,1,'ZIP restore may not roll back silently');
                 assert.ok(restored.recovery.some(x=>x.reason==='zip-restore'));
                 assert.ok(restored.recovery.length<=3);
                 result.metrics.afterZipCheckpointBytes=restored.actualBrowserStorageUsageBytes;
                 await t.page.evaluate(()=>window.nav('settings'));
-                await t.page.getByText('Restore previous recovery checkpoint').click();
-                await t.page.waitForLoadState('domcontentloaded');
+                await Promise.all([
+                    t.page.waitForNavigation({waitUntil:'domcontentloaded',timeout:20000}),
+                    t.page.getByText('Restore previous recovery checkpoint').click()
+                ]);
                 await t.page.waitForFunction(async()=>{
                     const req=indexedDB.open('LocalBoxMusic');
                     const db=await new Promise(resolve=>{req.onsuccess=()=>resolve(req.result)});
@@ -215,6 +239,8 @@ async function testBrowser(browserType,name) {
             });
         } finally {await t.context.close();}
         const m=await launch(browser,name);
+        currentPage=m.page;
+        m.page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')result.consoleWarnings.push(msg.text().slice(0,300));});
         try {
             await run('Legacy database migration, conflict preservation, repeated launch',async()=>{
                 await m.page.goto(origin+'/seed');
@@ -243,7 +269,7 @@ async function testBrowser(browserType,name) {
                     await seed('LocalBoxMusic',[{id:'conflict',name:'Newer song',file:new Blob([1,2,3])}]);
                     await seed('GreenBoxMusic',[
                         {id:'conflict',name:'Older conflict',file:new Blob([8,9])},
-                        {id:'legacy-song',name:'Old-only track',file:new Blob([7,8,9,10])}
+                        {id:'legacy-song',name:'Old-only track',file:new Blob([new Uint8Array([7,8,9,10])])}
                     ]);
                 });
                 await m.app();
