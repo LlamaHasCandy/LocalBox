@@ -42,7 +42,7 @@ async function verify(name,engine) {
             assert.equal(await page.locator('#eqBassValue').textContent(),'+6.0 dB');
             assert.equal(await page.locator('#eqLowMidValue').textContent(),'+3.0 dB');
             const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('lb_settings')));
-            assert.equal(state.bass,6);assert.equal(state.auto,true);
+            assert.equal(state.eq.bass,6);assert.equal(state.eqAutoHeadroom,true);
             assert.match(await page.locator('#eqHeadroomStatus').textContent(),/Output gain: -/);
         });
         await test('Precise slider and preamp values persist across reload',async()=>{
