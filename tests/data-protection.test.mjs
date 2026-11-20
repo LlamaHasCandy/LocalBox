@@ -112,47 +112,85 @@ test('restored playlist names and track IDs are sanitized', () => {
     assert.equal(Object.prototype.hasOwnProperty.call(sanitized, '__proto__'), false);
 });
 
-test('legacy migration adds missing files and never deletes or overwrites its source', async () => {
-    const local = new Map([['same', {id:'same',name:'Keep newer file',file:{size:7}}]]);
-    const legacySongs = [{id:'same',name:'Old conflicting file',file:{size:9}},
-        {id:'legacy',name:'Old saved file',file:{size:12}}];
-    let legacyClosed = false, deleted = false;
+function createLegacyMigrationHarness(initial, legacySongs) {
+    const local = new Map(initial.map(song => [song.id, song]));
+    let legacyClosed = 0, deleted = false, failNext = false;
     const oldDb = {
         objectStoreNames:{contains: key => key === 'songs'},
-        transaction: () => ({ objectStore: () => ({ getAll: () => request(legacySongs) }) }),
-        close: () => { legacyClosed = true; }
+        transaction: () => ({objectStore: () => ({getAll: () => request(legacySongs)})}),
+        close: () => { legacyClosed++; }
     };
-    const newDb = {
+    const db = {
         transaction: () => {
-            const tx = {
-                oncomplete: null,
-                objectStore: () => ({put: song => local.set(song.id, song)})
+            const tx = {oncomplete:null,onerror:null,onabort:null,error:null};
+            let pending = 0, aborted = false;
+            const store = {
+                get: id => {
+                    pending++;
+                    const r = {result:undefined,onsuccess:null};
+                    queueMicrotask(() => {
+                        if (aborted) return;
+                        if (failNext) {
+                            failNext = false; aborted = true;
+                            tx.error = new Error('Simulated interruption');
+                            tx.onabort?.();
+                            return;
+                        }
+                        r.result = local.get(id);
+                        r.onsuccess?.();
+                        pending--;
+                        if (pending === 0) queueMicrotask(() => tx.oncomplete?.());
+                    });
+                    return r;
+                },
+                put: song => {local.set(song.id,song);}
             };
-            queueMicrotask(() => tx.oncomplete?.());
+            tx.objectStore = () => store;
             return tx;
         }
     };
+    const warnings = [];
     const scope = vm.createContext({
-        indexedDB: {open: () => request(oldDb), deleteDatabase: () => {deleted = true;}},
-        db: newDb, console, showToast: () => {},
-        dbTx: async (_store, _mode, callback) => {
-            const req = callback({
-                getAllKeys: () => ({result:[...local.keys()]}),
-                getAll: () => ({result:[...local.values()]})
-            });
-            return req.result;
-        }
+        indexedDB:{open: () => request(oldDb),deleteDatabase:() => {deleted=true;}},
+        db,console,showToast:(message,isError)=>{if(isError)warnings.push(message);},
+        dbTx:async (_name, _mode, callback) => callback({
+            getAll:() => ({result:[...local.values()]})
+        }).result
     });
-    const migrate = vm.runInContext(
-        section('async function migrateLegacy() {', 'function cleanSpotdownTitle(')
-            .replace(/^/, 'async function migrateLegacy() {') + '\nmigrateLegacy;',
-        scope
+    const migration = vm.runInContext(
+        'async function migrateLegacy() {' +
+        section('async function migrateLegacy() {', 'function cleanSpotdownTitle(') +
+        '\nmigrateLegacy;', scope);
+    return {local, warnings, migration,
+        interrupt:()=>{failNext=true;}, stats:()=>({deleted,legacyClosed})};
+}
+
+test('legacy migration skips colliding and duplicate IDs and preserves existing files', async () => {
+    const h = createLegacyMigrationHarness(
+        [{id:'same',name:'Keep newer file',file:{size:7}}],
+        [{id:'same',name:'Old conflicting file',file:{size:9}},
+         {id:'legacy',name:'Old saved file',file:{size:12}},
+         {id:'legacy',name:'Duplicate legacy file',file:{size:99}}]
     );
-    await migrate();
-    assert.equal(local.get('same').name, 'Keep newer file');
-    assert.equal(local.get('legacy').file.size, 12);
-    assert.equal(deleted, false);
-    assert.equal(legacyClosed, true);
+    await h.migration();
+    assert.equal(h.local.get('same').name,'Keep newer file');
+    assert.equal(h.local.get('legacy').file.size,12);
+    assert.equal(h.stats().deleted,false);
+    assert.equal(h.stats().legacyClosed,1);
+    assert.ok(h.warnings.some(x=>x.includes('conflicts')));
+});
+
+test('legacy migration retries interrupted transaction and repeated launches remain idempotent', async () => {
+    const h = createLegacyMigrationHarness([],[{id:'legacy',name:'Saved old song',file:{size:12}}]);
+    h.interrupt();
+    await h.migration();
+    assert.equal(h.local.has('legacy'),false);
+    assert.equal(h.stats().deleted,false);
+    await h.migration();
+    assert.equal(h.local.get('legacy').file.size,12);
+    await h.migration();
+    assert.equal(h.local.size,1);
+    assert.equal(h.stats().legacyClosed,3);
 });
 
 test('ZIP backup retains media, library identity, and readable JSON', async () => {
@@ -233,6 +271,7 @@ test('Google v1 restoration persists cloud metadata while retaining local audio'
             committed={songs,reason,replace}; return 'checkpoint-1';
         },
         persistCoreStateStrict:(next,id)=>{persisted={next,id};},
+        finishRecoveryCheckpoint:async()=>{},
         applyCoreState:next=>{Object.assign(state,next);},
         rollbackRecoveryCheckpoint:async()=>{rollbackCalled=true;},
         loadCoreData:async()=>{},
