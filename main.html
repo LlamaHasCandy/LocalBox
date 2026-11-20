@@ -2994,9 +2994,22 @@ document.getElementById('settingsImport').addEventListener('change', async event
         next.labs.dynamicGlow = Boolean(next.labs.dynamicGlow);
         next.labs.smartShuffle = Boolean(next.labs.smartShuffle);
         ['bass','lowMid','mid','highMid','treble'].forEach(key => {
-            const value = Number(next.eq[key]);
-            next.eq[key] = Number.isFinite(value) ? Math.max(-15, Math.min(15, value)) : 0;
+            next.eq[key] = clampEQ(next.eq[key], -15, 15);
         });
+        const importedTenBand = imported.eq && Number(imported.eqBandsVersion) === 2 &&
+            EQ_BAND_CONFIG.every(b => Object.prototype.hasOwnProperty.call(imported.eq, b.key));
+        // An old five-band settings file must not silently inherit new-band
+        // values from this browser; map its old bands onto the new EQ.
+        if (imported.eq && !importedTenBand) {
+            Object.assign(next.eq, convertLegacyEQ(imported.eq));
+            next.eqBandsVersion = 2;
+        } else if (importedTenBand) {
+            next.eqBandsVersion = 2;
+        }
+        EQ_BAND_CONFIG.forEach(b => { next.eq[b.key] = clampEQ(next.eq[b.key], -15, 15); });
+        next.eqBassBoost = clampEQ(next.eqBassBoost, 0, 10);
+        next.eqClarity = clampEQ(next.eqClarity, 0, 10);
+        next.eqDynamics = clampEQ(next.eqDynamics, 0, 10);
         next.eqPreampDb = clampEQ(next.eqPreampDb, -24, 0);
         next.eqAutoHeadroom = next.eqAutoHeadroom !== false;
         next.eqBypass = next.eqBypass === true;
@@ -3008,10 +3021,10 @@ document.getElementById('settingsImport').addEventListener('change', async event
             if (!name.trim() || name.length > 32 ||
                 ['__proto__','constructor','prototype'].includes(name) ||
                 !preset || typeof preset !== 'object') return;
-            const clean = {};
-            EQ_BAND_CONFIG.forEach(band => {
-                clean[band.key] = clampEQ(preset[band.key], -15, 15);
-            });
+            const clean = eqPresetTenBands(preset);
+            clean.bassBoost = clampEQ(preset.bassBoost ?? preset.eqBassBoost, 0, 10);
+            clean.eqClarity = clampEQ(preset.eqClarity, 0, 10);
+            clean.eqDynamics = clampEQ(preset.eqDynamics, 0, 10);
             clean.preampDb = clampEQ(preset.preampDb, -24, 0);
             clean.autoHeadroom = preset.autoHeadroom !== false;
             next.eqSavedPresets[name] = clean;
