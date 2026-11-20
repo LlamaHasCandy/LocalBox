@@ -59,8 +59,8 @@ async function readDb(page) {
     });
 }
 
-async function launch(browserType, browserName) {
-    const context = await browserType.newContext({acceptDownloads:true});
+async function launch(browser, browserName) {
+    const context = await browser.newContext({acceptDownloads:true});
     await context.route('https://accounts.google.com/**', route => route.abort());
     await context.addInitScript(() => {
         window.google = {accounts:{oauth2:{
@@ -112,7 +112,7 @@ async function testBrowser(browserType,name) {
         catch (error) {result.failed.push({test:testName,error:String(error.stack||error)});}
     };
     try {
-        const t = await launch(browserType,name);
+        const t = await launch(browser,name);
         try {
             await run('Fresh library / stable ID / audio import',async()=>{
                 await t.app();
@@ -214,7 +214,7 @@ async function testBrowser(browserType,name) {
                 assert.deepEqual(t.errors,[]);
             });
         } finally {await t.context.close();}
-        const m=await launch(browserType,name);
+        const m=await launch(browser,name);
         try {
             await run('Legacy database migration, conflict preservation, repeated launch',async()=>{
                 await m.page.goto(origin+'/seed');
