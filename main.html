@@ -823,7 +823,10 @@ const STATE = {
     queueIndex: -1, isPlaying: false, shuffleMode: 0, repeatMode: 0
 };
 
-const DB_NAME = "LocalBoxMusic"; const DB_VER = 1; let db = null;
+const DB_NAME = "LocalBoxMusic"; const DB_VER = 2; let db = null;
+const LIBRARY_ID_KEY = "lb_library_id";
+const LOCAL_DATA_KEYS = ["lb_playlists", "lb_history", "lb_queue", "lb_favs", "lb_youtube_playlists", "lb_settings", "lb_session", LIBRARY_ID_KEY];
+let libraryId = null;
 let storageWarningShown = false;
 const YT_AVAILABLE = window.location.protocol !== "file:";
 let ytPlayer = null;
@@ -847,6 +850,7 @@ async function initDB() {
             const d = e.target.result;
             if(!d.objectStoreNames.contains('songs')) d.createObjectStore('songs', {keyPath: 'id'});
             if(!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', {keyPath: 'id'});
+            if(!d.objectStoreNames.contains('recovery')) d.createObjectStore('recovery', {keyPath: 'id'});
         };
         req.onsuccess = async e => {
             db = e.target.result;
@@ -859,25 +863,50 @@ async function initDB() {
 }
 
 async function migrateLegacy() {
-    return new Promise(res => {
+    // The old database is deliberately retained. Never delete the user's only copy.
+    return new Promise(resolve => {
+        let legacy = null;
         try {
-            const req = indexedDB.open("GreenBoxMusic");
-            req.onsuccess = e => {
-                const oldDb = e.target.result;
-                if(!oldDb.objectStoreNames.contains('songs')) { oldDb.close(); return res(); }
-                const tx = oldDb.transaction('songs', 'readonly');
-                tx.objectStore('songs').getAll().onsuccess = async ev => {
-                    const oldSongs = ev.target.result;
-                    if(oldSongs && oldSongs.length > 0) {
-                        showToast(`Migrating ${oldSongs.length} legacy tracks...`);
-                        const newTx = db.transaction('songs', 'readwrite');
-                        oldSongs.forEach(s => newTx.objectStore('songs').put(s));
-                        newTx.oncomplete = () => { oldDb.close(); try{indexedDB.deleteDatabase("GreenBoxMusic");}catch(err){} res(); };
-                    } else { oldDb.close(); res(); }
-                };
+            const opening = indexedDB.open("GreenBoxMusic");
+            opening.onerror = () => resolve();
+            opening.onsuccess = async () => {
+                legacy = opening.result;
+                try {
+                    if (!legacy.objectStoreNames.contains('songs')) return;
+                    const oldSongs = await new Promise((done, fail) => {
+                        const req = legacy.transaction('songs', 'readonly').objectStore('songs').getAll();
+                        req.onsuccess = () => done(req.result || []);
+                        req.onerror = () => fail(req.error);
+                    });
+                    if (!oldSongs.length) return;
+                    const existingIds = new Set(await dbTx('songs', 'readonly', store => store.getAllKeys()));
+                    const missing = oldSongs.filter(song => song && typeof song.id === 'string' && !existingIds.has(song.id));
+                    if (missing.length) {
+                        await new Promise((done, fail) => {
+                            const tx = db.transaction('songs', 'readwrite');
+                            missing.forEach(song => tx.objectStore('songs').put(song));
+                            tx.oncomplete = done;
+                            tx.onerror = tx.onabort = () => fail(tx.error || new Error('Legacy import failed'));
+                        });
+                    }
+                    const saved = new Map((await dbTx('songs', 'readonly', store => store.getAll())).map(song => [song.id, song]));
+                    if (missing.some(song => !saved.has(song.id) ||
+                        (song.file && saved.get(song.id).file?.size !== song.file.size))) {
+                        throw new Error('Legacy import verification failed');
+                    }
+                    if (missing.length) showToast(`Migrated ${missing.length} tracks; legacy library retained as a recovery copy.`);
+                } catch (error) {
+                    console.warn('Legacy library retained after migration error:', error);
+                    showToast('Some legacy tracks could not be migrated. Your old library is untouched.', true);
+                } finally {
+                    legacy.close();
+                    resolve();
+                }
             };
-            req.onerror = () => res();
-        } catch(err) { res(); }
+        } catch (error) {
+            if (legacy) legacy.close();
+            resolve();
+        }
     });
 }
 
@@ -985,6 +1014,154 @@ function persistState() {
         showToast('Browser storage is unavailable or full. Download a library backup to keep your data.', true);
     }
 }
+
+// --- DATA PROTECTION HELPERS START ---
+function isValidLibraryId(id) {
+    return typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{7,127}$/.test(id);
+}
+
+function currentLibraryId() {
+    if (libraryId) return libraryId;
+    let value = '';
+    try { value = localStorage.getItem(LIBRARY_ID_KEY) || ''; } catch (_) {}
+    if (!isValidLibraryId(value)) {
+        value = 'lb-' + (globalThis.crypto?.randomUUID?.() || createID());
+        try { localStorage.setItem(LIBRARY_ID_KEY, value); }
+        catch (error) { console.warn('Library identity could not be persisted:', error); }
+    }
+    libraryId = value;
+    return value;
+}
+
+function snapshotLocalKeys() {
+    const values = {};
+    LOCAL_DATA_KEYS.forEach(key => { values[key] = localStorage.getItem(key); });
+    return values;
+}
+
+function restoreLocalKeys(values) {
+    LOCAL_DATA_KEYS.forEach(key => {
+        if (values[key] === null || values[key] === undefined) localStorage.removeItem(key);
+        else localStorage.setItem(key, values[key]);
+    });
+    libraryId = null;
+}
+
+function persistCoreStateStrict(next, nextLibraryId) {
+    const before = snapshotLocalKeys();
+    const entries = [
+        ['lb_playlists', next.playlists],
+        ['lb_history', next.history.slice(0, 100)],
+        ['lb_queue', next.queue],
+        ['lb_favs', [...next.favorites]],
+        ['lb_youtube_playlists', [...next.youtubePlaylists]],
+        ['lb_settings', next.settings]
+    ];
+    try {
+        entries.forEach(([key, value]) => localStorage.setItem(key, JSON.stringify(value)));
+        localStorage.setItem(LIBRARY_ID_KEY, nextLibraryId);
+        libraryId = nextLibraryId;
+    } catch (error) {
+        try { restoreLocalKeys(before); }
+        catch (rollbackError) { console.error('Local state rollback failed:', rollbackError); }
+        throw new Error('Could not safely save restored settings and playlists: ' + error.message);
+    }
+}
+
+function applyCoreState(next) {
+    STATE.songs = next.songs;
+    STATE.playlists = next.playlists;
+    STATE.youtubePlaylists = next.youtubePlaylists;
+    STATE.history = next.history;
+    STATE.favorites = next.favorites;
+    STATE.queue = next.queue;
+    STATE.settings = next.settings;
+}
+
+function mergeCloudSongMetadata(local, remote) {
+    if (!remote || remote.id !== local.id) return local;
+    const next = {...local}; // Preserve audio/video File/Blob and local file details.
+    if (typeof remote.name === 'string' && remote.name.trim()) next.name = remote.name;
+    if (typeof remote.dateAdded === 'number' && Number.isFinite(remote.dateAdded)) next.dateAdded = remote.dateAdded;
+    if (typeof remote.playCount === 'number' && Number.isFinite(remote.playCount)) next.playCount = Math.max(0, remote.playCount);
+    if (typeof remote.lastPlayedAt === 'number' && Number.isFinite(remote.lastPlayedAt)) next.lastPlayedAt = remote.lastPlayedAt;
+    if (remote.customMeta && typeof remote.customMeta === 'object' && !Array.isArray(remote.customMeta)) {
+        const meta = {...(local.customMeta || {}), id:local.id};
+        ['title','artist','album','artwork'].forEach(key => {
+            if (typeof remote.customMeta[key] === 'string') meta[key] = remote.customMeta[key];
+        });
+        next.customMeta = meta;
+    }
+    return next;
+}
+
+function safeRestoredPlaylists(raw, validIds) {
+    const playlists = Object.create(null);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return playlists;
+    Object.entries(raw).forEach(([name, ids]) => {
+        if (name && !['__proto__', 'constructor', 'prototype'].includes(name) && Array.isArray(ids)) {
+            playlists[name] = ids.filter(id => validIds.has(id));
+        }
+    });
+    return playlists;
+}
+
+// Save the old IndexedDB tracks (including Blob references), metadata and
+// LocalStorage keys in a recovery record in THE SAME transaction as a restore.
+// Quota errors abort the entire transaction before anything is replaced.
+async function commitSongsWithRecovery(songs, reason, replaceLibrary) {
+    const previousLocalState = snapshotLocalKeys();
+    const checkpointId = 'recovery-' + createID();
+    return new Promise((resolve, reject) => {
+        let tx;
+        try {
+            tx = db.transaction(['songs', 'meta', 'recovery'], 'readwrite');
+            const songStore = tx.objectStore('songs');
+            const metaStore = tx.objectStore('meta');
+            const checkpointStore = tx.objectStore('recovery');
+            let oldSongs = null, oldMeta = null, staged = false;
+            function stage() {
+                if (staged || !oldSongs || !oldMeta) return;
+                staged = true;
+                try {
+                    checkpointStore.put({
+                        id:checkpointId, reason, createdAt:Date.now(),
+                        songs:oldSongs, meta:oldMeta, localState:previousLocalState
+                    });
+                    if (replaceLibrary) { songStore.clear(); metaStore.clear(); }
+                    songs.forEach(song => {
+                        songStore.put(song);
+                        if (song.customMeta && typeof song.customMeta === 'object') {
+                            metaStore.put({...song.customMeta, id:song.id});
+                        }
+                    });
+                } catch (error) { tx.abort(); }
+            }
+            const songsRead = songStore.getAll();
+            const metaRead = metaStore.getAll();
+            songsRead.onsuccess = () => { oldSongs = songsRead.result; stage(); };
+            metaRead.onsuccess = () => { oldMeta = metaRead.result; stage(); };
+            tx.oncomplete = () => resolve(checkpointId);
+            tx.onerror = tx.onabort = () => reject(tx.error || new Error('Restore transaction aborted; original library preserved'));
+        } catch (error) { try { tx?.abort(); } catch (_) {} reject(error); }
+    });
+}
+
+async function rollbackRecoveryCheckpoint(checkpointId) {
+    const checkpoint = await dbTx('recovery', 'readonly', store => store.get(checkpointId));
+    if (!checkpoint) throw new Error('Recovery checkpoint was not found');
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction(['songs', 'meta'], 'readwrite');
+        const songs = tx.objectStore('songs'), meta = tx.objectStore('meta');
+        songs.clear(); meta.clear();
+        checkpoint.songs.forEach(song => songs.put(song));
+        checkpoint.meta.forEach(item => meta.put(item));
+        tx.oncomplete = resolve;
+        tx.onerror = tx.onabort = () => reject(tx.error || new Error('Recovery rollback failed'));
+    });
+    restoreLocalKeys(checkpoint.localState);
+}
+// --- DATA PROTECTION HELPERS END ---
 
 // --- 3. UI ENGINE ---
 function getMeta(song) {
@@ -2598,7 +2775,7 @@ document.getElementById('settingsImport').addEventListener('change', async event
 
 window.hardResetDB = function() {
     if(!confirm("WARNING: This will wipe all data. Are you sure?")) return;
-    indexedDB.deleteDatabase(DB_NAME); localStorage.clear(); location.reload();
+    indexedDB.deleteDatabase(DB_NAME); LOCAL_DATA_KEYS.forEach(key => localStorage.removeItem(key)); location.reload();
 }
 
 // --- Google Drive cloud saves ---
