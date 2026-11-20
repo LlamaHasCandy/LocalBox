@@ -193,7 +193,8 @@ async function testBrowser(browserType,name) {
                 assert.ok(restored.recovery.some(x=>x.reason==='zip-restore'));
                 assert.ok(restored.recovery.length<=3);
                 result.metrics.afterZipCheckpointBytes=restored.actualBrowserStorageUsageBytes;
-                await t.page.evaluate(()=>window.restoreLatestRecoveryCheckpoint());
+                await t.page.evaluate(()=>window.nav('settings'));
+                await t.page.getByText('Restore previous recovery checkpoint').click();
                 await t.page.waitForLoadState('domcontentloaded');
                 await t.page.waitForFunction(async()=>{
                     const req=indexedDB.open('LocalBoxMusic');
