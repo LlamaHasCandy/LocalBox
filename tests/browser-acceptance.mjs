@@ -307,10 +307,15 @@ async function testBrowser(browserType,name) {
                 await interrupted.page.evaluate(()=>window.googleSignIn());
                 await interrupted.page.waitForFunction(()=>document.getElementById('googleSignedIn')?.classList.contains('hidden')===false);
                 await interrupted.page.evaluate(()=>{
-                    const original=Storage.prototype.setItem;
+                    const originalSet=Storage.prototype.setItem;
+                    const originalRemove=Storage.prototype.removeItem;
                     Storage.prototype.setItem=function(key,value){
                         if(key==='lb_settings')throw new Error('Simulated local storage failure');
-                        return original.call(this,key,value);
+                        return originalSet.call(this,key,value);
+                    };
+                    Storage.prototype.removeItem=function(key){
+                        if(key==='lb_settings')throw new Error('Simulated persistent local storage failure');
+                        return originalRemove.call(this,key);
                     };
                 });
                 await interrupted.page.evaluate(()=>window.restoreFromGoogleDrive());
