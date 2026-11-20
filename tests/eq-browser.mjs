@@ -104,6 +104,7 @@ async function verify(name,engine) {
             });
             assert.equal(await page.locator('#eqBassBoostValue').textContent(),'7');
             assert.equal(await page.locator('#eqClarityValue').textContent(),'2');
+            await page.locator('#eqResponseCurve').scrollIntoViewIfNeeded();
             const box=await page.locator('#eqResponseCurve').boundingBox();
             assert.ok(box&&box.width>250);
             await page.mouse.move(box.x+37,box.y+box.height*.26);
@@ -120,6 +121,7 @@ async function verify(name,engine) {
             });
             await page.locator('#trackList .track-row').first().click();
             await page.waitForFunction(()=>window.localBoxEQDiagnostics?.().ready===true,null,{timeout:12000});
+            await page.waitForFunction(()=>window.localBoxEQDiagnostics?.().bassRelativeDb>5,null,{timeout:12000});
             await page.evaluate(()=>window.nav('settings'));
             const dsp=await page.evaluate(()=>window.localBoxEQDiagnostics());
             assert.equal(dsp.bands,10);
