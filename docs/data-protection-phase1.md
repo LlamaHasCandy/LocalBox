@@ -76,3 +76,45 @@ Browser acceptance measures disk usage using `navigator.storage.estimate().usage
 - Cloud conflict merging, background sync, and automatic media uploads
 - Selective features from existing PR #3
 - Equalizer/UI redesign and Windows desktop conversion
+
+## Automated browser acceptance report (November 20, 2026)
+
+Executed using Playwright Chromium **145.0.7632.6** and Firefox **146.0.1** on an Ubuntu 24.04 GitHub Actions runner with two clean, disposable browser contexts. Google's browser OAuth UI was stubbed and Google Drive network responses were intercepted, so this is a **mock-provider acceptance test**, not real-account authorization.
+
+Core scenarios passed in both engines:
+- Import and reopen one local WAV and verify stable library ID.
+- Restore Google Drive **v1** track metadata from mock API without changing local audio or filenames; reload and confirm persistence.
+- Upload a v1 cloud save payload without audio bytes, using the mock provider endpoint.
+- Export a ZIP, add a second track, restore ZIP, then use Settings recovery undo to restore the pre-ZIP library.
+- Migrate `GreenBoxMusic` into a separate profile, preserve a conflicting newer track, retain the legacy database and repeat the launch without duplicating tracks.
+- No uncaught page exceptions during the above flows.
+
+### Actual browser-reported storage (bytes)
+
+`navigator.storage.estimate().usage` reported the following approximate whole-origin disk usage; values include browser database bookkeeping and can vary between runs:
+
+| Step | Chromium 145 | Firefox 146 |
+|---|---:|---:|
+| Before restore checkpoint | 2,767 | 162,784 |
+| After Google v1 restore checkpoint | 5,845 | 175,176 |
+| After ZIP restore checkpoint | 11,082 | 256,077 |
+| After manual recovery undo | 16,202 | 239,517 |
+
+The 48,044-byte local test WAV yielded a **48,380–48,381-byte logical cloud checkpoint estimate**, but the *measured* browser storage increase was much smaller and engine-dependent. This is expected because browsers may share Blob backing storage and use different quota accounting.
+
+The latest stress test for **persistent LocalStorage write/remove failures**, followed by a clean restart, is tracked separately in CI. Until it passes, the new interruption path should not be considered fully accepted.
+
+### Browser-specific observations
+
+- **Chromium:** Warns that the CSS `appearance: slider-vertical` keyword is nonstandard and may be removed; this relates to the EQ controls and should be handled in a separate UI PR.
+- **Firefox:** Reports that the document is rendered in Quirks Mode. Address the HTML doctype/layout behavior separately without changing Phase 1 persistence.
+- Google Identity script errors in the run are expected because the network request is deliberately blocked by test interception.
+- `navigator.storage.estimate()` does not promise exact physical disk consumption, and no realistic large library stress/quota test is complete.
+
+### Still required before merge
+
+- An end-to-end browser trial with a disposable **actual Google Drive account and saved cloud-save.json**.
+- Storage quota tests with larger media libraries, corruption cases, and interrupted browser processes.
+- Cross-device library ID propagation tests using separate origin/profile ZIP imports.
+- Patch and Newsy review of the three-checkpoint retention default and whether an explicit checkpoint management UI is needed.
+
