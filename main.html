@@ -2909,7 +2909,7 @@ function buildCloudSave() {
         return copy;
     });
     return {
-        format:'localbox-cloud-save', version:1, updatedAt:new Date().toISOString(),
+        format:'localbox-cloud-save', version:1, libraryId:currentLibraryId(), updatedAt:new Date().toISOString(),
         songs, playlists:STATE.playlists, youtubePlaylists:[...STATE.youtubePlaylists],
         history:STATE.history, favorites:[...STATE.favorites], queue:STATE.queue, settings:STATE.settings
     };
@@ -2946,20 +2946,60 @@ async function restoreFromGoogleDrive() {
         if (!googleDriveFileId) throw new Error('No LocalBox cloud save exists yet.');
         const res = await driveRequest(`https://www.googleapis.com/drive/v3/files/${googleDriveFileId}?alt=media`);
         const cloud = await res.json();
-        if (cloud.format !== 'localbox-cloud-save' || cloud.version !== 1 || !Array.isArray(cloud.songs)) throw new Error('Invalid LocalBox cloud save.');
-        if (!confirm('Restore cloud metadata over this device? Local media files will not be changed.')) return;
-        const localIds = new Set(STATE.songs.map(s => s.id));
-        const cloudById = new Map(cloud.songs.map(s => [s.id, s]));
-        STATE.songs.forEach(song => { const remote = cloudById.get(song.id); if (remote) Object.assign(song, remote); });
-        STATE.playlists = cloud.playlists || {};
-        STATE.youtubePlaylists = new Set(Array.isArray(cloud.youtubePlaylists) ? cloud.youtubePlaylists : []);
-        STATE.history = (cloud.history || []).filter(id => localIds.has(id));
-        STATE.favorites = new Set((cloud.favorites || []).filter(id => localIds.has(id)));
-        STATE.queue = (cloud.queue || []).filter(id => localIds.has(id));
-        if (cloud.settings) STATE.settings = {...STATE.settings,...cloud.settings,labs:{...STATE.settings.labs,...(cloud.settings.labs||{})},eq:{...STATE.settings.eq,...(cloud.settings.eq||{})}};
-        await persistState(); applySettingsStyle(); window.nav(STATE.currentView || 'home'); renderRightQueue();
-        setGoogleSyncStatus(`Restored from Google Drive · ${new Date().toLocaleString()}`); showToast('Cloud save restored');
-    } catch (e) { console.error(e); showToast(`Cloud restore failed: ${e.message}`, true); }
+        // v1 is intentionally supported without requiring libraryId.
+        if (cloud?.format !== 'localbox-cloud-save' || cloud.version !== 1 || !Array.isArray(cloud.songs)) {
+            throw new Error('Invalid or unsupported LocalBox cloud save.');
+        }
+        if (!cloud.songs.every(song => song && typeof song === 'object' && typeof song.id === 'string')) {
+            throw new Error('Cloud save contains invalid track entries.');
+        }
+        const remoteIds = new Set(cloud.songs.map(song => song.id));
+        if (remoteIds.size !== cloud.songs.length) throw new Error('Cloud save has duplicate track IDs.');
+        const existingId = currentLibraryId();
+        const remoteLibraryId = isValidLibraryId(cloud.libraryId) ? cloud.libraryId : null;
+        if (remoteLibraryId && remoteLibraryId !== existingId && STATE.songs.length) {
+            throw new Error('This save belongs to another library. Back up the current library before importing a different library.');
+        }
+        if (!confirm('Restore cloud metadata over this device? Local media files will not be changed. A recovery checkpoint will be saved.')) return;
+        const cloudById = new Map(cloud.songs.map(song => [song.id, song]));
+        const updatedSongs = STATE.songs.map(song => mergeCloudSongMetadata(song, cloudById.get(song.id)));
+        const validIds = new Set(updatedSongs.map(song => song.id));
+        const next = {
+            songs: updatedSongs,
+            playlists: safeRestoredPlaylists(cloud.playlists, validIds),
+            youtubePlaylists: new Set(Array.isArray(cloud.youtubePlaylists) ? cloud.youtubePlaylists.filter(name => typeof name === 'string') : []),
+            history: (Array.isArray(cloud.history) ? cloud.history : []).filter(id => validIds.has(id)),
+            favorites: new Set((Array.isArray(cloud.favorites) ? cloud.favorites : []).filter(id => validIds.has(id))),
+            queue: (Array.isArray(cloud.queue) ? cloud.queue : []).filter(id => validIds.has(id)),
+            settings: cloud.settings && typeof cloud.settings === 'object' && !Array.isArray(cloud.settings)
+                ? {...STATE.settings, ...cloud.settings,
+                    labs:{...STATE.settings.labs, ...(cloud.settings.labs || {})},
+                    eq:{...STATE.settings.eq, ...(cloud.settings.eq || {})}}
+                : STATE.settings
+        };
+        // No cloud payload is permitted to overwrite the local File/Blob.
+        const checkpointId = await commitSongsWithRecovery(updatedSongs, 'google-drive-restore', false);
+        try {
+            persistCoreStateStrict(next, remoteLibraryId || existingId);
+            applyCoreState(next);
+            applySettingsStyle();
+            window.nav(STATE.currentView || 'home');
+            renderRightQueue();
+            setGoogleSyncStatus(`Restored from Google Drive · ${new Date().toLocaleString()}`);
+            showToast('Cloud metadata restored; local media preserved');
+        } catch (error) {
+            try {
+                await rollbackRecoveryCheckpoint(checkpointId);
+                await loadCoreData();
+            } catch (rollbackError) {
+                console.error('Cloud restore rollback failed; recovery checkpoint retained:', rollbackError);
+            }
+            throw error;
+        }
+    } catch (e) {
+        console.error(e);
+        showToast(`Cloud restore failed: ${e.message}`, true);
+    }
 }
 window.restoreFromGoogleDrive = restoreFromGoogleDrive;
 
@@ -3058,6 +3098,7 @@ async function createLibraryZip() {
         format: 'localbox-zip-backup',
         version: 2,
         createdAt: now.toISOString(),
+        libraryId: currentLibraryId(),
         libraryFile: 'library.json',
         media: []
     };
@@ -3109,6 +3150,7 @@ async function createLibraryZip() {
     }
 
     const library = {
+        libraryId: currentLibraryId(),
         songs,
         playlists: STATE.playlists,
         youtubePlaylists: [...STATE.youtubePlaylists],
@@ -3122,6 +3164,9 @@ async function createLibraryZip() {
     await addBytes('library.json', encoder.encode(JSON.stringify(library)), 'application/json');
     const centralOffset = offset;
     const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+    if (entryCount > 0xffff || centralOffset > 0xffffffff || centralOffset + centralSize > 0xffffffff) {
+        throw new Error('Library exceeds the supported ZIP format limits.');
+    }
     const blob = new Blob([...parts, ...centralParts, zipEndRecord(entryCount, centralSize, centralOffset)], {type: 'application/zip'});
     return blob;
 }
@@ -3148,12 +3193,14 @@ async function findZipEntries(file) {
         if (pos + 46 > central.length || new DataView(central.buffer, central.byteOffset + pos, 4).getUint32(0, true) !== ZIP_CDIR_SIG) throw new Error('Invalid ZIP directory entry');
         const v = new DataView(central.buffer, central.byteOffset + pos);
         const flags = v.getUint16(8, true), method = v.getUint16(10, true);
-        const crc = v.getUint32(16, true), size = v.getUint32(24, true);
+        const crc = v.getUint32(16, true), compressedSize = v.getUint32(20, true), size = v.getUint32(24, true);
+        if (compressedSize === 0xffffffff || size === 0xffffffff) throw new Error('ZIP64 backups are not supported yet');
         const nameLen = v.getUint16(28, true), extraLen = v.getUint16(30, true), commentLen = v.getUint16(32, true);
         const localOffset = v.getUint32(42, true);
+        if (pos + 46 + nameLen + extraLen + commentLen > central.length) throw new Error('Truncated ZIP central directory');
         const nameBytes = central.subarray(pos + 46, pos + 46 + nameLen);
         const name = decoder.decode(nameBytes);
-        entries.set(name, {name, flags, method, crc, size, localOffset});
+        entries.set(name, {name, flags, method, crc, size, compressedSize, localOffset});
         pos += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
@@ -3167,12 +3214,21 @@ async function readZipEntry(file, entry, asText = false) {
     const lv = new DataView(local.buffer);
     const nameLen = lv.getUint16(26, true), extraLen = lv.getUint16(28, true);
     const start = entry.localOffset + 30 + nameLen + extraLen;
-    const blob = file.slice(start, start + entry.size);
-    if (entry.method === 0) return asText ? await blob.text() : blob;
-    if (typeof DecompressionStream !== 'function') throw new Error('This browser cannot decompress this ZIP');
-    const stream = blob.stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    const inflated = new Response(stream).blob();
-    return asText ? await (await inflated).text() : inflated;
+    const compressedSize = entry.compressedSize;
+    if (!Number.isSafeInteger(compressedSize) || start < 0 || start + compressedSize > file.size) {
+        throw new Error('Truncated ZIP entry');
+    }
+    const blob = file.slice(start, start + compressedSize);
+    let decoded = blob;
+    if (entry.method === 8) {
+        if (typeof DecompressionStream !== 'function') throw new Error('This browser cannot decompress this ZIP');
+        decoded = await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    }
+    const bytes = new Uint8Array(await decoded.arrayBuffer());
+    if (bytes.length !== entry.size || zipCrc32(bytes) !== entry.crc) {
+        throw new Error('ZIP entry failed size/CRC verification');
+    }
+    return asText ? new TextDecoder().decode(bytes) : new Blob([bytes], {type:'application/octet-stream'});
 }
 
 window.exportData = async function() {
@@ -3194,7 +3250,7 @@ window.exportData = async function() {
 
 async function restoreBackup(file) {
     if (!file) return;
-    if (!confirm('Restore this ZIP backup and replace the current library, playlists, favorites, and settings?')) return;
+    if (!confirm('Restore this ZIP backup and replace the current library, playlists, favorites, and settings? A recovery checkpoint will be saved.')) return;
     try {
         const entries = await findZipEntries(file);
         if (!entries.has('manifest.json') || !entries.has('library.json')) throw new Error('Invalid Local Box ZIP backup');
@@ -3205,75 +3261,83 @@ async function restoreBackup(file) {
         if (!library.songs.every(song => song && typeof song === 'object' && typeof song.id === 'string' && song.id)) throw new Error('Invalid track data');
         const songIds = new Set(library.songs.map(song => song.id));
         if (songIds.size !== library.songs.length) throw new Error('Duplicate track IDs');
+        if (isValidLibraryId(manifest.libraryId) && isValidLibraryId(library.libraryId) && manifest.libraryId !== library.libraryId) {
+            throw new Error('Backup library identifiers do not match');
+        }
+        const restoredLibraryId = [library.libraryId, manifest.libraryId].find(isValidLibraryId) || currentLibraryId();
         const mediaById = new Map((Array.isArray(manifest.media) ? manifest.media : []).map(item => [item.id, item]));
         const songs = [];
         for (let i = 0; i < library.songs.length; i++) {
             const entry = library.songs[i];
-            const song = {...entry, file: null};
+            const song = {...entry, file:null};
             const media = mediaById.get(entry.id);
             if (entry.mediaPath) {
                 const zipEntry = entries.get(entry.mediaPath);
                 if (!zipEntry || !media) throw new Error(`Missing media for track ${entry.id}`);
                 const blob = await readZipEntry(file, zipEntry, false);
                 song.file = typeof File === 'function'
-                    ? new File([blob], media.name || entry.filename || 'audio', {type: media.type || entry.type || blob.type})
+                    ? new File([blob], media.name || entry.filename || 'audio', {type:media.type || entry.type || blob.type})
                     : blob;
                 song.filename = media.name || entry.filename || song.filename;
                 song.type = media.type || entry.type || blob.type;
             }
             delete song.mediaPath;
             songs.push(song);
-            showToast(`Restoring backup… ${i + 1}/${library.songs.length}`);
         }
         const validIds = new Set(songs.map(song => song.id));
-        const restoredPlaylists = {};
-        if (library.playlists && typeof library.playlists === 'object' && !Array.isArray(library.playlists)) {
-            Object.entries(library.playlists).forEach(([name, ids]) => {
-                if (name && !['__proto__', 'constructor', 'prototype'].includes(name) && Array.isArray(ids)) restoredPlaylists[name] = ids.filter(id => validIds.has(id));
-            });
+        const playlists = safeRestoredPlaylists(library.playlists, validIds);
+        const next = {
+            songs,
+            playlists,
+            youtubePlaylists:new Set((Array.isArray(library.youtubePlaylists) ? library.youtubePlaylists : []).filter(name => typeof name === 'string' && Object.prototype.hasOwnProperty.call(playlists, name))),
+            history:(Array.isArray(library.history) ? library.history : []).filter(id => validIds.has(id)),
+            favorites:new Set((Array.isArray(library.favorites) ? library.favorites : []).filter(id => validIds.has(id))),
+            queue:(Array.isArray(library.queue) ? library.queue : []).filter(id => validIds.has(id)),
+            settings:library.settings && typeof library.settings === 'object' && !Array.isArray(library.settings)
+                ? {...STATE.settings, ...library.settings,
+                    labs:{...STATE.settings.labs,...(library.settings.labs || {})},
+                    eq:{...STATE.settings.eq,...(library.settings.eq || {})}}
+                : STATE.settings
+        };
+        // ZIP contents are validated before a single atomic IndexedDB replacement.
+        // That same transaction saves the previous music and metadata in 'recovery'.
+        const checkpointId = await commitSongsWithRecovery(songs, 'zip-restore', true);
+        try {
+            persistCoreStateStrict(next, restoredLibraryId);
+            playRequestId++;
+            document.getElementById('localAudio').pause();
+            const video = document.getElementById('localVideo');
+            video.pause(); video.removeAttribute('src'); video.load();
+            document.getElementById('videoWindow').classList.add('hidden');
+            if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+            if (currentObjectURL) { URL.revokeObjectURL(currentObjectURL); currentObjectURL = null; }
+            applyCoreState(next);
+            STATE.queueIndex = -1; STATE.activeId = null; STATE.isPlaying = false; STATE.playbackMode = 'none';
+            STATE.playbackHistory = []; STATE.historyIndex = -1;
+            document.body.dataset.mode = 'local'; document.getElementById('ytEngine').classList.remove('visible');
+            document.getElementById('pbTitle').textContent = 'Local Box'; document.getElementById('pbArtist').textContent = 'Ready';
+            document.getElementById('rpTitle').textContent = 'Local Box'; document.getElementById('rpArtist').textContent = 'Select a track';
+            const restoredVolume = Number(STATE.settings.volume);
+            document.getElementById('volSlider').value = Number.isFinite(restoredVolume) ? Math.max(0, Math.min(1, restoredVolume)) : 1;
+            document.getElementById('localAudio').volume = Number(document.getElementById('volSlider').value);
+            document.getElementById('localVideo').volume = Number(document.getElementById('volSlider').value);
+            if (ytPlayer && typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(Number(document.getElementById('volSlider').value) * 100);
+            applySettingsStyle(); window.nav('home'); renderRightQueue(); updatePlayStateUI();
+            showToast(`Restored ${songs.length} tracks from ZIP; previous library kept in recovery`);
+        } catch (error) {
+            try {
+                await rollbackRecoveryCheckpoint(checkpointId);
+                await loadCoreData();
+            } catch (rollbackError) {
+                console.error('ZIP restore rollback failed; recovery checkpoint retained:', rollbackError);
+            }
+            throw error;
         }
-        await new Promise((resolve, reject) => {
-            const tx = db.transaction(['songs', 'meta'], 'readwrite');
-            const songStore = tx.objectStore('songs');
-            const metaStore = tx.objectStore('meta');
-            songStore.clear(); metaStore.clear();
-            songs.forEach(song => { const meta = song.customMeta; songStore.put(song); if (meta) metaStore.put({...meta, id: song.id}); });
-            tx.oncomplete = resolve;
-            tx.onerror = tx.onabort = () => reject(tx.error || new Error('Restore transaction failed'));
-        });
-        playRequestId++;
-        document.getElementById('localAudio').pause();
-        const video = document.getElementById('localVideo');
-        video.pause(); video.removeAttribute('src'); video.load();
-        document.getElementById('videoWindow').classList.add('hidden');
-        if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
-        if (currentObjectURL) { URL.revokeObjectURL(currentObjectURL); currentObjectURL = null; }
-        STATE.songs = songs;
-        STATE.playlists = restoredPlaylists;
-        STATE.youtubePlaylists = new Set(Array.isArray(library.youtubePlaylists) ? library.youtubePlaylists.filter(name => typeof name === 'string' && restoredPlaylists[name]) : []);
-        STATE.history = Array.isArray(library.history) ? library.history.filter(id => validIds.has(id)) : [];
-        STATE.favorites = new Set(Array.isArray(library.favorites) ? library.favorites.filter(id => validIds.has(id)) : []);
-        STATE.queue = Array.isArray(library.queue) ? library.queue.filter(id => validIds.has(id)) : [];
-        STATE.queueIndex = -1; STATE.activeId = null; STATE.isPlaying = false; STATE.playbackMode = 'none';
-        STATE.playbackHistory = []; STATE.historyIndex = -1;
-        document.body.dataset.mode = 'local'; document.getElementById('ytEngine').classList.remove('visible');
-        document.getElementById('pbTitle').textContent = 'Local Box'; document.getElementById('pbArtist').textContent = 'Ready';
-        document.getElementById('rpTitle').textContent = 'Local Box'; document.getElementById('rpArtist').textContent = 'Select a track';
-        if (library.settings && typeof library.settings === 'object' && !Array.isArray(library.settings)) {
-            STATE.settings = {...STATE.settings, ...library.settings, labs: {...STATE.settings.labs, ...(library.settings.labs || {})}, eq: {...STATE.settings.eq, ...(library.settings.eq || {})}};
-        }
-        const restoredVolume = Number(STATE.settings.volume);
-        document.getElementById('volSlider').value = Number.isFinite(restoredVolume) ? Math.max(0, Math.min(1, restoredVolume)) : 1;
-        document.getElementById('localAudio').volume = Number(document.getElementById('volSlider').value);
-        document.getElementById('localVideo').volume = Number(document.getElementById('volSlider').value);
-        if (ytPlayer && typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(Number(document.getElementById('volSlider').value) * 100);
-        persistState(); applySettingsStyle(); window.nav('home'); renderRightQueue(); updatePlayStateUI();
-        showToast(`Restored ${songs.length} tracks from ZIP`);
     } catch (error) {
         console.error(error);
         showToast(`Could not restore ZIP backup: ${error.message || 'Check the file and available storage.'}`, true);
     }
-};
+}
 
 document.getElementById('backupImport').addEventListener('change', event => {
     restoreBackup(event.target.files[0]);
@@ -4044,6 +4108,7 @@ window.shuffleAll = function() {
 // BOOT
 requestAnimationFrame(drawVisualizer);
 initDB().then(() => {
+    currentLibraryId();
     if (navigator.storage && typeof navigator.storage.persist === 'function') navigator.storage.persist().catch(() => {});
     const volume = Number(STATE.settings.volume);
     document.getElementById('volSlider').value = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1;
