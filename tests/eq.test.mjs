@@ -187,7 +187,7 @@ test('Web Audio graph connects both audio and video to ten filters plus effects 
     h.settings.eqBassBoost=6;
     h.exec('applyEQ()');
     assert.equal(filters[0].gain.value,8);
-    assert.equal(filters[10].gain.value,7.8);
+    assert.ok(Math.abs(filters[10].gain.value-7.8)<1e-9);
     assert.ok(h.exec('eqOutputGain.gain.value')<1);
     h.settings.eqBypass=true;
     h.exec('applyEQ()');
