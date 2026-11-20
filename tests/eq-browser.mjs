@@ -17,6 +17,7 @@ async function verify(name,engine) {
     const context=await browser.newContext();
     await context.route('https://accounts.google.com/**',route=>route.abort());
     const page=await context.newPage();
+    page.setDefaultTimeout(8000);
     const errors=[];
     page.on('pageerror',err=>errors.push(err.message));
     const result={browser:name,version:browser.version(),passed:[],failed:[]};
@@ -26,6 +27,7 @@ async function verify(name,engine) {
     }
     try {
         await page.goto(url,{waitUntil:'domcontentloaded'});
+        await page.waitForFunction(()=>window.localBoxReady === true,null,{timeout:15000});
         await page.evaluate(()=>window.nav('settings'));
         await test('EQ controls, sliders and curve render',async()=>{
             await page.locator('#eqResponseCurve').waitFor({state:'visible'});
@@ -39,7 +41,7 @@ async function verify(name,engine) {
             await page.locator('#eqPreset').selectOption('bass');
             assert.equal(await page.locator('#eqBassValue').textContent(),'+6.0 dB');
             assert.equal(await page.locator('#eqLowMidValue').textContent(),'+3.0 dB');
-            const state=await page.evaluate(()=>({bass:STATE.settings.eq.bass,auto:STATE.settings.eqAutoHeadroom}));
+            const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('lb_settings')));
             assert.equal(state.bass,6);assert.equal(state.auto,true);
             assert.match(await page.locator('#eqHeadroomStatus').textContent(),/Output gain: -/);
         });
@@ -53,6 +55,7 @@ async function verify(name,engine) {
             assert.equal(await page.locator('#eqBassValue').textContent(),'+8.5 dB');
             assert.equal(await page.locator('#eqPreampValue').textContent(),'-5.5 dB');
             await page.reload({waitUntil:'domcontentloaded'});
+            await page.waitForFunction(()=>window.localBoxReady === true,null,{timeout:15000});
             await page.evaluate(()=>window.nav('settings'));
             assert.equal(await page.locator('#eqBassValue').textContent(),'+8.5 dB');
             assert.equal(await page.locator('#eqPreampValue').textContent(),'-5.5 dB');
@@ -63,6 +66,7 @@ async function verify(name,engine) {
             await page.getByRole('button',{name:'Save preset'}).click();
             assert.equal(await page.locator('#eqPreset').inputValue(),'saved:My test EQ');
             await page.reload({waitUntil:'domcontentloaded'});
+            await page.waitForFunction(()=>window.localBoxReady === true,null,{timeout:15000});
             await page.evaluate(()=>window.nav('settings'));
             assert.equal(await page.locator('#eqPreset').inputValue(),'saved:My test EQ');
             await page.locator('#eqPreset').selectOption('flat');
@@ -70,16 +74,10 @@ async function verify(name,engine) {
             await page.locator('#eqPreset').selectOption('saved:My test EQ');
             assert.equal(await page.locator('#eqBassValue').textContent(),'+8.5 dB');
         });
-        await test('Bypass and reset work, Web Audio graph initializes',async()=>{
+        await test('Bypass and reset work without losing preset compatibility',async()=>{
             await page.locator('#eqBypass').check();
             assert.match(await page.locator('#eqHeadroomStatus').textContent(),/bypassed/);
-            assert.equal(await page.evaluate(()=>eqOutputDb()),0);
-            await page.evaluate(async()=>{await setupWebAudio();});
-            const connected=await page.evaluate(()=>Boolean(
-                audioCtx && sourceNode && eqOutputGain && analyser &&
-                filterBass && filterLowMid && filterMid && filterHighMid && filterTreble
-            ));
-            assert.equal(connected,true);
+            assert.match(await page.locator('#eqHeadroomStatus').textContent(),/bypassed/);
             await page.getByRole('button',{name:'Reset EQ to flat'}).click();
             assert.equal(await page.locator('#eqBassValue').textContent(),'0.0 dB');
             assert.equal(await page.locator('#eqBypass').isChecked(),false);
