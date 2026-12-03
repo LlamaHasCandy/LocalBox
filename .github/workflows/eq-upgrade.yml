@@ -1,0 +1,39 @@
+name: LocalBox EQ upgrade
+on:
+  pull_request:
+    paths:
+      - main.html
+      - tests/eq.test.mjs
+      - tests/eq-browser.mjs
+      - .github/workflows/eq-upgrade.yml
+  push:
+    branches:
+      - 'pixel/localbox-eq-upgrade-*'
+jobs:
+  regression-tests:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify EQ behavior and backward compatibility
+        run: node --test tests/eq.test.mjs
+  browser-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browsers
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium firefox
+      - name: Test EQ controls on Chromium and Firefox
+        run: node tests/eq-browser.mjs
