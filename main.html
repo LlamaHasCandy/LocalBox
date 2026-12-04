@@ -78,7 +78,101 @@
     .background-swatch-forest { background:linear-gradient(135deg,#166534,#365314,#713f12); }
     .background-swatch-amber { background:linear-gradient(135deg,#b45309,#7c2d12,#581c87); }
     .background-swatch-monochrome { background:linear-gradient(135deg,#030712,#4b5563,#111827); }
-    .eq-preset-note { color: var(--text-sub); font-size: 12px; margin: 10px 0 0; }
+    .eq-preset-note { color: var(--text-sub); font-size: 12px; margin: 0; }
+
+    /* Equalizer: keyboard-friendly faders and responsive frequency curve. */
+    .eq-panel { max-width:760px; display:flex; flex-direction:column; gap:16px; }
+    .eq-toolbar { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; }
+    .eq-toolbar .form-group { flex:1 1 200px; }
+    .eq-presets-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .eq-presets-row input { min-width:140px; max-width:220px; width:100%; }
+    .eq-faders { display:grid; grid-template-columns:repeat(5,minmax(60px,1fr)); gap:8px; padding:14px 8px; border:1px solid var(--divider); background:var(--bg-elevated); border-radius:12px; }
+    .eq-fader { display:flex; flex-direction:column; align-items:center; gap:8px; min-width:0; text-align:center; }
+    .eq-fader output { font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--accent); }
+    .eq-fader input[type=range] { width:18px; height:146px; writing-mode:vertical-lr; direction:rtl; appearance:auto; }
+    @supports (writing-mode:vertical-lr) { .eq-fader input[type=range] { appearance:auto; } }
+    .eq-fader label { font-size:12px; font-weight:600; line-height:1.3; color:var(--text-main); }
+    .eq-fader small { color:var(--text-sub); font-size:11px; }
+    .eq-fader input[type=range]:focus-visible, .eq-panel input[type=range]:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+    .eq-fader input[type=range]:disabled { opacity:0.4; }
+    .eq-panel input[type=range]::-webkit-slider-thumb { opacity:1; }
+    .eq-curve-shell { border:1px solid var(--divider); background:var(--bg-elevated); border-radius:12px; padding:12px; }
+    #eqResponseCurve { display:block; width:100%; height:170px; }
+    .eq-curve-label { display:flex; justify-content:space-between; font-size:11px; color:var(--text-sub); margin-top:2px; }
+    .eq-details { display:flex; flex-wrap:wrap; gap:16px; align-items:center; }
+    .eq-preamp { flex:1 1 220px; }
+    .eq-status { color:var(--text-sub); font-size:12px; min-height:16px; }
+    .eq-status strong { color:var(--text-main); }
+    .eq-switch { display:flex; gap:8px; align-items:center; font-size:13px; }
+    .eq-switch input { width:16px; height:16px; }
+    @media (max-width:530px) { .eq-faders { gap:4px; padding:10px 4px; } .eq-fader label { font-size:11px; } .eq-fader input[type=range] { height:120px; } }
+
+
+    /* LocalBox Studio EQ: inspired by modern graphic EQs, fully scoped to settings. */
+    .eq-panel.fx-eq {
+        --eq-hot: var(--accent); --eq-dark:#0f1014; --eq-card:#18191e;
+        --eq-border:rgba(255,255,255,.09); --eq-dim:#b4b5bf;
+        max-width:1100px; width:100%; padding:20px; border-radius:20px;
+        color:#f7f7fa; background:linear-gradient(145deg,#1a1b21,#111217);
+        border:1px solid var(--eq-border); box-shadow:0 12px 32px rgba(0,0,0,.19);
+    }
+    .fx-eq .eq-studio-header{display:flex;justify-content:space-between;gap:14px;align-items:center}
+    .fx-eq h3{font-size:22px;letter-spacing:-.5px;margin:0}
+    .fx-eq .eq-caption{font-size:12px;color:var(--eq-dim);margin:5px 0 0}
+    .fx-eq .eq-tag{font-size:11px;letter-spacing:1.2px;border:1px solid #73304a;color:#ff94b4;
+        padding:6px 9px;border-radius:999px;white-space:nowrap}
+    .fx-eq .eq-toolbar{background:var(--eq-dark);padding:12px;border-radius:13px;align-items:center}
+    .fx-eq .eq-toolbar .form-group{margin:0;min-width:170px}
+    .fx-eq .eq-toolbar label,.fx-eq .eq-preamp label{color:#dedee2}
+    .fx-eq select,.fx-eq input[type=text]{border:1px solid #45454d;background:#0c0d12;color:white;
+        padding:9px 12px;border-radius:9px}
+    .fx-eq .eq-presets-row button,.fx-eq button.nav-btn{color:#f5f3f5!important;
+        border:1px solid #49414a;border-radius:9px;padding:9px 12px;background:#24242a!important}
+    .fx-eq .eq-presets-row button:hover{border-color:var(--eq-hot)}
+    .fx-eq .eq-presets-row button:disabled{opacity:.4}
+    .fx-eq .eq-studio-workspace{display:grid;grid-template-columns:205px minmax(0,1fr);gap:14px}
+    .fx-eq .eq-enhancements,.fx-eq .eq-work-area{min-width:0;background:var(--eq-dark);
+        border-radius:15px;border:1px solid rgba(255,255,255,.035);padding:16px}
+    .fx-eq .eq-enhancements h4{margin:0 0 14px;font-size:12px;letter-spacing:1px;color:#dfdfe2}
+    .fx-eq .eq-enhancement{display:flex;flex-direction:column;gap:7px;margin:15px 0}
+    .fx-eq .eq-enhancement label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#dedee4}
+    .fx-eq .eq-enhancement output{color:#ff79a0;font-variant-numeric:tabular-nums;font-weight:650}
+    .fx-eq .eq-enhancement small{font-size:10px;color:var(--eq-dim);line-height:1.45}
+    .fx-eq input[type=range]{accent-color:var(--eq-hot)}
+    .fx-eq .eq-enhancement input[type=range] {height:5px}
+    .fx-eq input[type=range]::-webkit-slider-thumb {opacity:1;background:var(--eq-hot);width:15px;height:15px}
+    .fx-eq .eq-curve-shell{border:none;padding:0;background:none;border-radius:0}
+    .fx-eq .eq-graph-title{display:flex;justify-content:space-between;color:#bcbcc5;font-size:11px;margin-bottom:8px;gap:8px}
+    .fx-eq #eqResponseCurve{height:250px;width:100%;display:block;touch-action:none;cursor:crosshair;outline-offset:3px}
+    .fx-eq .eq-curve-label{color:#9997a0;margin-top:3px}
+    .fx-eq .eq-faders{display:grid;grid-template-columns:repeat(10,minmax(54px,1fr));
+        border:0;border-top:1px solid rgba(255,255,255,.08);margin-top:14px;padding:14px 0 0;
+        background:transparent;gap:4px}
+    .fx-eq .eq-fader{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0}
+    .fx-eq .eq-fader input[type=range]{height:92px;width:16px;writing-mode:vertical-lr;direction:rtl;appearance:auto}
+    .fx-eq .eq-fader output{font-size:11px;color:#ff94b2}
+    .fx-eq .eq-fader label{font-size:11px;white-space:nowrap;color:#cccbd2}
+    .fx-eq .eq-details{padding:12px;border-radius:12px;background:#111217;align-items:center}
+    .fx-eq .eq-preamp input[type=range]{height:5px}
+    .fx-eq .eq-status,.fx-eq .eq-preset-note{color:#b2b0bb;font-size:12px;line-height:1.45}
+    .fx-eq .eq-switch{color:#dbd9e0}
+    .fx-eq #eqCurveNote{padding-top:6px;min-height:0}
+    .fx-eq .eq-controls-hint{color:#a9a6af;font-size:11px;margin:12px 0 0}
+    @media(max-width:950px) {
+        .fx-eq .eq-studio-workspace{grid-template-columns:1fr}
+        .fx-eq .eq-enhancements{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+        .fx-eq .eq-enhancements h4{grid-column:1/-1;margin:0}
+        .fx-eq .eq-enhancement{margin:4px 0}
+    }
+    @media(max-width:660px) {
+        .eq-panel.fx-eq{padding:12px}
+        .fx-eq .eq-work-area{overflow-x:auto}
+        .fx-eq .eq-work-inner{min-width:570px}
+        .fx-eq .eq-enhancements{grid-template-columns:1fr}
+        .fx-eq #eqResponseCurve{height:220px}
+        .fx-eq .eq-studio-header{align-items:flex-start}
+        .fx-eq .eq-tag{font-size:10px}
+    }
     .artwork-preview { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: var(--bg-active); }
     .artwork-editor-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .hue-range { background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00) !important; }
@@ -534,7 +628,7 @@
             </div>
             
             <!-- SETTINGS & LABS -->
-            <div id="settingsView" class="hidden" style="display:flex; flex-direction:column; gap:32px; max-width:600px;">
+            <div id="settingsView" class="hidden" style="display:flex; flex-direction:column; gap:32px; max-width:980px;">
                 <div>
                     <h3>Appearance & Labs</h3>
                     <div class="form-group" style="margin-bottom:12px;">
@@ -615,46 +709,87 @@
                     </div>
                 </div>
 
-                <div>
-                    <h3>Audio Equalizer</h3>
-                    <div class="form-group" style="max-width:280px; margin-bottom:16px;">
-                        <label for="eqPreset">EQ preset</label>
-                        <select id="eqPreset" onchange="applyEQPreset(this.value)">
-                            <option value="custom">Custom</option>
-                            <option value="vocals">Vocal Focus</option>
-                            <option value="bass">Bass</option>
-                            <option value="extraBass">Extra Bass</option>
-                            <option value="extremeBass">Extreme Bass</option>
-                            <option value="deadlyBass">Deadly Bass</option>
-                        </select>
+                <div class="eq-panel fx-eq">
+                    <div class="eq-studio-header">
+                        <div><h3>Studio Equalizer <span style="font-size:11px;color:var(--eq-dim);font-weight:500;">· v1 preview</span></h3><p class="eq-caption">10-band parametric graphic EQ · local audio and local video</p></div>
+                        <span class="eq-tag">LOCALBOX STUDIO</span>
                     </div>
-                    <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end;">
-                        <div class="form-group" style="align-items:center;">
-                            <input type="range" id="eqBass" min="-15" max="15" value="0" orient="vertical" style="width:4px; height:100px; -webkit-appearance:slider-vertical;" oninput="updateEQ()">
-                            <label>Bass · 60 Hz</label>
+                    <div class="eq-toolbar">
+                        <div class="form-group">
+                            <label for="eqPreset">Sound preset</label>
+                            <select id="eqPreset" onchange="applyEQPreset(this.value)">
+                                <option value="custom">Custom</option>
+                                <option value="flat">Flat / Balanced</option>
+                                <option value="warm">Warm</option>
+                                <option value="clarity">Clarity</option>
+                                <option value="vocals">Vocal Focus</option>
+                                <option value="bass">Bass</option>
+                                <option value="extraBass">Extra Bass</option>
+                                <option value="extremeBass">Extreme Bass (legacy)</option>
+                                <option value="deadlyBass">Deadly Bass (legacy)</option>
+                            </select>
                         </div>
-                        <div class="form-group" style="align-items:center;">
-                            <input type="range" id="eqLowMid" min="-15" max="15" value="0" orient="vertical" style="width:4px; height:100px; -webkit-appearance:slider-vertical;" oninput="updateEQ()">
-                            <label>Low-mid · 250 Hz</label>
-                        </div>
-                        <div class="form-group" style="align-items:center;">
-                            <input type="range" id="eqMid" min="-15" max="15" value="0" orient="vertical" style="width:4px; height:100px; -webkit-appearance:slider-vertical;" oninput="updateEQ()">
-                            <label>Mid · 1 kHz</label>
-                        </div>
-                        <div class="form-group" style="align-items:center;">
-                            <input type="range" id="eqHighMid" min="-15" max="15" value="0" orient="vertical" style="width:4px; height:100px; -webkit-appearance:slider-vertical;" oninput="updateEQ()">
-                            <label>High-mid · 4 kHz</label>
-                        </div>
-                        <div class="form-group" style="align-items:center;">
-                            <input type="range" id="eqTreble" min="-15" max="15" value="0" orient="vertical" style="width:4px; height:100px; -webkit-appearance:slider-vertical;" oninput="updateEQ()">
-                            <label>Treble · 10 kHz</label>
-                        </div>
+                        <label class="eq-switch" for="eqBypass"><input id="eqBypass" type="checkbox" onchange="updateEQOptions()"> Bypass EQ</label>
                     </div>
-                    <p class="eq-preset-note">Strong bass boosts can distort audio and may damage speakers or hearing at high volumes. Start with a low volume.</p>
-                    <button class="nav-btn" style="width:auto; margin-top:16px; background:var(--bg-elevated);" onclick="resetEQ()">Reset EQ</button>
+                    <div class="eq-studio-workspace">
+                        <aside class="eq-enhancements">
+                            <h4>ENHANCEMENTS</h4>
+                            <div class="eq-enhancement">
+                                <label for="eqBassBoost">Bass Boost <output for="eqBassBoost" id="eqBassBoostValue">0</output></label>
+                                <input type="range" id="eqBassBoost" min="0" max="10" step="1" value="0" oninput="updateEQEffects()">
+                                <small>Dedicated deep-bass shelf below ~90 Hz</small>
+                            </div>
+                            <div class="eq-enhancement">
+                                <label for="eqClarity">Clarity <output for="eqClarity" id="eqClarityValue">0</output></label>
+                                <input type="range" id="eqClarity" min="0" max="10" step="1" value="0" oninput="updateEQEffects()">
+                                <small>Upper-frequency detail enhancement</small>
+                            </div>
+                            <div class="eq-enhancement">
+                                <label for="eqDynamics">Dynamics <output for="eqDynamics" id="eqDynamicsValue">0</output></label>
+                                <input type="range" id="eqDynamics" min="0" max="10" step="1" value="0" oninput="updateEQEffects()">
+                                <small>Adjusts peak compression, not loudness</small>
+                            </div>
+                        </aside>
+                        <div class="eq-work-area"><div class="eq-work-inner">
+                            <div class="eq-curve-shell">
+                                <div class="eq-graph-title"><span>EQ curve</span><span>Drag pink points to adjust a band</span></div>
+                                <canvas id="eqResponseCurve" width="680" height="250" role="img" aria-label="10-band gain curve. Drag points to adjust the frequency bands. Keyboard sliders below offer equivalent controls."></canvas>
+                                <div class="eq-curve-label"><span>62 Hz</span><span>214 Hz</span><span>735 Hz</span><span>2.52 kHz</span><span>16 kHz</span></div>
+                                <div id="eqCurveNote" class="eq-status">Editable band-gain curve · real filters update during playback</div>
+                            </div>
+                            <div class="eq-faders" aria-label="Ten-band sound equalizer">
+                          <div class="eq-fader"><output id="eq62Value" for="eq62">0.0 dB</output><input type="range" id="eq62" min="-15" max="15" step="0.5" value="0" aria-label="62 Hz equalizer gain, decibels" oninput="updateEQ()"><label for="eq62">62 Hz</label></div>
+                          <div class="eq-fader"><output id="eq116Value" for="eq116">0.0 dB</output><input type="range" id="eq116" min="-15" max="15" step="0.5" value="0" aria-label="116 Hz equalizer gain, decibels" oninput="updateEQ()"><label for="eq116">116 Hz</label></div>
+                          <div class="eq-fader"><output id="eq214Value" for="eq214">0.0 dB</output><input type="range" id="eq214" min="-15" max="15" step="0.5" value="0" aria-label="214 Hz equalizer gain, decibels" oninput="updateEQ()"><label for="eq214">214 Hz</label></div>
+                          <div class="eq-fader"><output id="eq397Value" for="eq397">0.0 dB</output><input type="range" id="eq397" min="-15" max="15" step="0.5" value="0" aria-label="397 Hz equalizer gain, decibels" oninput="updateEQ()"><label for="eq397">397 Hz</label></div>
+                          <div class="eq-fader"><output id="eq735Value" for="eq735">0.0 dB</output><input type="range" id="eq735" min="-15" max="15" step="0.5" value="0" aria-label="735 Hz equalizer gain, decibels" oninput="updateEQ()"><label for="eq735">735 Hz</label></div>
+                          <div class="eq-fader"><output id="eq1360Value" for="eq1360">0.0 dB</output><input type="range" id="eq1360" min="-15" max="15" step="0.5" value="0" aria-label="1.36 kHz equalizer gain, decibels" oninput="updateEQ()"><label for="eq1360">1.36 kHz</label></div>
+                          <div class="eq-fader"><output id="eq2520Value" for="eq2520">0.0 dB</output><input type="range" id="eq2520" min="-15" max="15" step="0.5" value="0" aria-label="2.52 kHz equalizer gain, decibels" oninput="updateEQ()"><label for="eq2520">2.52 kHz</label></div>
+                          <div class="eq-fader"><output id="eq4670Value" for="eq4670">0.0 dB</output><input type="range" id="eq4670" min="-15" max="15" step="0.5" value="0" aria-label="4.67 kHz equalizer gain, decibels" oninput="updateEQ()"><label for="eq4670">4.67 kHz</label></div>
+                          <div class="eq-fader"><output id="eq8640Value" for="eq8640">0.0 dB</output><input type="range" id="eq8640" min="-15" max="15" step="0.5" value="0" aria-label="8.64 kHz equalizer gain, decibels" oninput="updateEQ()"><label for="eq8640">8.64 kHz</label></div>
+                          <div class="eq-fader"><output id="eq16000Value" for="eq16000">0.0 dB</output><input type="range" id="eq16000" min="-15" max="15" step="0.5" value="0" aria-label="16 kHz equalizer gain, decibels" oninput="updateEQ()"><label for="eq16000">16 kHz</label></div>
+                            </div>
+                        </div></div>
+                    </div>
+                    <div class="eq-status" id="eqEngineStatus" role="status">Play a local audio or video file to activate the EQ engine.</div>
+                    <div class="eq-details">
+                        <div class="eq-preamp">
+                            <label for="eqPreamp">Preamp <output id="eqPreampValue" for="eqPreamp">0.0 dB</output></label>
+                            <input id="eqPreamp" type="range" min="-24" max="0" step="0.5" value="0" oninput="updateEQOptions()" aria-label="Preamp level in decibels">
+                        </div>
+                        <label class="eq-switch" for="eqAutoHeadroom"><input id="eqAutoHeadroom" type="checkbox" checked onchange="updateEQOptions()"> Automatic headroom</label>
+                        <span class="eq-status" id="eqHeadroomStatus" role="status">Ready</span>
+                    </div>
+                    <div class="eq-presets-row">
+                        <input type="text" id="eqPresetName" maxlength="32" placeholder="Name your preset" aria-label="New EQ preset name">
+                        <button type="button" class="nav-btn" onclick="saveCustomEQPreset()">Save preset</button>
+                        <button type="button" class="nav-btn" id="eqDeletePreset" onclick="deleteCustomEQPreset()" disabled>Delete preset</button>
+                        <button type="button" class="nav-btn" onclick="resetEQ()">Reset EQ to flat</button>
+                    </div>
+                    <p class="eq-preset-note">Start at a comfortable volume. Bass boosts can sound different on each speaker or headset. Automatic headroom and compression reduce peaks but are not a hard limiter. YouTube's embedded audio cannot be equalized here.</p>
                 </div>
                 
-                                    <div>
+                <div>
                     <h3>Database & Backups</h3>
                     <div style="display:flex; flex-wrap:wrap; gap:8px;">
                         <button class="nav-btn" style="width:auto; background:var(--bg-elevated);" onclick="exportSettings()">Export settings</button>
@@ -932,7 +1067,7 @@ document.addEventListener("DOMContentLoaded", function() {
 // --- 1. GLOBAL STATE & INIT ---
 const STATE = {
     songs: [], playlists: {}, playlistArtwork: {}, history: [], playbackHistory: [], historyIndex: -1, queue: [], favorites: new Set(),
-    settings: { theme: 'dark', bgHue: 0, bgLight: 0, bgGradientHue: 210, bgGradientStrength: 0, bgImage: '', bgPreset: 'default', volume: 1, labs: { dynamicGlow: true, smartShuffle: true }, eq: { bass: 0, lowMid: 0, mid: 0, highMid: 0, treble: 0 }, eqPreset: 'custom', vis: 'bars', visColor: '#1ed760', visHue: null },
+    settings: { theme: 'dark', bgHue: 0, bgLight: 0, bgGradientHue: 210, bgGradientStrength: 0, bgImage: '', bgPreset: 'default', volume: 1, labs: { dynamicGlow: true, smartShuffle: true }, eq: { bass: 0, lowMid: 0, mid: 0, highMid: 0, treble: 0 }, eqPreset: 'custom', eqPreampDb: 0, eqAutoHeadroom: true, eqBypass: false, eqSavedPresets: {}, eqBassBoost: 0, eqClarity: 0, eqDynamics: 0, vis: 'bars', visColor: '#1ed760', visHue: null },
     currentView: 'home', currentFilter: '', activeId: null, playbackMode: 'none', selectedSongs: new Set(), youtubePlaylists: new Set(),
     queueIndex: -1, isPlaying: false, shuffleMode: 0, repeatMode: 0
 };
@@ -944,7 +1079,9 @@ let ytPlayer = null;
 let ytReadyPromise = null;
 let playRequestId = 0;
 let currentObjectURL = null;
-let audioCtx = null, sourceNode = null, analyser = null, filterBass, filterLowMid, filterMid, filterHighMid, filterTreble;
+let audioCtx = null, sourceNode = null, videoSourceNode = null, analyser = null, eqOutputGain = null, eqCompressor = null;
+let eqBandNodes = [], eqBassEnhancer = null, eqClarityEnhancer = null;
+let filterBass, filterLowMid, filterMid, filterHighMid, filterTreble;
 let sleepTimerId = null;
 const artworkCache = new Map();
 const playlistArtworkURLs = new Map();
@@ -1811,74 +1948,385 @@ window.saveQueueAsPlaylist = function() {
 };
 
 // --- 5. AUDIO & PLAYBACK ENGINE ---
-async function setupWebAudio() {
-    if(audioCtx) return;
-    try {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const a = document.getElementById('localAudio');
-        sourceNode = audioCtx.createMediaElementSource(a);
-        
-        filterBass = audioCtx.createBiquadFilter(); filterBass.type = "lowshelf"; filterBass.frequency.value = 60;
-        filterLowMid = audioCtx.createBiquadFilter(); filterLowMid.type = "peaking"; filterLowMid.frequency.value = 250; filterLowMid.Q.value = 1;
-        filterMid = audioCtx.createBiquadFilter(); filterMid.type = "peaking"; filterMid.frequency.value = 1000; filterMid.Q.value = 1;
-        filterHighMid = audioCtx.createBiquadFilter(); filterHighMid.type = "peaking"; filterHighMid.frequency.value = 4000; filterHighMid.Q.value = 1;
-        filterTreble = audioCtx.createBiquadFilter(); filterTreble.type = "highshelf"; filterTreble.frequency.value = 10000;
-        
-        analyser = audioCtx.createAnalyser(); analyser.fftSize = 64;
-        
-        sourceNode.connect(filterBass); filterBass.connect(filterLowMid); filterLowMid.connect(filterMid);
-        filterMid.connect(filterHighMid); filterHighMid.connect(filterTreble);
-        filterTreble.connect(analyser); analyser.connect(audioCtx.destination);
-        applyEQ();
-    } catch(e) {}
+const EQ_BAND_CONFIG = [
+    {key:'band62',element:'eq62',frequency:62,type:'lowshelf'},
+    {key:'band116',element:'eq116',frequency:116,type:'peaking'},
+    {key:'band214',element:'eq214',frequency:214,type:'peaking'},
+    {key:'band397',element:'eq397',frequency:397,type:'peaking'},
+    {key:'band735',element:'eq735',frequency:735,type:'peaking'},
+    {key:'band1360',element:'eq1360',frequency:1360,type:'peaking'},
+    {key:'band2520',element:'eq2520',frequency:2520,type:'peaking'},
+    {key:'band4670',element:'eq4670',frequency:4670,type:'peaking'},
+    {key:'band8640',element:'eq8640',frequency:8640,type:'peaking'},
+    {key:'band16000',element:'eq16000',frequency:16000,type:'highshelf'}
+];
+const EQ_PRESETS = Object.freeze({
+    flat: {bass:0,lowMid:0,mid:0,highMid:0,treble:0},
+    warm: {bass:3,lowMid:2,mid:0,highMid:-1,treble:0},
+    clarity: {bass:-1,lowMid:-1,mid:1,highMid:3,treble:2},
+    vocals: {bass:-3,lowMid:0,mid:3,highMid:4,treble:2},
+    bass: {bass:6,lowMid:3,mid:0,highMid:0,treble:1,bassBoost:3},
+    extraBass: {bass:10,lowMid:6,mid:-1,highMid:0,treble:1,bassBoost:5},
+    extremeBass: {bass:14,lowMid:10,mid:-4,highMid:-2,treble:1,bassBoost:6},
+    deadlyBass: {bass:15,lowMid:15,mid:-8,highMid:-6,treble:2,bassBoost:7}
+});
+function clampEQ(value,min,max,fallback=0) {
+    const n=Number(value);
+    return Number.isFinite(n) ? Math.max(min,Math.min(max,n)) : fallback;
 }
-
-function applyEQ() {
-    if(!filterBass) return;
-    filterBass.gain.value = STATE.settings.eq.bass;
-    filterLowMid.gain.value = STATE.settings.eq.lowMid || 0;
-    filterMid.gain.value = STATE.settings.eq.mid;
-    filterHighMid.gain.value = STATE.settings.eq.highMid || 0;
-    filterTreble.gain.value = STATE.settings.eq.treble;
+function formatEQGain(value) {
+    const v=Math.round(Number(value)*10)/10;
+    return (v>0?'+':'')+v.toFixed(1)+' dB';
 }
-
-window.updateEQ = function() {
-    STATE.settings.eq.bass = parseFloat(document.getElementById('eqBass').value);
-    STATE.settings.eq.lowMid = parseFloat(document.getElementById('eqLowMid').value);
-    STATE.settings.eq.mid = parseFloat(document.getElementById('eqMid').value);
-    STATE.settings.eq.highMid = parseFloat(document.getElementById('eqHighMid').value);
-    STATE.settings.eq.treble = parseFloat(document.getElementById('eqTreble').value);
-    STATE.settings.eqPreset = 'custom';
-    document.getElementById('eqPreset').value = 'custom';
-    applyEQ(); persistState();
-};
-
-window.applyEQPreset = function(presetName) {
-    const presets = {
-        vocals: { bass: -3, lowMid: 0, mid: 3, highMid: 4, treble: 2 },
-        bass: { bass: 6, lowMid: 3, mid: 0, highMid: 0, treble: 1 },
-        extraBass: { bass: 10, lowMid: 6, mid: -1, highMid: 0, treble: 1 },
-        extremeBass: { bass: 14, lowMid: 10, mid: -4, highMid: -2, treble: 1 },
-        deadlyBass: { bass: 15, lowMid: 15, mid: -8, highMid: -6, treble: 2 }
+function convertLegacyEQ(bands) {
+    const old=bands&&typeof bands==='object'?bands:{};
+    const b=clampEQ(old.bass,-15,15), lo=clampEQ(old.lowMid,-15,15),
+        mid=clampEQ(old.mid,-15,15), hi=clampEQ(old.highMid,-15,15),
+        treble=clampEQ(old.treble,-15,15);
+    return {
+        band62:b,band116:Math.round((b*.67+lo*.33)*2)/2,band214:lo,
+        band397:Math.round((lo*.55+mid*.45)*2)/2,band735:mid,band1360:mid,
+        band2520:Math.round((mid*.55+hi*.45)*2)/2,band4670:hi,
+        band8640:Math.round((hi*.45+treble*.55)*2)/2,band16000:treble
     };
-    if (!presets[presetName]) return;
-    const preset = presets[presetName];
-    Object.entries(preset).forEach(([band, value]) => {
-        const id = `eq${band.charAt(0).toUpperCase()}${band.slice(1)}`;
-        const slider = document.getElementById(id);
-        if (slider) slider.value = value;
+}
+function normalizedEQSettings() {
+    const settings=STATE.settings;
+    if(!settings.eq||typeof settings.eq!=='object'||Array.isArray(settings.eq))settings.eq={};
+    if(settings.eqBandsVersion!==2) {
+        const migrated=convertLegacyEQ(settings.eq);
+        for(const band of EQ_BAND_CONFIG)
+            if(!Number.isFinite(Number(settings.eq[band.key])))settings.eq[band.key]=migrated[band.key];
+            else if(!Object.prototype.hasOwnProperty.call(settings.eq,band.key))settings.eq[band.key]=migrated[band.key];
+        settings.eqBandsVersion=2;
+    }
+    for(const band of EQ_BAND_CONFIG)settings.eq[band.key]=clampEQ(settings.eq[band.key],-15,15);
+    settings.eqPreampDb=clampEQ(settings.eqPreampDb,-24,0);
+    settings.eqAutoHeadroom=settings.eqAutoHeadroom!==false;
+    settings.eqBypass=settings.eqBypass===true;
+    settings.eqBassBoost=clampEQ(settings.eqBassBoost,0,10);
+    settings.eqClarity=clampEQ(settings.eqClarity,0,10);
+    settings.eqDynamics=clampEQ(settings.eqDynamics,0,10);
+    if(!settings.eqSavedPresets||typeof settings.eqSavedPresets!=='object'||
+        Array.isArray(settings.eqSavedPresets))settings.eqSavedPresets={};
+    return settings;
+}
+function syncLegacyEQSettings(settings=STATE.settings){
+    // Keep legacy keys updated for old settings exports and Phase 1 compatibility.
+    const eq=settings.eq;
+    eq.bass=eq.band62;eq.lowMid=eq.band214;eq.mid=eq.band735;
+    eq.highMid=eq.band4670;eq.treble=eq.band16000;
+}
+function eqOutputDb(){
+    const st=normalizedEQSettings();
+    if(st.eqBypass)return 0;
+    if(!st.eqAutoHeadroom)return st.eqPreampDb;
+    // The previous EQ subtracted the full bass gain plus a large overlap penalty.
+    // A milder pre-gain cut retains audible low-frequency emphasis. The downstream
+    // compressor manages transient peaks; this is not guaranteed peak limiting.
+    const low=Math.max(0,st.eq.band62,st.eq.band116*.75)+st.eqBassBoost*1.15;
+    const high=Math.max(0,st.eq.band8640,st.eq.band16000)+st.eqClarity*.7;
+    const mid=Math.max(0,...EQ_BAND_CONFIG.slice(2,8).map(b=>st.eq[b.key]));
+    return st.eqPreampDb-Math.min(16,Math.max(0,0.62*Math.max(low,mid,high)));
+}
+function setEQAudioParam(param,value){
+    if(!param)return;
+    // Initial/suspended contexts must receive the target immediately.
+    // Smooth subsequent changes while audio is actually rendering.
+    if(audioCtx?.state==='running'&&typeof param.setTargetAtTime==='function')
+        param.setTargetAtTime(value,audioCtx.currentTime,0.02);
+    else param.value=value;
+}
+async function setupWebAudio(){
+    if(audioCtx)return;
+    try{
+        audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+        const first=audioCtx.createBiquadFilter();
+        eqBandNodes=[first,...EQ_BAND_CONFIG.slice(1).map(()=>audioCtx.createBiquadFilter())];
+        eqBandNodes.forEach((node,i)=>{
+            node.type=EQ_BAND_CONFIG[i].type;
+            node.frequency.value=EQ_BAND_CONFIG[i].frequency;
+            if(node.type==='peaking')node.Q.value=1.35;
+        });
+        sourceNode=audioCtx.createMediaElementSource(document.getElementById('localAudio'));
+        sourceNode.connect(eqBandNodes[0]);
+        try{
+            videoSourceNode=audioCtx.createMediaElementSource(document.getElementById('localVideo'));
+            videoSourceNode.connect(eqBandNodes[0]);
+        }catch(videoError){
+            console.warn('Local video EQ is unavailable in this browser:',videoError);
+        }
+        for(let i=1;i<eqBandNodes.length;i++)eqBandNodes[i-1].connect(eqBandNodes[i]);
+        eqBassEnhancer=audioCtx.createBiquadFilter();
+        eqBassEnhancer.type='lowshelf';eqBassEnhancer.frequency.value=90;
+        eqClarityEnhancer=audioCtx.createBiquadFilter();
+        eqClarityEnhancer.type='highshelf';eqClarityEnhancer.frequency.value=3500;
+        eqBandNodes.at(-1).connect(eqBassEnhancer);
+        eqBassEnhancer.connect(eqClarityEnhancer);
+        eqOutputGain=audioCtx.createGain();
+        eqClarityEnhancer.connect(eqOutputGain);
+        eqCompressor=audioCtx.createDynamicsCompressor();
+        eqCompressor.knee.value=8;
+        eqCompressor.attack.value=0.003;
+        eqCompressor.release.value=0.16;
+        eqOutputGain.connect(eqCompressor);
+        analyser=audioCtx.createAnalyser();analyser.fftSize=64;
+        eqCompressor.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        [filterBass,filterLowMid,filterMid,filterHighMid,filterTreble]=
+            [eqBandNodes[0],eqBandNodes[2],eqBandNodes[4],eqBandNodes[7],eqBandNodes[9]];
+        applyEQ();drawEQCurve();updateEQEngineStatus();
+    }catch(error){
+        console.error('Web Audio EQ setup error:',error);
+        showToast('Audio processing could not start: '+error.message,true);
+    }
+}
+function applyEQ(){
+    const st=normalizedEQSettings();
+    for(let i=0;i<eqBandNodes.length;i++)
+        setEQAudioParam(eqBandNodes[i].gain,st.eqBypass?0:st.eq[EQ_BAND_CONFIG[i].key]);
+    setEQAudioParam(eqBassEnhancer?.gain,st.eqBypass?0:st.eqBassBoost*1.3);
+    setEQAudioParam(eqClarityEnhancer?.gain,st.eqBypass?0:st.eqClarity*.75);
+    setEQAudioParam(eqOutputGain?.gain,Math.pow(10,eqOutputDb()/20));
+    if(eqCompressor){
+        setEQAudioParam(eqCompressor.threshold,st.eqBypass?-1:-2-st.eqDynamics*2.1);
+        setEQAudioParam(eqCompressor.ratio,st.eqBypass?1:1.5+st.eqDynamics*.52);
+    }
+}
+function getEQDiagnostics(){
+    const ready=Boolean(audioCtx && sourceNode && eqBandNodes.length===10);
+    let bassRelativeDb=null;
+    if(ready && eqBassEnhancer && typeof eqBassEnhancer.getFrequencyResponse==='function'){
+        const f=new Float32Array([62,1000]),m=new Float32Array(2),p=new Float32Array(2);
+        eqBassEnhancer.getFrequencyResponse(f,m,p);
+        bassRelativeDb=20*Math.log10(Math.max(m[0],1e-8)/Math.max(m[1],1e-8));
+    }
+    return {ready,bands:eqBandNodes.length,localAudio:!!sourceNode,
+        localVideo:!!videoSourceNode,bassRelativeDb};
+}
+window.localBoxEQDiagnostics=getEQDiagnostics;
+function updateEQEngineStatus(){
+    const status=document.getElementById('eqEngineStatus');
+    if(!status)return;
+    const result=getEQDiagnostics();
+    status.textContent=result.ready?
+        'Audio processing active · 10 bands · local audio'+
+        (result.localVideo?' + video':' (video bypasses EQ in this browser)'):
+        'Play a local audio or video file to activate the EQ engine.';
+}
+function eqGraphGeometry(canvas){
+    const width=Math.max(300,Math.round(canvas.clientWidth||680));
+    const height=Math.max(190,Math.round(canvas.clientHeight||250));
+    const left=38,right=width-22,top=28,bottom=height-27;
+    const xAt=i=>left+i/(EQ_BAND_CONFIG.length-1)*(right-left);
+    const yAt=gain=>bottom-(gain+15)/30*(bottom-top);
+    return {width,height,left,right,top,bottom,xAt,yAt};
+}
+function drawEQCurve(){
+    const canvas=document.getElementById('eqResponseCurve');
+    const ctx=canvas?.getContext('2d');if(!ctx)return;
+    const st=normalizedEQSettings(),g=eqGraphGeometry(canvas);
+    const ratio=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+    canvas.width=Math.round(g.width*ratio);canvas.height=Math.round(g.height*ratio);
+    ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,g.width,g.height);
+    ctx.font='11px system-ui,sans-serif';ctx.lineWidth=1;
+    for(const db of [-15,-10,-5,0,5,10,15]){
+        const y=g.yAt(db);
+        ctx.strokeStyle=db===0?'rgba(250,85,131,.65)':'rgba(240,240,245,.09)';
+        ctx.setLineDash(db===0?[6,5]:[]);
+        ctx.beginPath();ctx.moveTo(g.left,y);ctx.lineTo(g.right,y);ctx.stroke();ctx.setLineDash([]);
+        ctx.fillStyle='#9695a0';ctx.fillText((db>0?'+':'')+db,4,y+4);
+    }
+    EQ_BAND_CONFIG.forEach((b,i)=>{
+        ctx.strokeStyle='rgba(255,255,255,.09)';ctx.setLineDash([3,4]);
+        ctx.beginPath();ctx.moveTo(g.xAt(i),g.top);ctx.lineTo(g.xAt(i),g.bottom);ctx.stroke();
+        ctx.setLineDash([]);
     });
-    window.updateEQ();
-    STATE.settings.eqPreset = presetName;
-    document.getElementById('eqPreset').value = presetName;
-    persistState();
+    const values=EQ_BAND_CONFIG.map(b=>st.eqBypass?0:st.eq[b.key]);
+    const gradient=ctx.createLinearGradient(0,g.top,0,g.bottom);
+    gradient.addColorStop(0,'rgba(247,52,112,.28)');
+    gradient.addColorStop(1,'rgba(247,52,112,.005)');
+    ctx.beginPath();ctx.moveTo(g.xAt(0),g.yAt(values[0]));
+    values.forEach((value,i)=>{if(i)ctx.lineTo(g.xAt(i),g.yAt(value));});
+    ctx.lineTo(g.right,g.bottom);ctx.lineTo(g.left,g.bottom);ctx.closePath();
+    ctx.fillStyle=gradient;ctx.fill();
+    ctx.strokeStyle='#ff396e';ctx.lineWidth=3;ctx.lineJoin='round';
+    ctx.beginPath();values.forEach((v,i)=>{if(i===0)ctx.moveTo(g.xAt(i),g.yAt(v));
+        else ctx.lineTo(g.xAt(i),g.yAt(v));});ctx.stroke();
+    values.forEach((v,i)=>{
+        const x=g.xAt(i),y=g.yAt(v);
+        ctx.fillStyle='#15161a';ctx.strokeStyle='#ff396e';ctx.lineWidth=4;
+        ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();ctx.stroke();
+        ctx.fillStyle='#fce7ee';ctx.font='11px system-ui,sans-serif';
+        const label=(v>0?'+':'')+v;
+        ctx.textAlign='center';ctx.fillText(label,x,Math.max(g.top-8,y-15));
+    });
+    ctx.textAlign='start';
+    const note=document.getElementById('eqCurveNote');
+    if(note)note.textContent=st.eqBypass?'EQ bypassed · original signal':
+        '10 independent gain bands · effect shelves and headroom also shape the output';
+}
+function initEQCurveInteraction(){
+    const canvas=document.getElementById('eqResponseCurve');
+    if(!canvas||canvas.dataset.interactive==='true')return;
+    canvas.dataset.interactive='true';
+    let band=-1;
+    function move(event){
+        if(band<0)return;
+        const rect=canvas.getBoundingClientRect();
+        const g=eqGraphGeometry(canvas);
+        const localY=(event.clientY-rect.top)*g.height/Math.max(rect.height,1);
+        const gain=Math.round(clampEQ(15-30*(localY-g.top)/(g.bottom-g.top),-15,15)*2)/2;
+        const slider=document.getElementById(EQ_BAND_CONFIG[band].element);
+        if(slider){slider.value=gain;window.updateEQ();}
+    }
+    canvas.addEventListener('pointerdown',event=>{
+        if(event.button!==0)return;
+        const rect=canvas.getBoundingClientRect(),g=eqGraphGeometry(canvas);
+        const x=(event.clientX-rect.left)*g.width/Math.max(rect.width,1);
+        band=Math.round(clampEQ((x-g.left)/(g.right-g.left)*(EQ_BAND_CONFIG.length-1),0,EQ_BAND_CONFIG.length-1));
+        canvas.setPointerCapture?.(event.pointerId);
+        move(event);event.preventDefault();
+    });
+    canvas.addEventListener('pointermove',move);
+    const end=()=>{band=-1;};
+    canvas.addEventListener('pointerup',end);
+    canvas.addEventListener('pointercancel',end);
+    canvas.addEventListener('lostpointercapture',end);
+}
+function updateEQReadouts(){
+    const st=normalizedEQSettings();
+    for(const b of EQ_BAND_CONFIG){
+        const out=document.getElementById(b.element+'Value');
+        if(out)out.textContent=formatEQGain(st.eq[b.key]);
+    }
+    for(const [name,id] of [['eqBassBoost','eqBassBoost'],['eqClarity','eqClarity'],['eqDynamics','eqDynamics']]){
+        const out=document.getElementById(id+'Value');
+        if(out)out.textContent=String(st[name]);
+    }
+    const preamp=document.getElementById('eqPreampValue');
+    if(preamp)preamp.textContent=formatEQGain(st.eqPreampDb);
+    const status=document.getElementById('eqHeadroomStatus');
+    if(status)status.textContent=st.eqBypass?'EQ bypassed':
+        'Output trim: '+formatEQGain(eqOutputDb())+(st.eqAutoHeadroom?' · auto':' · manual');
+    drawEQCurve();updateEQEngineStatus();
+}
+function renderSavedEQPresets(){
+    const select=document.getElementById('eqPreset');
+    if(!select)return;
+    select.querySelectorAll('option[data-saved-eq]').forEach(o=>o.remove());
+    const saved=normalizedEQSettings().eqSavedPresets;
+    for(const name of Object.keys(saved).sort((a,b)=>a.localeCompare(b))){
+        if(name.length>32||!name.trim()||['__proto__','constructor','prototype'].includes(name))continue;
+        const option=new Option(name,'saved:'+name);option.dataset.savedEq='true';select.appendChild(option);
+    }
+    const selected=STATE.settings.eqPreset||'custom';
+    select.value=[...select.options].some(x=>x.value===selected)?selected:'custom';
+    const del=document.getElementById('eqDeletePreset');
+    if(del)del.disabled=!select.value.startsWith('saved:');
+}
+function renderEQControls(){
+    const st=normalizedEQSettings();
+    for(const b of EQ_BAND_CONFIG){
+        const slider=document.getElementById(b.element);
+        if(slider)slider.value=st.eq[b.key];
+    }
+    for(const key of ['eqBassBoost','eqClarity','eqDynamics']){
+        const slider=document.getElementById(key);
+        if(slider)slider.value=st[key];
+    }
+    const preamp=document.getElementById('eqPreamp');if(preamp)preamp.value=st.eqPreampDb;
+    const auto=document.getElementById('eqAutoHeadroom');if(auto)auto.checked=st.eqAutoHeadroom;
+    const bypass=document.getElementById('eqBypass');if(bypass)bypass.checked=st.eqBypass;
+    renderSavedEQPresets();initEQCurveInteraction();updateEQReadouts();
+}
+window.updateEQ=function(){
+    const st=normalizedEQSettings();
+    for(const b of EQ_BAND_CONFIG)st.eq[b.key]=clampEQ(document.getElementById(b.element).value,-15,15);
+    syncLegacyEQSettings(st);
+    st.eqPreset='custom';
+    renderSavedEQPresets();applyEQ();updateEQReadouts();persistState();
 };
-
-window.resetEQ = function() {
-    document.getElementById('eqBass').value = 0; document.getElementById('eqLowMid').value = 0;
-    document.getElementById('eqMid').value = 0; document.getElementById('eqHighMid').value = 0;
-    document.getElementById('eqTreble').value = 0;
-    window.updateEQ();
+window.updateEQEffects=function(){
+    const st=normalizedEQSettings();
+    for(const key of ['eqBassBoost','eqClarity','eqDynamics'])
+        st[key]=clampEQ(document.getElementById(key).value,0,10);
+    st.eqPreset='custom';
+    renderSavedEQPresets();applyEQ();updateEQReadouts();persistState();
+};
+window.updateEQOptions=function(){
+    const st=normalizedEQSettings();
+    const previous=st.eqPreampDb,auto=st.eqAutoHeadroom;
+    st.eqPreampDb=clampEQ(document.getElementById('eqPreamp').value,-24,0);
+    st.eqAutoHeadroom=document.getElementById('eqAutoHeadroom').checked;
+    st.eqBypass=document.getElementById('eqBypass').checked;
+    if(previous!==st.eqPreampDb||auto!==st.eqAutoHeadroom){
+        st.eqPreset='custom';renderSavedEQPresets();
+    }
+    applyEQ();updateEQReadouts();persistState();
+};
+function eqPresetTenBands(preset){
+    const legacy=convertLegacyEQ(preset);
+    const copy={};
+    for(const b of EQ_BAND_CONFIG){
+        copy[b.key]=clampEQ(Object.prototype.hasOwnProperty.call(preset,b.key)?preset[b.key]:legacy[b.key],-15,15);
+    }
+    return copy;
+}
+window.applyEQPreset=function(presetName){
+    const st=normalizedEQSettings();
+    if(presetName==='custom'){
+        st.eqPreset='custom';renderSavedEQPresets();persistState();return;
+    }
+    const name=presetName.startsWith('saved:')?presetName.slice(6):'';
+    const preset=name&&Object.prototype.hasOwnProperty.call(st.eqSavedPresets,name)?
+        st.eqSavedPresets[name]:Object.prototype.hasOwnProperty.call(EQ_PRESETS,presetName)?
+        EQ_PRESETS[presetName]:null;
+    if(!preset||typeof preset!=='object')return;
+    Object.assign(st.eq,eqPresetTenBands(preset));
+    syncLegacyEQSettings(st);
+    st.eqBassBoost=clampEQ(preset.bassBoost??preset.eqBassBoost,0,10);
+    st.eqClarity=clampEQ(preset.eqClarity,0,10);
+    st.eqDynamics=clampEQ(preset.eqDynamics,0,10);
+    if(name){
+        st.eqPreampDb=clampEQ(preset.preampDb,-24,0);
+        st.eqAutoHeadroom=preset.autoHeadroom!==false;
+    }
+    st.eqPreset=presetName;
+    renderEQControls();applyEQ();persistState();
+};
+window.saveCustomEQPreset=function(){
+    const input=document.getElementById('eqPresetName');
+    const name=(input.value||'').trim();
+    if(!name||name.length>32||/[\u0000-\u001f]/.test(name)||
+        ['__proto__','constructor','prototype'].includes(name))
+        return showToast('Choose a preset name (1–32 ordinary characters).',true);
+    const st=normalizedEQSettings();
+    if(Object.prototype.hasOwnProperty.call(st.eqSavedPresets,name)&&
+        !confirm('Replace saved EQ preset "'+name+'"?'))return;
+    st.eqSavedPresets[name]={...st.eq,bassBoost:st.eqBassBoost,
+        eqClarity:st.eqClarity,eqDynamics:st.eqDynamics,
+        preampDb:st.eqPreampDb,autoHeadroom:st.eqAutoHeadroom};
+    st.eqPreset='saved:'+name;input.value='';
+    renderSavedEQPresets();persistState();showToast('Saved EQ preset: '+name);
+};
+window.deleteCustomEQPreset=function(){
+    const st=normalizedEQSettings(),current=st.eqPreset||'';
+    if(!current.startsWith('saved:'))return;
+    const name=current.slice(6);
+    if(!Object.prototype.hasOwnProperty.call(st.eqSavedPresets,name))return;
+    if(!confirm('Delete EQ preset "'+name+'"?'))return;
+    delete st.eqSavedPresets[name];
+    st.eqPreset='custom';
+    renderSavedEQPresets();persistState();showToast('Deleted EQ preset: '+name);
+};
+window.resetEQ=function(){
+    const st=normalizedEQSettings();
+    for(const b of EQ_BAND_CONFIG)st.eq[b.key]=0;
+    syncLegacyEQSettings(st);
+    st.eqBassBoost=0;st.eqClarity=0;st.eqDynamics=0;
+    st.eqPreampDb=0;st.eqAutoHeadroom=true;st.eqBypass=false;st.eqPreset='flat';
+    renderEQControls();applyEQ();persistState();
 };
 
 async function playActiveIndex(skipHistory = false) {
@@ -1938,6 +2386,9 @@ async function playActiveIndex(skipHistory = false) {
         } else if(song.isVideo || song.type === 'video/mp4' || /\.mp4$/i.test(song.filename || song.name || '')) {
             if(!song.file) throw new Error('The video file is missing. Re-import this track to play it.');
             STATE.playbackMode = 'video'; document.body.dataset.mode = 'local';
+            await setupWebAudio();
+            if (requestId !== playRequestId) return;
+            if (audioCtx?.state === 'suspended') await audioCtx.resume();
             const videoWindow = document.getElementById('videoWindow');
             document.getElementById('videoWindowTitle').textContent = meta.title;
             video.src = currentObjectURL = URL.createObjectURL(song.file);
@@ -1984,11 +2435,11 @@ window.togglePlay = async function() {
             else ytPlayer.playVideo();
         } else if(STATE.playbackMode === 'video') {
             const video = document.getElementById('localVideo');
-            if(video.paused) { await video.play(); STATE.isPlaying = true; }
+            if(video.paused) { if(audioCtx?.state==='suspended')await audioCtx.resume(); await video.play(); STATE.isPlaying = true; }
             else { video.pause(); STATE.isPlaying = false; }
         } else {
             const audio = document.getElementById('localAudio');
-            if(audio.paused) { await audio.play(); STATE.isPlaying = true; }
+            if(audio.paused) { if(audioCtx?.state==='suspended')await audioCtx.resume(); await audio.play(); STATE.isPlaying = true; }
             else { audio.pause(); STATE.isPlaying = false; }
         }
     } catch (error) {
@@ -2963,12 +3414,7 @@ function renderSettings() {
     document.getElementById('visHue').value = visHue;
     document.getElementById('visColorPreview').style.backgroundColor = STATE.settings.visColor || '#1ed760';
     document.getElementById('visColorValue').textContent = `Hue ${visHue}°`;
-    document.getElementById('eqBass').value = STATE.settings.eq.bass;
-    document.getElementById('eqLowMid').value = STATE.settings.eq.lowMid || 0;
-    document.getElementById('eqMid').value = STATE.settings.eq.mid;
-    document.getElementById('eqHighMid').value = STATE.settings.eq.highMid || 0;
-    document.getElementById('eqTreble').value = STATE.settings.eq.treble;
-    document.getElementById('eqPreset').value = STATE.settings.eqPreset || 'custom';
+    renderEQControls();
     document.getElementById('bgHue').value = STATE.settings.bgHue || 0;
     document.getElementById('bgLight').value = STATE.settings.bgLight || 0;
     document.getElementById('bgGradientHue').value = STATE.settings.bgGradientHue ?? 210;
@@ -3005,7 +3451,7 @@ document.getElementById('settingsImport').addEventListener('change', async event
         const payload = JSON.parse(await file.text());
         const imported = payload && payload.format === 'localbox-settings' ? payload.settings : payload;
         if (!imported || typeof imported !== 'object' || Array.isArray(imported)) throw new Error('This is not a LocalBox settings file.');
-        if (!['theme','bgHue','bgLight','bgGradientHue','bgGradientStrength','bgImage','bgPreset','volume','labs','eq','eqPreset','vis','visColor','visHue'].some(key => Object.prototype.hasOwnProperty.call(imported, key))) {
+        if (!['theme','bgHue','bgLight','bgGradientHue','bgGradientStrength','bgImage','bgPreset','volume','labs','eq','eqPreset','eqBandsVersion','eqSavedPresets','eqBassBoost','eqClarity','eqDynamics','eqPreampDb','eqAutoHeadroom','eqBypass','vis','visColor','visHue'].some(key => Object.prototype.hasOwnProperty.call(imported, key))) {
             throw new Error('No recognized LocalBox settings were found.');
         }
         const next = {
@@ -3025,10 +3471,45 @@ document.getElementById('settingsImport').addEventListener('change', async event
         next.labs.dynamicGlow = Boolean(next.labs.dynamicGlow);
         next.labs.smartShuffle = Boolean(next.labs.smartShuffle);
         ['bass','lowMid','mid','highMid','treble'].forEach(key => {
-            const value = Number(next.eq[key]);
-            next.eq[key] = Number.isFinite(value) ? Math.max(-15, Math.min(15, value)) : 0;
+            next.eq[key] = clampEQ(next.eq[key], -15, 15);
         });
-        next.eqPreset = ['custom','vocals','bass','extraBass','extremeBass','deadlyBass'].includes(next.eqPreset) ? next.eqPreset : 'custom';
+        const importedTenBand = imported.eq && Number(imported.eqBandsVersion) === 2 &&
+            EQ_BAND_CONFIG.every(b => Object.prototype.hasOwnProperty.call(imported.eq, b.key));
+        // An old five-band settings file must not silently inherit new-band
+        // values from this browser; map its old bands onto the new EQ.
+        if (imported.eq && !importedTenBand) {
+            Object.assign(next.eq, convertLegacyEQ(imported.eq));
+            next.eqBandsVersion = 2;
+        } else if (importedTenBand) {
+            next.eqBandsVersion = 2;
+        }
+        EQ_BAND_CONFIG.forEach(b => { next.eq[b.key] = clampEQ(next.eq[b.key], -15, 15); });
+        next.eqBassBoost = clampEQ(next.eqBassBoost, 0, 10);
+        next.eqClarity = clampEQ(next.eqClarity, 0, 10);
+        next.eqDynamics = clampEQ(next.eqDynamics, 0, 10);
+        next.eqPreampDb = clampEQ(next.eqPreampDb, -24, 0);
+        next.eqAutoHeadroom = next.eqAutoHeadroom !== false;
+        next.eqBypass = next.eqBypass === true;
+        // Import only well-formed named presets; never trust raw settings object keys.
+        const importedPresets = (next.eqSavedPresets && typeof next.eqSavedPresets === 'object' &&
+            !Array.isArray(next.eqSavedPresets)) ? next.eqSavedPresets : {};
+        next.eqSavedPresets = {};
+        Object.entries(importedPresets).slice(0, 50).forEach(([name, preset]) => {
+            if (!name.trim() || name.length > 32 ||
+                ['__proto__','constructor','prototype'].includes(name) ||
+                !preset || typeof preset !== 'object') return;
+            const clean = eqPresetTenBands(preset);
+            clean.bassBoost = clampEQ(preset.bassBoost ?? preset.eqBassBoost, 0, 10);
+            clean.eqClarity = clampEQ(preset.eqClarity, 0, 10);
+            clean.eqDynamics = clampEQ(preset.eqDynamics, 0, 10);
+            clean.preampDb = clampEQ(preset.preampDb, -24, 0);
+            clean.autoHeadroom = preset.autoHeadroom !== false;
+            next.eqSavedPresets[name] = clean;
+        });
+        next.eqPreset = ['custom',...Object.keys(EQ_PRESETS)].includes(next.eqPreset) ||
+            (typeof next.eqPreset === 'string' && next.eqPreset.startsWith('saved:') &&
+                Object.prototype.hasOwnProperty.call(next.eqSavedPresets, next.eqPreset.slice(6)))
+            ? next.eqPreset : 'custom';
         next.vis = ['bars','mirror','wave','pulse','radial','dots'].includes(next.vis) ? next.vis : 'bars';
         next.visHue = next.visHue !== null && next.visHue !== '' && Number.isFinite(Number(next.visHue)) ? Math.max(0, Math.min(360, Number(next.visHue))) : colorToHue(next.visColor);
         next.visColor = 'hsl(' + next.visHue + ', 85%, 55%)';
