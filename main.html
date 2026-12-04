@@ -440,7 +440,7 @@
             <button class="nav-btn" data-view="history" title="Recently Played" aria-label="Recently Played" onclick="nav('history')"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg></span><span class="nav-label">History</span></button>
             <button class="nav-btn" data-view="account" title="Account" aria-label="Account" onclick="nav('account')"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg></span><span class="nav-label">Account</span></button>
             <button class="nav-btn" data-view="settings" title="Settings" aria-label="Settings" onclick="nav('settings')"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.6 2.8-.2-.1a1.7 1.7 0 0 0-1.8.2l-.2.1h-3.2l-.1-.2a1.7 1.7 0 0 0-1.5-1l-.2-.1-2.8 1.6-.1-.2a1.7 1.7 0 0 0-1.5-.9h-.2v-3.2l.2-.1a1.7 1.7 0 0 0 .8-1.5l.1-.2-1.6-2.8.2-.1a1.7 1.7 0 0 0 .9-1.5v-.2h3.2l.1.2a1.7 1.7 0 0 0 1.5.8l.2.1 2.8-1.6.1.2a1.7 1.7 0 0 0 1.5.9h.2v3.2l-.2.1a1.7 1.7 0 0 0-.8 1.5Z"></path></svg></span><span class="nav-label">Settings</span></button>
-            <button class="nav-btn" id="addLocalMediaNav" type="button" title="Add Local Media" aria-label="Add Local Media" onclick="document.getElementById('fileUpload').click()"><span class="nav-icon" aria-hidden="true">＋</span><span class="nav-label">Add Local Media</span></button>
+            <button class="nav-btn" id="addLocalMediaNav" type="button" title="Add Local Media" aria-label="Add Local Media" onclick="openMediaImport('files')"><span class="nav-icon" aria-hidden="true">＋</span><span class="nav-label">Add Local Media</span></button>
         </div>
         <div class="sidebar-bottom">
             <div class="section-title">Library</div>
@@ -506,7 +506,7 @@
                 <div id="libraryCardGrid" class="library-card-grid"></div>
             </section>
             
-            <div id="dropZone" style="border:2px dashed var(--divider); padding:40px; text-align:center; border-radius:12px; color:var(--text-sub); margin-top:20px; cursor:pointer;" onclick="document.getElementById('fileUpload').click()">
+            <div id="dropZone" style="border:2px dashed var(--divider); padding:40px; text-align:center; border-radius:12px; color:var(--text-sub); margin-top:20px; cursor:pointer;" onclick="openMediaImport('files')">
                 <strong>Drop audio files or MP4 videos here, or click to import</strong>
                 <br><small>Audio files, MP4 video, folders and music ZIP archives are supported.</small>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px;">
@@ -3406,7 +3406,7 @@ async function findZipEntries(file) {
     for (let i = tail.length - 22; i >= 0; i--) {
         if (new DataView(tail.buffer, tail.byteOffset + i, 4).getUint32(0, true) === ZIP_EOCD_SIG) { eocd = i; break; }
     }
-    if (eocd < 0) throw new Error('Not a valid ZIP backup');
+    if (eocd < 0) throw new Error('Not a valid ZIP archive');
     const ev = new DataView(tail.buffer, tail.byteOffset + eocd);
     const count = ev.getUint16(10, true);
     const centralSize = ev.getUint32(12, true);
