@@ -2011,6 +2011,19 @@ function normalizedEQSettings() {
         Array.isArray(settings.eqSavedPresets))settings.eqSavedPresets={};
     return settings;
 }
+// Cloud/ZIP restores may contain pre-upgrade five-band EQ data.
+function reconcileRestoredEQ(source) {
+    if (source?.eq && typeof source.eq === 'object' && !Array.isArray(source.eq)) {
+        const hasTenBands=Number(source.eqBandsVersion)===2 &&
+            EQ_BAND_CONFIG.every(b=>Object.prototype.hasOwnProperty.call(source.eq,b.key));
+        if (!hasTenBands) {
+            Object.assign(STATE.settings.eq,convertLegacyEQ(source.eq));
+            STATE.settings.eqBandsVersion=2;
+        }
+    }
+    normalizedEQSettings();
+    syncLegacyEQSettings();
+}
 function syncLegacyEQSettings(settings=STATE.settings){
     // Keep legacy keys updated for old settings exports and Phase 1 compatibility.
     const eq=settings.eq;
@@ -3750,7 +3763,10 @@ async function restoreFromGoogleDrive() {
         STATE.history = (cloud.history || []).filter(id => localIds.has(id));
         STATE.favorites = new Set((cloud.favorites || []).filter(id => localIds.has(id)));
         STATE.queue = (cloud.queue || []).filter(id => localIds.has(id));
-        if (cloud.settings) STATE.settings = {...STATE.settings,...cloud.settings,labs:{...STATE.settings.labs,...(cloud.settings.labs||{})},eq:{...STATE.settings.eq,...(cloud.settings.eq||{})}};
+        if (cloud.settings) {
+            STATE.settings = {...STATE.settings,...cloud.settings,labs:{...STATE.settings.labs,...(cloud.settings.labs||{})},eq:{...STATE.settings.eq,...(cloud.settings.eq||{})}};
+            reconcileRestoredEQ(cloud.settings);
+        }
         await persistState(); applySettingsStyle(); window.nav(STATE.currentView || 'home'); renderRightQueue();
         setGoogleSyncStatus(`Restored from Google Drive · ${new Date().toLocaleString()}`); showToast('Cloud save restored');
     } catch (e) { console.error(e); showToast(`Cloud restore failed: ${e.message}`, true); }
@@ -4101,6 +4117,7 @@ async function restoreBackup(file) {
         document.getElementById('rpTitle').textContent = 'Local Box'; document.getElementById('rpArtist').textContent = 'Select a track';
         if (library.settings && typeof library.settings === 'object' && !Array.isArray(library.settings)) {
             STATE.settings = {...STATE.settings, ...library.settings, labs: {...STATE.settings.labs, ...(library.settings.labs || {})}, eq: {...STATE.settings.eq, ...(library.settings.eq || {})}};
+            reconcileRestoredEQ(library.settings);
         }
         const restoredVolume = Number(STATE.settings.volume);
         document.getElementById('volSlider').value = Number.isFinite(restoredVolume) ? Math.max(0, Math.min(1, restoredVolume)) : 1;
