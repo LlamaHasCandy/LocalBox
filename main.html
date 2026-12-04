@@ -490,6 +490,11 @@
                         <label>Theme</label>
                         <select id="themeSelect" onchange="updateSettings()"><option value="dark">Dark</option><option value="light">Light</option></select>
                     </div>
+                    <div class="form-group" style="margin-bottom:12px;">
+                        <label>Christmas Mode</label>
+                        <button class="nav-btn" type="button" style="width:auto;background:var(--bg-elevated);opacity:.65;cursor:not-allowed;" disabled aria-describedby="christmasModeComingSoon">🎄 Design coming soon</button>
+                        <small id="christmasModeComingSoon" style="color:var(--text-sub);">The seasonal design is waiting for Newsy's mockup.</small>
+                    </div>
                     <div class="form-group" style="flex-direction:row; align-items:center; gap:12px;">
                         <input type="checkbox" id="labDynamic" onchange="updateSettings()">
                         <label>Enable Dynamic Artwork Glow</label>
@@ -1089,8 +1094,10 @@ window.addSongToPlaylist = function(id) {
     } else showToast('Track is already in that playlist');
 };
 window.nav = function(view, filter = '') {
+    if (view === 'library') view = 'home';
     STATE.currentView = view; STATE.currentFilter = filter;
     document.querySelectorAll('.sidebar-top [data-view]').forEach(b => b.classList.remove('active'));
+    document.querySelector('.sidebar-top [data-view="' + view + '"]')?.classList.add('active');
     
     document.getElementById('trackList').classList.remove('hidden');
     document.getElementById('tableHeader').classList.remove('hidden');
