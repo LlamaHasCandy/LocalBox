@@ -451,6 +451,7 @@
                 <button class="nav-btn" style="width:auto; padding:6px 16px; font-size:12px; background:var(--bg-elevated);" onclick="playAll()">▶ Play All</button>
                 <button class="nav-btn" style="width:auto; padding:6px 16px; font-size:12px; background:var(--bg-elevated);" onclick="shuffleAll()">🔀 Shuffle</button>
                 <button class="nav-btn" style="width:auto; padding:6px 12px; font-size:12px; background:var(--bg-elevated);" onclick="toggleSelectVisible()">Select visible</button>
+                <button class="nav-btn" id="bulkAddPlaylistButton" style="width:auto; padding:6px 12px; font-size:12px; background:var(--bg-elevated);" onclick="addSelectedToPlaylist()" disabled>Add to playlist (0)</button>
                 <button class="nav-btn" id="bulkEditButton" style="width:auto; padding:6px 12px; font-size:12px; background:var(--bg-elevated);" onclick="openBulkMetaModal()" disabled>Edit metadata (0)</button>
                 <button class="nav-btn" id="bulkDeleteButton" style="width:auto; padding:6px 12px; font-size:12px; background:var(--danger); color:#fff;" onclick="deleteSelectedSongs()" disabled>Delete selected (0)</button>
                 <select id="sortSelect" aria-label="Sort tracks" onchange="renderCurrentView()">
@@ -833,6 +834,26 @@
     </div>
 </div>
 
+<!-- PLAYLIST PICKER -->
+<div id="playlistPickerModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="playlistPickerTitle" onclick="if(event.target===this)closePlaylistPicker()">
+    <div class="modal">
+        <h2 id="playlistPickerTitle">Add to playlist</h2>
+        <p id="playlistPickerCount" style="margin:0;color:var(--text-sub);"></p>
+        <div id="playlistPickerList" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow:auto;"></div>
+        <div class="form-group">
+            <label for="playlistPickerNewName">Create a new playlist</label>
+            <div style="display:flex;gap:8px;">
+                <input id="playlistPickerNewName" type="text" placeholder="Playlist name" maxlength="80" style="flex:1;min-width:0;">
+                <button class="nav-btn" type="button" style="width:auto;background:var(--bg-elevated);" onclick="createPlaylistFromPicker()">Create</button>
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button class="nav-btn" type="button" style="width:auto;" onclick="closePlaylistPicker()">Cancel</button>
+            <button class="btn-solid" type="button" onclick="applyPlaylistPicker()">Add tracks</button>
+        </div>
+    </div>
+</div>
+
 <!-- TOAST CONTAINER -->
 <div id="toastContainer" class="toast-container"></div>
 
@@ -1071,27 +1092,75 @@ window.renderLibraryCards = function() {
         grid.appendChild(card);
     });
 };
-window.addSongToPlaylist = function(id) {
-    const song = STATE.songs.find(item => item.id === id);
-    if (!song) return showToast('Track is no longer in your library', true);
+window.openPlaylistPicker = function(ids) {
+    const validIds = [...new Set(ids)].filter(id => STATE.songs.some(song => song.id === id));
+    if (!validIds.length) return showToast('No valid tracks selected', true);
+    STATE.pendingPlaylistTracks = validIds;
+    document.getElementById('playlistPickerCount').textContent =
+        validIds.length === 1 ? 'Choose where to add this track.' : `Choose where to add these ${validIds.length} tracks.`;
+    window.renderPlaylistPicker();
+    document.getElementById('playlistPickerModal').classList.add('show');
+    document.getElementById('playlistPickerNewName').value = '';
+};
+window.renderPlaylistPicker = function() {
+    const list = document.getElementById('playlistPickerList');
+    list.innerHTML = '';
     const names = Object.keys(STATE.playlists || {});
     if (!names.length) {
-        const name = prompt('You do not have a playlist yet. Create one now:');
-        if (!name || !name.trim()) return;
-        const clean = name.trim();
-        if (STATE.playlists[clean]) return showToast('Playlist already exists', true);
-        STATE.playlists[clean] = [id];
-        persistState(); renderPlaylistsSidebar(); renderLibraryCards();
-        return showToast('Playlist created and track added');
+        const empty = document.createElement('p');
+        empty.textContent = 'No playlists yet. Create one below.';
+        empty.style.color = 'var(--text-sub)';
+        list.appendChild(empty);
+        return;
     }
-    const choice = prompt('Add to which playlist?\n' + names.map((name, i) => (i + 1) + '. ' + name).join('\n') + '\n\nEnter a playlist number:');
-    const index = Number(choice) - 1;
-    if (!Number.isInteger(index) || index < 0 || index >= names.length) return;
-    const target = names[index];
-    if (!STATE.playlists[target].includes(id)) {
-        STATE.playlists[target].push(id); persistState(); showToast('Added to ' + target);
-        renderPlaylistsSidebar(); if (STATE.currentView === 'home') renderLibraryCards();
-    } else showToast('Track is already in that playlist');
+    names.forEach(name => {
+        const label = document.createElement('label');
+        label.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--divider);border-radius:8px;background:var(--bg-elevated);cursor:pointer;';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox'; checkbox.value = name; checkbox.className = 'playlist-picker-choice';
+        const title = document.createElement('span'); title.textContent = name;
+        label.append(checkbox, title); list.appendChild(label);
+    });
+};
+window.createPlaylistFromPicker = function() {
+    const input = document.getElementById('playlistPickerNewName');
+    const name = input.value.trim();
+    if (!name) return showToast('Enter a playlist name first', true);
+    if (Object.prototype.hasOwnProperty.call(STATE.playlists, name)) return showToast('A playlist with that name already exists', true);
+    STATE.playlists[name] = [];
+    persistState(); renderPlaylistsSidebar(); window.renderLibraryCards(); window.renderPlaylistPicker();
+    const choice = [...document.querySelectorAll('.playlist-picker-choice')].find(box => box.value === name);
+    if (choice) choice.checked = true;
+    input.value = '';
+    showToast('Playlist created');
+};
+window.applyPlaylistPicker = function() {
+    const chosen = [...document.querySelectorAll('.playlist-picker-choice:checked')].map(box => box.value);
+    if (!chosen.length) return showToast('Select at least one playlist', true);
+    let added = 0;
+    chosen.forEach(name => {
+        if (!Array.isArray(STATE.playlists[name])) return;
+        STATE.pendingPlaylistTracks.forEach(id => {
+            if (!STATE.playlists[name].includes(id)) { STATE.playlists[name].push(id); added++; }
+        });
+    });
+    persistState(); renderPlaylistsSidebar(); window.renderLibraryCards();
+    const wasPlaylist = STATE.currentView === 'playlist' && chosen.includes(STATE.currentFilter);
+    if (wasPlaylist) window.nav('playlist', STATE.currentFilter);
+    window.closePlaylistPicker();
+    showToast(added ? `Added ${added} track${added === 1 ? '' : 's'} to ${chosen.length} playlist${chosen.length === 1 ? '' : 's'}` : 'Those tracks are already in the selected playlists');
+};
+window.closePlaylistPicker = function() {
+    document.getElementById('playlistPickerModal').classList.remove('show');
+    STATE.pendingPlaylistTracks = [];
+};
+window.addSongToPlaylist = function(id) {
+    if (!STATE.songs.some(item => item.id === id)) return showToast('Track is no longer in your library', true);
+    window.openPlaylistPicker([id]);
+};
+window.addSelectedToPlaylist = function() {
+    const ids = [...STATE.selectedSongs].filter(id => STATE.songs.some(song => song.id === id));
+    window.openPlaylistPicker(ids);
 };
 window.nav = function(view, filter = '') {
     if (view === 'library') view = 'home';
@@ -1228,6 +1297,11 @@ function updateBulkEditButton() {
     button.disabled = count === 0;
     deleteButton.textContent = `Delete selected (${count})`;
     deleteButton.disabled = count === 0;
+    const addPlaylistButton = document.getElementById('bulkAddPlaylistButton');
+    if (addPlaylistButton) {
+        addPlaylistButton.textContent = `Add to playlist (${count})`;
+        addPlaylistButton.disabled = count === 0;
+    }
 }
 
 window.deleteSelectedSongs = async function() {
