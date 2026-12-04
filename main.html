@@ -2122,6 +2122,26 @@ function eqGraphGeometry(canvas){
     const yAt=gain=>bottom-(gain+15)/30*(bottom-top);
     return {width,height,left,right,top,bottom,xAt,yAt};
 }
+// The cyan line shows the actual linear filter response when Web Audio is active.
+// Dynamics processing is nonlinear, so it is deliberately excluded from this curve.
+function combinedEQFrequencyResponse() {
+    if (!audioCtx || eqBandNodes.length !== 10 || !eqBassEnhancer || !eqClarityEnhancer) return null;
+    const count=180, frequencies=new Float32Array(count), magnitude=new Float32Array(count), phase=new Float32Array(count);
+    const combined=new Float32Array(count);
+    combined.fill(1);
+    const highest=Math.min(16000,(audioCtx.sampleRate || 48000)*0.5-5);
+    if (highest <= 62) return null;
+    for(let i=0;i<count;i++) frequencies[i]=62*Math.pow(highest/62,i/(count-1));
+    for(const node of [...eqBandNodes,eqBassEnhancer,eqClarityEnhancer]) {
+        if (!node || typeof node.getFrequencyResponse !== 'function') return null;
+        try {node.getFrequencyResponse(frequencies,magnitude,phase);}
+        catch {return null;}
+        for(let i=0;i<count;i++) combined[i]*=Math.max(magnitude[i],1e-8);
+    }
+    const trim=eqOutputGain?.gain.value ?? 1;
+    const db=Array.from(combined,x=>20*Math.log10(Math.max(x*trim,1e-8)));
+    return db;
+}
 function drawEQCurve(){
     const canvas=document.getElementById('eqResponseCurve');
     const ctx=canvas?.getContext('2d');if(!ctx)return;
@@ -2153,6 +2173,16 @@ function drawEQCurve(){
     ctx.strokeStyle='#ff396e';ctx.lineWidth=3;ctx.lineJoin='round';
     ctx.beginPath();values.forEach((v,i)=>{if(i===0)ctx.moveTo(g.xAt(i),g.yAt(v));
         else ctx.lineTo(g.xAt(i),g.yAt(v));});ctx.stroke();
+    const actualResponse=combinedEQFrequencyResponse();
+    if(actualResponse){
+        ctx.beginPath();
+        actualResponse.forEach((v,i)=>{
+            const x=g.left+i/(actualResponse.length-1)*(g.right-g.left);
+            const y=g.yAt(Math.max(-15,Math.min(15,v)));
+            if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+        });
+        ctx.strokeStyle='#64d7ec';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.stroke();ctx.setLineDash([]);
+    }
     values.forEach((v,i)=>{
         const x=g.xAt(i),y=g.yAt(v);
         ctx.fillStyle='#15161a';ctx.strokeStyle='#ff396e';ctx.lineWidth=4;
@@ -2164,7 +2194,7 @@ function drawEQCurve(){
     ctx.textAlign='start';
     const note=document.getElementById('eqCurveNote');
     if(note)note.textContent=st.eqBypass?'EQ bypassed · original signal':
-        '10 independent gain bands · effect shelves and headroom also shape the output';
+        'Gain nodes: pink · measured filter response: cyan (when playing) · compression excluded';
 }
 function initEQCurveInteraction(){
     const canvas=document.getElementById('eqResponseCurve');
