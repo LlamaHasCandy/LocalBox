@@ -756,6 +756,16 @@
             <input id="lyricsArtistInput" type="search" placeholder="Artist (optional)" aria-label="Artist" autocomplete="off">
             <button class="btn-solid" type="submit">Search</button>
         </form>
+        <details style="margin:8px 0;color:var(--text-sub);">
+            <summary>Genius lookup (experimental)</summary>
+            <label for="geniusToken">Personal Genius client access token (not saved)</label>
+            <input id="geniusToken" type="password" autocomplete="off" spellcheck="false" placeholder="Enter token locally">
+            <button class="btn-solid" type="button" onclick="searchGenius()">Search Genius</button>
+            <button type="button" onclick="document.getElementById('geniusToken').value=''">Clear token</button>
+            <div id="geniusStatus" role="status" aria-live="polite"></div>
+            <div id="geniusResults"></div>
+            <small>Genius returns song links, not full lyrics. LRCLIB remains the lyrics provider. Never commit your token.</small>
+        </details>
         <div id="lyricsStatus" class="lyrics-status" role="status" aria-live="polite">Open Lyrics while a song is playing to look it up.</div>
         <div id="lyricsMatches" class="lyrics-matches"></div>
         <div id="lyricsContent" class="lyrics-content"><div class="lyrics-empty">Lyrics will appear here. Internet access is required to look them up.</div></div>
@@ -1776,6 +1786,52 @@ function updateTimeline(curr, dur) {
 }
 
 
+
+// --- GENIUS EXPERIMENT (metadata and links only) ---
+let geniusRequestId = 0;
+window.searchGenius = async function() {
+    const token = document.getElementById('geniusToken').value.trim();
+    const title = document.getElementById('lyricsTrackInput').value.trim();
+    const artist = document.getElementById('lyricsArtistInput').value.trim();
+    const status = document.getElementById('geniusStatus');
+    const results = document.getElementById('geniusResults');
+    const id = ++geniusRequestId;
+    results.replaceChildren();
+    if (!title) { status.textContent = 'Enter a song title first.'; return; }
+    const query = [title, artist].filter(Boolean).join(' ');
+    const fallback = document.createElement('a');
+    fallback.href = 'https://genius.com/search?q=' + encodeURIComponent(query);
+    fallback.target = '_blank'; fallback.rel = 'noopener noreferrer';
+    fallback.textContent = 'Open Genius search';
+    results.appendChild(fallback);
+    if (!token) { status.textContent = 'Enter your token to try the API, or open Genius search.'; return; }
+    status.textContent = 'Searching Genius…';
+    try {
+        const url = new URL('https://api.genius.com/search');
+        url.searchParams.set('q', query);
+        const response = await fetch(url, {headers: {Authorization: 'Bearer ' + token}, credentials: 'omit', redirect: 'error', cache: 'no-store'});
+        if (!response.ok) throw new Error('Genius returned HTTP ' + response.status);
+        const data = await response.json();
+        if (id !== geniusRequestId) return;
+        const hits = Array.isArray(data.response?.hits) ? data.response.hits : [];
+        for (const hit of hits.slice(0, 8)) {
+            const song = hit.result;
+            if (!song?.url) continue;
+            let link;
+            try { link = new URL(song.url); } catch { continue; }
+            if (link.protocol !== 'https:' || link.hostname !== 'genius.com') continue;
+            const row = document.createElement('div');
+            const a = document.createElement('a');
+            a.href = link.href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            a.textContent = song.full_title || song.title || 'Song on Genius';
+            row.appendChild(a); results.appendChild(row);
+        }
+        status.textContent = hits.length ? 'Genius matches (open a song to view its page).' : 'No Genius matches.';
+    } catch (error) {
+        if (id !== geniusRequestId) return;
+        status.textContent = 'Genius API unavailable (network, token or browser CORS restriction). Use the Genius search link or LRCLIB.';
+    }
+};
 
 // --- LYRICS (LRCLIB) ---
 const lyricsCache = new Map();
