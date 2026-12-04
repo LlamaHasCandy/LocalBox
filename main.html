@@ -1279,6 +1279,7 @@ window.createPlaylistFromPicker = function() {
     const input = document.getElementById('playlistPickerNewName');
     const name = input.value.trim();
     if (!name) return showToast('Enter a playlist name first', true);
+    if (['__proto__', 'constructor', 'prototype'].includes(name)) return showToast('That playlist name is reserved', true);
     if (Object.prototype.hasOwnProperty.call(STATE.playlists, name)) return showToast('A playlist with that name already exists', true);
     STATE.playlists[name] = [];
     persistState(); renderPlaylistsSidebar(); window.renderLibraryCards(); window.renderPlaylistPicker();
@@ -1320,7 +1321,8 @@ window.nav = function(view, filter = '') {
     STATE.currentView = view; STATE.currentFilter = filter;
     if (view !== 'search') document.getElementById('searchInput').value = '';
     document.querySelectorAll('.sidebar-top [data-view]').forEach(b => b.classList.remove('active'));
-    document.querySelector('.sidebar-top [data-view="' + view + '"]')?.classList.add('active');
+    const activeNavView = view === 'all-songs' ? 'home' : view;
+    document.querySelector('.sidebar-top [data-view="' + activeNavView + '"]')?.classList.add('active');
     
     document.getElementById('trackList').classList.remove('hidden');
     document.getElementById('tableHeader').classList.remove('hidden');
@@ -1551,7 +1553,8 @@ function renderPlaylistsSidebar() {
             const next = prompt('Rename playlist:', name);
             if (!next || !next.trim() || next.trim() === name) return;
             const trimmed = next.trim();
-            if (STATE.playlists[trimmed]) return showToast('Playlist exists', true);
+            if (['__proto__', 'constructor', 'prototype'].includes(trimmed)) return showToast('That playlist name is reserved', true);
+            if (Object.prototype.hasOwnProperty.call(STATE.playlists, trimmed)) return showToast('Playlist exists', true);
             try { await movePlaylistArtwork(name, trimmed); }
             catch (error) { return showToast('Could not move playlist artwork: ' + error.message, true); }
             STATE.playlists[trimmed] = STATE.playlists[name]; delete STATE.playlists[name];
@@ -1714,6 +1717,7 @@ window.saveQueueAsPlaylist = function() {
     const n = prompt("Playlist Name:");
     if(!n || !n.trim()) return;
     const name = n.trim();
+    if (['__proto__', 'constructor', 'prototype'].includes(name)) return showToast('That playlist name is reserved', true);
     if (Object.prototype.hasOwnProperty.call(STATE.playlists, name)) {
         return showToast("That playlist already exists. Choose a different name.", true);
     }
@@ -4216,6 +4220,7 @@ window.createPlaylist = function() {
     const input = prompt("New Playlist Name:");
     if (!input || !input.trim()) return;
     const name = input.trim();
+    if (['__proto__', 'constructor', 'prototype'].includes(name)) return showToast('That playlist name is reserved', true);
     if (Object.prototype.hasOwnProperty.call(STATE.playlists, name)) return showToast("Playlist exists", true);
     STATE.playlists[name] = [];
     persistState(); renderPlaylistsSidebar(); renderLibraryCards(); showToast("Playlist created");
