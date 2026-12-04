@@ -409,7 +409,7 @@
         <div class="sidebar-top">
             <div class="logo">♪ Local Box</div>
             <button class="icon-btn sidebar-utility" id="sidebarCollapseBtn" type="button" onclick="toggleSidebar()" title="Collapse sidebar" aria-label="Collapse sidebar">⇤</button>
-            <button class="nav-btn active" data-view="home" onclick="nav('home')"><span class="nav-icon" aria-hidden="true">🏠</span><span class="nav-label">Home</span></button>
+            <button class="nav-btn active" data-view="home" onclick="nav('home')"><span class="nav-icon" aria-hidden="true">🏠</span><span class="nav-label">Library</span></button>
             <button class="nav-btn" data-view="search" onclick="nav('search')"><span class="nav-icon" aria-hidden="true">🔍</span><span class="nav-label">Search</span></button>
             <button class="nav-btn" data-view="favorites" onclick="nav('favorites')"><span class="nav-icon" aria-hidden="true">♥</span><span class="nav-label">Favorites</span></button>
             <button class="nav-btn" data-view="history" onclick="nav('history')"><span class="nav-icon" aria-hidden="true">🕒</span><span class="nav-label">History</span></button>
@@ -1090,7 +1090,7 @@ window.addSongToPlaylist = function(id) {
     const target = names[index];
     if (!STATE.playlists[target].includes(id)) {
         STATE.playlists[target].push(id); persistState(); showToast('Added to ' + target);
-        renderPlaylistsSidebar(); if (STATE.currentView === 'library') renderLibraryCards();
+        renderPlaylistsSidebar(); if (STATE.currentView === 'home') renderLibraryCards();
     } else showToast('Track is already in that playlist');
 };
 window.nav = function(view, filter = '') {
@@ -1112,7 +1112,7 @@ window.nav = function(view, filter = '') {
     let list = [];
     
     if(view === 'home') {
-        title.textContent = "Home";
+        title.textContent = "Library";
         document.getElementById('trackList').classList.add('hidden');
         document.getElementById('tableHeader').classList.add('hidden');
         document.getElementById('viewControls').classList.add('hidden');
