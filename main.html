@@ -132,6 +132,17 @@
     .playlist-hero-actions { display:flex;gap:8px;flex-wrap:wrap;margin-top:14px; }
     .playlist-hero-actions button { width:auto; }
     @media(max-width:650px) { .playlist-hero { gap:12px;padding:12px;align-items:center; } .playlist-hero-art { width:84px;font-size:30px; } }
+    /* Single Upload action; native browsers require separate file and directory choosers. */
+    #mediaImportMenu { position:fixed;z-index:2200;width:min(310px,calc(100vw - 24px));padding:12px;border:1px solid var(--divider);border-radius:14px;background:var(--bg-panel);color:var(--text-main);box-shadow:0 18px 46px rgba(0,0,0,.5); }
+    #mediaImportMenu[hidden] { display:none !important; }
+    #mediaImportMenuTitle { margin:2px 4px 4px;font-size:15px;font-weight:800; }
+    #mediaImportMenuSubtitle { margin:0 4px 12px;font-size:12px;color:var(--text-sub);line-height:1.4; }
+    .media-import-choice { width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:12px;border-radius:10px;color:var(--text-main);background:transparent; }
+    .media-import-choice:hover,.media-import-choice:focus-visible { background:var(--bg-elevated); }
+    .media-import-choice:focus-visible { outline:2px solid var(--accent);outline-offset:2px; }
+    .media-import-choice-icon { width:26px;flex:0 0 26px;text-align:center;font-size:19px; }
+    .media-import-choice strong { display:block;font-size:13px; }
+    .media-import-choice small { display:block;margin-top:3px;color:var(--text-sub);font-size:11px; }
     .library-import-actions { display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px; }
     .library-import-actions .nav-btn { width:auto;padding:9px 12px;background:var(--bg-elevated);font-size:12px;white-space:nowrap; }
     .library-import-actions .nav-btn:hover { background:var(--bg-hover); }
@@ -449,7 +460,7 @@
             <button class="nav-btn" data-view="history" title="Recently Played" aria-label="Recently Played" onclick="nav('history')"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg></span><span class="nav-label">History</span></button>
             <button class="nav-btn" data-view="account" title="Account" aria-label="Account" onclick="nav('account')"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg></span><span class="nav-label">Account</span></button>
             <button class="nav-btn" data-view="settings" title="Settings" aria-label="Settings" onclick="nav('settings')"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3 M12 19v3 M2 12h3 M19 12h3 M4.93 4.93l2.12 2.12 M16.95 16.95l2.12 2.12 M19.07 4.93l-2.12 2.12 M7.05 16.95l-2.12 2.12"></path><circle cx="12" cy="12" r="7"></circle></svg></span><span class="nav-label">Settings</span></button>
-            <button class="nav-btn" id="addLocalMediaNav" type="button" title="Add Local Media" aria-label="Add Local Media" onclick="openMediaImport('files')"><span class="nav-icon" aria-hidden="true">＋</span><span class="nav-label">Add Local Media</span></button>
+            <button class="nav-btn" id="addLocalMediaNav" type="button" title="Upload Music" aria-label="Upload Music" onclick="openMediaImportDialog(event)"><span class="nav-icon" aria-hidden="true">＋</span><span class="nav-label">Upload Music</span></button>
         </div>
         <div class="sidebar-bottom">
             <div class="section-title">Library</div>
@@ -460,9 +471,8 @@
             </div>
             <div id="playlistContainer" class="item-list"></div>
         </div>
-        <input type="file" id="fileUpload" accept="audio/*,video/mp4,.mp4,.zip,application/zip" multiple class="hidden">
+        <input type="file" id="fileUpload" accept="audio/*,.mp3,.wav,.ogg,.oga,.flac,.m4a,.aac,.opus,video/mp4,.mp4,.zip,application/zip" multiple class="hidden">
         <input type="file" id="folderUpload" webkitdirectory directory multiple class="hidden">
-        <input type="file" id="zipUpload" accept=".zip,application/zip" multiple class="hidden">
     </aside>
 
     <!-- MAIN VIEW -->
@@ -511,22 +521,16 @@
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
                     <div><h2 style="margin:0 0 5px;">Your library</h2><p style="margin:0;color:var(--text-sub);">Jump into your music and playlists.</p></div>
                     <div class="library-import-actions" role="group" aria-label="Import music into All Songs">
-                        <button class="nav-btn" type="button" title="Import individual audio files into All Songs" onclick="openMediaImport('files')">＋ Add files</button>
-                        <button class="nav-btn" type="button" title="Import an entire folder into All Songs" onclick="openMediaImport('folder')">📁 Import folder</button>
-                        <button class="nav-btn" type="button" title="Import songs from a ZIP into All Songs" onclick="openMediaImport('zip')">Import ZIP</button>
+                        <button class="nav-btn" type="button" title="Upload audio files, MP4s, folders or ZIPs to All Songs" onclick="openMediaImportDialog(event)">＋ Upload</button>
                         <button class="nav-btn" type="button" title="Create a new playlist" onclick="createPlaylist()">＋ New playlist</button>
                     </div>
                 </div>
                 <div id="libraryCardGrid" class="library-card-grid"></div>
             </section>
             
-            <div id="dropZone" style="border:2px dashed var(--divider); padding:40px; text-align:center; border-radius:12px; color:var(--text-sub); margin-top:20px; cursor:pointer;" onclick="openMediaImport('files')">
-                <strong>Drop audio files or MP4 videos here, or click to import</strong>
-                <br><small>Audio files, MP4 video, folders and music ZIP archives are supported.</small>
-                <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px;">
-                    <button type="button" class="nav-btn" style="width:auto;background:var(--bg-elevated);" onclick="event.stopPropagation();openMediaImport('folder')">Import folder</button>
-                    <button type="button" class="nav-btn" style="width:auto;background:var(--bg-elevated);" onclick="event.stopPropagation();openMediaImport('zip')">Import ZIP</button>
-                </div>
+            <div id="dropZone" role="button" tabindex="0" aria-label="Upload audio files, videos, folders or ZIPs to All Songs" style="border:2px dashed var(--divider); padding:40px; text-align:center; border-radius:12px; color:var(--text-sub); margin-top:20px; cursor:pointer;" onclick="openMediaImportDialog(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();openMediaImportDialog(event);}">
+                <strong>Drop music, folders or ZIPs here, or click to upload</strong>
+                <br><small>Supports audio files, MP4 videos, whole folders and music ZIP archives.</small>
             </div>
             
             <!-- SETTINGS & LABS -->
@@ -898,6 +902,20 @@
             <button class="btn-solid" type="button" onclick="applyPlaylistPicker()">Add tracks</button>
         </div>
     </div>
+</div>
+
+<!-- Unified music upload menu; the destination is captured from the button that opened it. -->
+<div id="mediaImportMenu" role="dialog" aria-modal="false" aria-labelledby="mediaImportMenuTitle" aria-describedby="mediaImportMenuSubtitle" hidden>
+    <div id="mediaImportMenuTitle">Upload music</div>
+    <p id="mediaImportMenuSubtitle">Add to All Songs</p>
+    <button type="button" class="media-import-choice" onclick="chooseMediaImport('files')">
+        <span class="media-import-choice-icon" aria-hidden="true">♫</span>
+        <span><strong>Files or ZIP archive</strong><small>Audio files, MP4 videos or music ZIPs</small></span>
+    </button>
+    <button type="button" class="media-import-choice" onclick="chooseMediaImport('folder')">
+        <span class="media-import-choice-icon" aria-hidden="true">📁</span>
+        <span><strong>Entire folder</strong><small>Include supported music in subfolders</small></span>
+    </button>
 </div>
 
 <!-- TOAST CONTAINER -->
@@ -1294,7 +1312,7 @@ function renderPlaylistHero(name) {
     const count = (STATE.playlists[name] || []).filter(id => STATE.songs.some(s=>s.id===id)).length;
     meta.textContent = count + (count === 1 ? ' track' : ' tracks');
     const actions = document.createElement('div'); actions.className = 'playlist-hero-actions';
-    for (const [label,action] of [['Play',()=>window.playAll()],['Shuffle',()=>window.shuffleAll()],['Edit artwork',()=>window.changePlaylistArtwork(name)],...(url ? [['Remove artwork',()=>window.clearPlaylistArtwork(name)]] : []),['Import files',()=>window.openMediaImport('files',name)],['Import folder',()=>window.openMediaImport('folder',name)],['Import ZIP',()=>window.openMediaImport('zip',name)],['Back to library',()=>window.nav('home')]]) {
+    for (const [label,action] of [['Play',()=>window.playAll()],['Shuffle',()=>window.shuffleAll()],['Edit artwork',()=>window.changePlaylistArtwork(name)],...(url ? [['Remove artwork',()=>window.clearPlaylistArtwork(name)]] : []),['Upload',event=>window.openMediaImportDialog(event,name)],['Back to library',()=>window.nav('home')]]) {
         const button=document.createElement('button'); button.type='button';button.className='nav-btn';button.style.background='var(--bg-elevated)';button.textContent=label;button.onclick=action;
         if ((label==='Play'||label==='Shuffle')&&!count) button.disabled=true;
         actions.appendChild(button);
@@ -4067,6 +4085,55 @@ const MAX_MEDIA_IMPORT_FILES = 2000;
 const MAX_MUSIC_ZIP_TRACK_BYTES = 256 * 1024 * 1024;
 const MAX_MUSIC_ZIP_TOTAL_BYTES = 2 * 1024 * 1024 * 1024;
 let mediaImportBusy = false;
+let mediaImportMenuTarget = null;
+let mediaImportMenuTrigger = null;
+window.closeMediaImportDialog = function(restoreFocus = true) {
+    const menu = document.getElementById('mediaImportMenu');
+    if (menu.hidden) return;
+    menu.hidden = true;
+    if (restoreFocus && mediaImportMenuTrigger?.isConnected) mediaImportMenuTrigger.focus();
+    mediaImportMenuTarget = null;
+    mediaImportMenuTrigger = null;
+};
+window.openMediaImportDialog = function(event, playlistName = null) {
+    event?.stopPropagation?.();
+    if (mediaImportBusy) return showToast('An import is already running',true);
+    if (playlistName !== null && !Object.prototype.hasOwnProperty.call(STATE.playlists,playlistName)) return showToast('Playlist not found',true);
+    const menu = document.getElementById('mediaImportMenu');
+    const trigger = event?.currentTarget;
+    if (!trigger?.getBoundingClientRect) return;
+    menu.hidden = false;
+    mediaImportMenuTarget = playlistName;
+    mediaImportMenuTrigger = trigger;
+    document.getElementById('mediaImportMenuSubtitle').textContent = playlistName === null ? 'Add to All Songs' : 'Add to playlist: ' + playlistName;
+    const rect = trigger.getBoundingClientRect();
+    const menuWidth = menu.offsetWidth, menuHeight = menu.offsetHeight;
+    const left = Math.max(12,Math.min(rect.left,window.innerWidth-menuWidth-12));
+    const below = rect.bottom + 8;
+    const top = below + menuHeight < window.innerHeight - 8 ? below : Math.max(12,rect.top-menuHeight-8);
+    menu.style.left = left+'px';
+    menu.style.top = top+'px';
+    menu.querySelector('.media-import-choice')?.focus();
+};
+window.chooseMediaImport = function(kind) {
+    const target = mediaImportMenuTarget;
+    window.closeMediaImportDialog(false);
+    window.openMediaImport(kind,target);
+};
+document.addEventListener('pointerdown',event=>{
+    const menu=document.getElementById('mediaImportMenu');
+    if (!menu.hidden && !menu.contains(event.target) && !mediaImportMenuTrigger?.contains(event.target)) window.closeMediaImportDialog(false);
+});
+document.addEventListener('keydown',event=>{
+    const menu=document.getElementById('mediaImportMenu');
+    if (menu.hidden) return;
+    if (event.key==='Escape') { event.preventDefault(); event.stopPropagation(); window.closeMediaImportDialog(); }
+    else if (event.key==='Tab') {
+        const buttons=[...menu.querySelectorAll('button')];
+        if (buttons.length && event.shiftKey && document.activeElement===buttons[0]) { event.preventDefault(); buttons[buttons.length-1].focus(); }
+        else if (buttons.length && !event.shiftKey && document.activeElement===buttons[buttons.length-1]) { event.preventDefault(); buttons[0].focus(); }
+    }
+},true);
 function mediaImportStatus(message) {
     const status = document.getElementById('mediaImportProgress');
     status.textContent = message || '';
@@ -4077,7 +4144,7 @@ window.openMediaImport = function(kind = 'files', playlistName = null) {
         return showToast('That playlist no longer exists', true);
     }
     if (mediaImportBusy) return showToast('An import is already running', true);
-    const input = document.getElementById(({files:'fileUpload',folder:'folderUpload',zip:'zipUpload'})[kind]);
+    const input = document.getElementById(({files:'fileUpload',folder:'folderUpload',zip:'fileUpload'})[kind]);
     if (!input) return showToast('Unknown import type', true);
     input.dataset.targetPlaylist = playlistName ?? '';
     input.click();
@@ -4197,7 +4264,7 @@ async function importAudioFiles(fileList, targetPlaylist = null) {
     }
     if (addedSongs.length) void enrichImportedMetadata(addedSongs);
 }
-for (const id of ['fileUpload','folderUpload','zipUpload']) {
+for (const id of ['fileUpload','folderUpload']) {
     document.getElementById(id).addEventListener('change', event => {
         const input = event.target;
         const target = input.dataset.targetPlaylist || null;
