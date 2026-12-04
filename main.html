@@ -1096,6 +1096,7 @@ window.addSongToPlaylist = function(id) {
 window.nav = function(view, filter = '') {
     if (view === 'library') view = 'home';
     STATE.currentView = view; STATE.currentFilter = filter;
+    if (view !== 'search') document.getElementById('searchInput').value = '';
     document.querySelectorAll('.sidebar-top [data-view]').forEach(b => b.classList.remove('active'));
     document.querySelector('.sidebar-top [data-view="' + view + '"]')?.classList.add('active');
     
@@ -1157,7 +1158,7 @@ function renderTrackList(list) {
     const container = document.getElementById('trackList');
     container.innerHTML = '';
     
-    const searchVal = document.getElementById('searchInput').value.toLowerCase();
+    const searchVal = STATE.currentView === 'search' ? document.getElementById('searchInput').value.toLowerCase() : '';
     if(searchVal) {
         list = list.filter(s => {
             const m = getMeta(s);
@@ -1165,11 +1166,15 @@ function renderTrackList(list) {
         });
     }
     const sortMode = document.getElementById('sortSelect')?.value || 'recent';
-    list = [...list].sort((a, b) => {
-        if (sortMode === 'title') return getMeta(a).title.localeCompare(getMeta(b).title);
-        if (sortMode === 'artist') return getMeta(a).artist.localeCompare(getMeta(b).artist);
-        return (b.dateAdded || 0) - (a.dateAdded || 0);
-    });
+    // STATE.history is already ordered by most recently played. Keep that order
+    // for the default Recently Played sort instead of sorting by dateAdded.
+    if (STATE.currentView !== 'history' || sortMode !== 'recent') {
+        list = [...list].sort((a, b) => {
+            if (sortMode === 'title') return getMeta(a).title.localeCompare(getMeta(b).title);
+            if (sortMode === 'artist') return getMeta(a).artist.localeCompare(getMeta(b).artist);
+            return (b.dateAdded || 0) - (a.dateAdded || 0);
+        });
+    }
     
     const emptyState = document.getElementById('emptyState');
     emptyState.style.display = list.length === 0 ? 'block' : 'none';
@@ -1196,7 +1201,7 @@ function renderTrackList(list) {
             <div class="track-album" style="font-size:12px">${new Date(song.dateAdded).toLocaleDateString()}</div>
             <div class="track-actions">
                 <input type="checkbox" aria-label="Select ${escapeHTML(meta.title)} for bulk actions" ${STATE.selectedSongs.has(song.id) ? 'checked' : ''} onchange="toggleSongSelection(event, '${song.id}')">
-                <button class="icon-btn ${STATE.favorites.has(song.id)?'active':''}" title="${STATE.favorites.has(song.id) ? 'Remove from favorites' : 'Add to favorites'}" aria-label="${STATE.favorites.has(song.id) ? 'Remove from favorites' : 'Add to favorites'}: ${escapeHTML(meta.title)}" onclick="toggleFav(event, '${song.id}')">♥</button>
+                <button class="icon-btn ${STATE.favorites.has(song.id)?'active':''}" data-favorite-id="${escapeHTML(song.id)}" title="${STATE.favorites.has(song.id) ? 'Remove from favorites' : 'Add to favorites'}" aria-label="${STATE.favorites.has(song.id) ? 'Remove from favorites' : 'Add to favorites'}: ${escapeHTML(meta.title)}" onclick="toggleFav(event, '${song.id}')">♥</button>
                 <button class="icon-btn" title="Track options" aria-label="Track options: ${escapeHTML(meta.title)}" onclick="openCtx(event, '${song.id}')">⋮</button>
             </div>
         `;
@@ -1458,16 +1463,24 @@ window.playNextInQueue = function(id) {
 window.addToQueue = function(id) {
     if (!STATE.songs.some(song => song.id === id)) return showToast('Track is no longer in your library', true);
     ensureQueueAnchor();
-    STATE.queue.splice(STATE.queueIndex + 1, 0, id);
+    // Add to Queue belongs at the end; Play Next is the immediate-next action.
+    STATE.queue.push(id);
     persistState();
     renderRightQueue();
-    showToast('Added to Up Next');
+    showToast('Added to queue');
 };
 
 window.saveQueueAsPlaylist = function() {
     if(STATE.queue.length === 0) return showToast("Queue is empty", true);
-    const n = prompt("Playlist Name:"); if(!n || !n.trim()) return;
-    STATE.playlists[n.trim()] = [...STATE.queue]; persistState(); renderPlaylistsSidebar(); showToast("Playlist Saved");
+    const n = prompt("Playlist Name:");
+    if(!n || !n.trim()) return;
+    const name = n.trim();
+    if (Object.prototype.hasOwnProperty.call(STATE.playlists, name)) {
+        return showToast("That playlist already exists. Choose a different name.", true);
+    }
+    STATE.playlists[name] = [...STATE.queue];
+    persistState(); renderPlaylistsSidebar(); window.renderLibraryCards();
+    showToast("Playlist saved");
 };
 
 // --- 5. AUDIO & PLAYBACK ENGINE ---
@@ -1570,7 +1583,10 @@ async function playActiveIndex(skipHistory = false) {
     
     const favBtn = document.getElementById('pbFav');
     favBtn.className = `icon-btn ${STATE.favorites.has(song.id) ? 'active' : ''}`;
+    favBtn.dataset.favoriteId = song.id;
     favBtn.textContent = STATE.favorites.has(song.id) ? '♥' : '♡';
+    favBtn.title = STATE.favorites.has(song.id) ? 'Remove from favorites' : 'Add to favorites';
+    favBtn.setAttribute('aria-label', favBtn.title);
 
     fetchArtworkAsync(song, document.getElementById('pbArt'), true);
     fetchArtworkAsync(song, document.getElementById('rpArt'), true);
@@ -3908,15 +3924,25 @@ window.deleteSong = async function(id) {
 
 // --- 9. UTILS & SHORTCUTS ---
 window.toggleFav = function(e, id) {
-    e.stopPropagation();
+    e?.stopPropagation?.();
     if(STATE.favorites.has(id)) STATE.favorites.delete(id); else STATE.favorites.add(id);
+    const isFavorite = STATE.favorites.has(id);
     persistState();
-    if(STATE.currentView === 'favorites' && !STATE.favorites.has(id)) {
-        window.nav(STATE.currentView, STATE.currentFilter);
-    } else {
-        e.target.classList.toggle('active', STATE.favorites.has(id));
-        e.target.textContent = STATE.favorites.has(id) ? '♥' : '♡';
+    document.querySelectorAll('[data-favorite-id]').forEach(button => {
+        if (button.dataset.favoriteId !== id) return;
+        button.classList.toggle('active', isFavorite);
+        button.textContent = isFavorite ? '♥' : '♡';
+        button.title = isFavorite ? 'Remove from favorites' : 'Add to favorites';
+        button.setAttribute('aria-label', (isFavorite ? 'Remove from favorites: ' : 'Add to favorites: ') + (button.dataset.trackTitle || 'track'));
+    });
+    const playerButton = document.getElementById('pbFav');
+    if (STATE.activeId === id && playerButton) {
+        playerButton.classList.toggle('active', isFavorite);
+        playerButton.textContent = isFavorite ? '♥' : '♡';
+        playerButton.title = isFavorite ? 'Remove from favorites' : 'Add to favorites';
+        playerButton.setAttribute('aria-label', playerButton.title);
     }
+    if(STATE.currentView === 'favorites' && !isFavorite) window.nav(STATE.currentView, STATE.currentFilter);
 };
 window.toggleCurrentFavorite = function() { if(STATE.activeId) { window.toggleFav({stopPropagation:()=>{}, target:document.getElementById('pbFav')}, STATE.activeId); } };
 
@@ -3929,7 +3955,8 @@ window.createPlaylist = function() {
 window.deleteCurrentPlaylist = function() {
     if(!STATE.currentFilter || !STATE.playlists[STATE.currentFilter]) return;
     if(!confirm("Delete playlist?")) return;
-    delete STATE.playlists[STATE.currentFilter]; persistState(); window.nav('home');
+    delete STATE.playlists[STATE.currentFilter];
+    persistState(); renderPlaylistsSidebar(); window.renderLibraryCards(); window.nav('home');
 }
 
 function createID() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
@@ -3946,7 +3973,17 @@ document.addEventListener('keydown', e => {
     if(e.code === 'Space') { e.preventDefault(); window.togglePlay(); }
     if(e.code === 'ArrowRight') { window.nextSong(); }
     if(e.code === 'ArrowLeft') { window.prevSong(); }
-    if(e.code === 'KeyM') { const a = document.getElementById('localAudio'); a.muted = !a.muted; showToast(a.muted?"Muted":"Unmuted"); }
+    if(e.code === 'KeyM') {
+        const audio = document.getElementById('localAudio');
+        const video = document.getElementById('localVideo');
+        const muted = !(audio.muted || video.muted);
+        audio.muted = muted; video.muted = muted;
+        if (ytPlayer) {
+            if (muted && typeof ytPlayer.mute === 'function') ytPlayer.mute();
+            else if (!muted && typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+        }
+        showToast(muted ? "Muted" : "Unmuted");
+    }
     if(e.code === 'KeyF') { window.toggleCurrentFavorite(); }
     if((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); window.nav('search'); }
 });
