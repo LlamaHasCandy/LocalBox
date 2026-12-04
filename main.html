@@ -1396,6 +1396,8 @@ window.nav = function(view, filter = '') {
     document.getElementById('emptyState').style.display = 'none';
     
     const title = document.getElementById('pageTitle');
+    const defaultSort = document.querySelector('#sortSelect option[value="recent"]');
+    if (defaultSort) defaultSort.textContent = view === 'playlist' ? 'Playlist order' : (view === 'history' ? 'Recently played' : 'Recently added');
     title.parentElement.classList.toggle('hidden',view==='playlist');
     document.getElementById('playlistHero').classList.add('hidden');
     let list = [];
@@ -1454,9 +1456,8 @@ function renderTrackList(list) {
         });
     }
     const sortMode = document.getElementById('sortSelect')?.value || 'recent';
-    // STATE.history is already ordered by most recently played. Keep that order
-    // for the default Recently Played sort instead of sorting by dateAdded.
-    if (STATE.currentView !== 'history' || sortMode !== 'recent') {
+    // Keep the user's playlist order (and actual history order) by default.
+    if (!['history', 'playlist'].includes(STATE.currentView) || sortMode !== 'recent') {
         list = [...list].sort((a, b) => {
             if (sortMode === 'title') return getMeta(a).title.localeCompare(getMeta(b).title);
             if (sortMode === 'artist') return getMeta(a).artist.localeCompare(getMeta(b).artist);
@@ -4149,6 +4150,7 @@ async function importAudioFiles(fileList, targetPlaylist = null) {
         for (const file of selections) {
             if (ZIP_EXT_RE.test(file.name)) {
                 stats.archives++;
+                if (file.size > MAX_MUSIC_ZIP_TOTAL_BYTES) throw new Error('ZIP file exceeds the 2 GB import limit');
                 mediaImportStatus('Reading ' + file.name + '…');
                 const entries = await findZipEntries(file);
                 if (entries.has('manifest.json') && entries.has('library.json')) throw new Error('This is a LocalBox backup. Use Restore ZIP Backup instead of importing it as music.');
