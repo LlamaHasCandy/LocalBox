@@ -400,6 +400,7 @@
             <button class="nav-btn" onclick="nav('history')">🕒 History</button>
             <button class="nav-btn" onclick="nav('account')">👤 Account</button>
             <button class="nav-btn" onclick="nav('settings')">⚙️ Settings</button>
+            <button class="nav-btn" onclick="nav('library')">📚 Library</button>
         </div>
         <div class="sidebar-bottom">
             <div class="section-title">Library</div>
@@ -452,6 +453,12 @@
             </div>
             <div id="trackList" class="item-list"></div>
             <div id="emptyState" style="display:none; color:var(--text-sub); padding:24px 16px; text-align:center;">No tracks found. Add audio files to start your library.</div>
+
+            <section id="libraryView" class="hidden" aria-labelledby="libraryComingSoonTitle" style="min-height:280px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:12px; padding:32px 20px;">
+                <div aria-hidden="true" style="font-size:42px;">🚧</div>
+                <h2 id="libraryComingSoonTitle" style="margin:0;">Library is under construction</h2>
+                <p style="max-width:440px; margin:0; color:var(--text-sub); line-height:1.6;">We're working on a better way to browse and organize your music. Your existing tracks and playlists are still available from Home.</p>
+            </section>
             
             <div id="dropZone" style="border:2px dashed var(--divider); padding:40px; text-align:center; border-radius:12px; color:var(--text-sub); margin-top:20px; cursor:pointer;" onclick="document.getElementById('fileUpload').click()">
                 <strong>Drop audio files or MP4 videos here, or click to import</strong>
@@ -1004,6 +1011,7 @@ window.nav = function(view, filter = '') {
     document.getElementById('tableHeader').classList.remove('hidden');
     document.getElementById('settingsView').classList.add('hidden');
     document.getElementById('accountView').classList.add('hidden');
+    document.getElementById('libraryView').classList.add('hidden');
     document.getElementById('viewControls').classList.remove('hidden');
     document.getElementById('dropZone').style.display = 'none';
     document.getElementById('emptyState').style.display = 'none';
@@ -1011,7 +1019,16 @@ window.nav = function(view, filter = '') {
     const title = document.getElementById('pageTitle');
     let list = [];
     
-    if(view === 'home') { title.textContent = "Library"; list = STATE.songs; document.querySelectorAll('.nav-btn')[0].classList.add('active'); document.getElementById('dropZone').style.display = 'block'; }
+    if(view === 'home') { title.textContent = "Home"; list = STATE.songs; document.querySelectorAll('.nav-btn')[0].classList.add('active'); document.getElementById('dropZone').style.display = 'block'; }
+    else if(view === 'library') {
+        title.textContent = "Library";
+        document.getElementById('trackList').classList.add('hidden');
+        document.getElementById('tableHeader').classList.add('hidden');
+        document.getElementById('viewControls').classList.add('hidden');
+        document.getElementById('libraryView').classList.remove('hidden');
+        document.querySelectorAll('.nav-btn')[6].classList.add('active');
+        return;
+    }
     else if(view === 'favorites') { title.textContent = "Favorites"; list = STATE.songs.filter(s => STATE.favorites.has(s.id)); document.querySelectorAll('.nav-btn')[2].classList.add('active'); }
     else if(view === 'history') { title.textContent = "Recently Played"; list = STATE.history.map(id => STATE.songs.find(s=>s.id===id)).filter(Boolean); document.querySelectorAll('.nav-btn')[3].classList.add('active'); }
     else if(view === 'playlist') { title.textContent = filter; list = STATE.songs.filter(s => STATE.playlists[filter]?.includes(s.id)); }
