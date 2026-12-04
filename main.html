@@ -491,7 +491,6 @@
                     <button class="nav-btn" style="width:auto;background:var(--bg-elevated);" onclick="createPlaylist()">＋ New playlist</button>
                 </div>
                 <div id="libraryCardGrid" class="library-card-grid"></div>
-                <div style="margin-top:18px;color:var(--text-sub);font-size:13px;">Your Mix is planned for a future update. It will learn from your listening history; online recommendations are not enabled yet.</div>
             </section>
             
             <div id="dropZone" style="border:2px dashed var(--divider); padding:40px; text-align:center; border-radius:12px; color:var(--text-sub); margin-top:20px; cursor:pointer;" onclick="document.getElementById('fileUpload').click()">
@@ -1202,20 +1201,6 @@ try {
             const icon = document.getElementById('sidebarCollapseIcon');
             if (icon) icon.innerHTML = '<rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path><path d="m12 9 3 3-3 3"></path>';
         }
-    }
-} catch (e) {}
-window.toggleChristmasMode = function() {
-    const enabled = document.body.classList.toggle('christmas-mode');
-    try { localStorage.setItem('lb_christmas_mode', enabled ? '1' : '0'); } catch (e) {}
-    const button = document.getElementById('christmasModeBtn');
-    if (button) button.textContent = enabled ? '🎄 Christmas Mode: On' : '🎄 Christmas Mode';
-    showToast(enabled ? 'Christmas Mode enabled' : 'Christmas Mode disabled');
-};
-try {
-    if (localStorage.getItem('lb_christmas_mode') === '1') {
-        document.body.classList.add('christmas-mode');
-        const button = document.getElementById('christmasModeBtn');
-        if (button) button.textContent = '🎄 Christmas Mode: On';
     }
 } catch (e) {}
 window.renderLibraryCards = function() {
@@ -4228,15 +4213,21 @@ window.toggleFav = function(e, id) {
 window.toggleCurrentFavorite = function() { if(STATE.activeId) { window.toggleFav({stopPropagation:()=>{}, target:document.getElementById('pbFav')}, STATE.activeId); } };
 
 window.createPlaylist = function() {
-    const n = prompt("New Playlist Name:"); if(!n || !n.trim()) return;
-    if(STATE.playlists[n]) return showToast("Playlist exists", true);
-    STATE.playlists[n] = []; persistState(); renderPlaylistsSidebar(); renderLibraryCards(); showToast("Playlist created");
+    const input = prompt("New Playlist Name:");
+    if (!input || !input.trim()) return;
+    const name = input.trim();
+    if (Object.prototype.hasOwnProperty.call(STATE.playlists, name)) return showToast("Playlist exists", true);
+    STATE.playlists[name] = [];
+    persistState(); renderPlaylistsSidebar(); renderLibraryCards(); showToast("Playlist created");
 };
 
-window.deleteCurrentPlaylist = function() {
+window.deleteCurrentPlaylist = async function() {
     if(!STATE.currentFilter || !STATE.playlists[STATE.currentFilter]) return;
+    const name = STATE.currentFilter;
     if(!confirm("Delete playlist?")) return;
-    delete STATE.playlists[STATE.currentFilter];
+    try { await removePlaylistArtwork(name); }
+    catch (error) { return showToast('Could not remove playlist artwork: ' + error.message, true); }
+    delete STATE.playlists[name]; STATE.youtubePlaylists.delete(name);
     persistState(); renderPlaylistsSidebar(); window.renderLibraryCards(); window.nav('home');
 }
 
