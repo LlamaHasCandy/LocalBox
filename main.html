@@ -451,7 +451,9 @@
             </div>
             <div id="playlistContainer" class="item-list"></div>
         </div>
-        <input type="file" id="fileUpload" accept="audio/*,video/mp4,.mp4" multiple class="hidden">
+        <input type="file" id="fileUpload" accept="audio/*,video/mp4,.mp4,.zip,application/zip" multiple class="hidden">
+        <input type="file" id="folderUpload" webkitdirectory directory multiple class="hidden">
+        <input type="file" id="zipUpload" accept=".zip,application/zip" multiple class="hidden">
     </aside>
 
     <!-- MAIN VIEW -->
@@ -464,6 +466,7 @@
                 <span class="search-shortcut">Ctrl K</span>
             </div>
             <div style="flex:1"></div>
+            <span id="mediaImportProgress" role="status" aria-live="polite" hidden style="font-size:12px;color:var(--text-sub);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
             <button class="icon-btn" onclick="exportData()" title="Export library backup (.zip)">💾</button>
             <button class="icon-btn" onclick="document.getElementById('backupImport').click()" title="Restore library backup (.zip)">📂</button>
             <input type="file" id="backupImport" accept=".zip,application/zip" class="hidden">
@@ -505,7 +508,11 @@
             
             <div id="dropZone" style="border:2px dashed var(--divider); padding:40px; text-align:center; border-radius:12px; color:var(--text-sub); margin-top:20px; cursor:pointer;" onclick="document.getElementById('fileUpload').click()">
                 <strong>Drop audio files or MP4 videos here, or click to import</strong>
-                <br><small>Audio files and MP4 video supported.</small>
+                <br><small>Audio files, MP4 video, folders and music ZIP archives are supported.</small>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px;">
+                    <button type="button" class="nav-btn" style="width:auto;background:var(--bg-elevated);" onclick="event.stopPropagation();openMediaImport('folder')">Import folder</button>
+                    <button type="button" class="nav-btn" style="width:auto;background:var(--bg-elevated);" onclick="event.stopPropagation();openMediaImport('zip')">Import ZIP</button>
+                </div>
             </div>
             
             <!-- SETTINGS & LABS -->
@@ -1286,7 +1293,7 @@ function renderPlaylistHero(name) {
     const count = (STATE.playlists[name] || []).filter(id => STATE.songs.some(s=>s.id===id)).length;
     meta.textContent = count + (count === 1 ? ' track' : ' tracks');
     const actions = document.createElement('div'); actions.className = 'playlist-hero-actions';
-    for (const [label,action] of [['Play',()=>window.playAll()],['Shuffle',()=>window.shuffleAll()],['Edit artwork',()=>window.changePlaylistArtwork(name)],['Back to library',()=>window.nav('home')]]) {
+    for (const [label,action] of [['Play',()=>window.playAll()],['Shuffle',()=>window.shuffleAll()],['Edit artwork',()=>window.changePlaylistArtwork(name)],['Import files',()=>window.openMediaImport('files',name)],['Import folder',()=>window.openMediaImport('folder',name)],['Import ZIP',()=>window.openMediaImport('zip',name)],['Back to library',()=>window.nav('home')]]) {
         const button=document.createElement('button'); button.type='button';button.className='nav-btn';button.style.background='var(--bg-elevated)';button.textContent=label;button.onclick=action;
         if ((label==='Play'||label==='Shuffle')&&!count) button.disabled=true;
         actions.appendChild(button);
@@ -3413,31 +3420,50 @@ async function findZipEntries(file) {
         if (pos + 46 > central.length || new DataView(central.buffer, central.byteOffset + pos, 4).getUint32(0, true) !== ZIP_CDIR_SIG) throw new Error('Invalid ZIP directory entry');
         const v = new DataView(central.buffer, central.byteOffset + pos);
         const flags = v.getUint16(8, true), method = v.getUint16(10, true);
-        const crc = v.getUint32(16, true), size = v.getUint32(24, true);
+        const crc = v.getUint32(16, true), compressedSize = v.getUint32(20, true), size = v.getUint32(24, true);
+        if (compressedSize === 0xffffffff || size === 0xffffffff) throw new Error('ZIP64 archives are not supported');
         const nameLen = v.getUint16(28, true), extraLen = v.getUint16(30, true), commentLen = v.getUint16(32, true);
         const localOffset = v.getUint32(42, true);
+        if (pos + 46 + nameLen + extraLen + commentLen > central.length) throw new Error('Truncated ZIP directory');
         const nameBytes = central.subarray(pos + 46, pos + 46 + nameLen);
         const name = decoder.decode(nameBytes);
-        entries.set(name, {name, flags, method, crc, size, localOffset});
+        entries.set(name, {name, flags, method, crc, size, compressedSize, localOffset});
         pos += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
 }
 
-async function readZipEntry(file, entry, asText = false) {
-    if (entry.flags & 0x08) throw new Error('ZIP data descriptors are not supported');
-    if (entry.method !== 0 && entry.method !== 8) throw new Error(`Unsupported ZIP compression method: ${entry.method}`);
+async function readZipEntry(file, entry, asText = false, maxOutputBytes = Infinity) {
+    if (entry.flags & 0x01) throw new Error('Encrypted ZIP archives are not supported');
+    if (entry.method !== 0 && entry.method !== 8) throw new Error('Unsupported ZIP compression method: ' + entry.method);
+    if (entry.size > maxOutputBytes) throw new Error('ZIP entry exceeds the import size limit');
     const local = new Uint8Array(await file.slice(entry.localOffset, entry.localOffset + 30).arrayBuffer());
     if (local.length < 30 || new DataView(local.buffer).getUint32(0, true) !== ZIP_LOCAL_SIG) throw new Error('Invalid ZIP local header');
     const lv = new DataView(local.buffer);
     const nameLen = lv.getUint16(26, true), extraLen = lv.getUint16(28, true);
     const start = entry.localOffset + 30 + nameLen + extraLen;
-    const blob = file.slice(start, start + entry.size);
-    if (entry.method === 0) return asText ? await blob.text() : blob;
-    if (typeof DecompressionStream !== 'function') throw new Error('This browser cannot decompress this ZIP');
-    const stream = blob.stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    const inflated = new Response(stream).blob();
-    return asText ? await (await inflated).text() : inflated;
+    const compressedSize = entry.compressedSize ?? entry.size;
+    if (start < 0 || start + compressedSize > file.size) throw new Error('ZIP entry data is truncated');
+    const compressed = file.slice(start, start + compressedSize);
+    if (entry.method === 0) {
+        if (compressed.size !== entry.size) throw new Error('Invalid uncompressed ZIP entry size');
+        return asText ? await compressed.text() : compressed;
+    }
+    if (typeof DecompressionStream !== 'function') throw new Error('This browser cannot decompress ZIP files');
+    let decoded = compressed.stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    if (Number.isFinite(maxOutputBytes)) {
+        let written = 0;
+        decoded = decoded.pipeThrough(new TransformStream({
+            transform(chunk, controller) {
+                written += chunk.byteLength;
+                if (written > maxOutputBytes) throw new Error('ZIP entry exceeds the import size limit');
+                controller.enqueue(chunk);
+            }
+        }));
+    }
+    const output = await new Response(decoded).blob();
+    if (output.size !== entry.size) throw new Error('ZIP entry size mismatch');
+    return asText ? await output.text() : output;
 }
 
 window.exportData = async function() {
@@ -4031,73 +4057,185 @@ async function enrichImportedMetadata(songs) {
 }
 
 // --- 8. UPLOAD & YOUTUBE ---
-async function importAudioFiles(fileList) {
-    const files = Array.from(fileList || []).filter(f => f.type.startsWith('audio/') || f.type === 'video/mp4' || /\.(mp3|wav|ogg|flac|m4a|aac|mp4)$/i.test(f.name));
-    if(!files.length) return showToast("No valid audio files", true);
-
-    let added = 0;
+// Import destination is captured when a user explicitly chooses a playlist import.
+// Global "Add Local Media" deliberately never auto-adds tracks to a playlist.
+const MEDIA_EXT_RE = /\.(mp3|wav|ogg|oga|flac|m4a|aac|opus|mp4)$/i;
+const ZIP_EXT_RE = /\.zip$/i;
+const MAX_MEDIA_IMPORT_FILES = 2000;
+const MAX_MUSIC_ZIP_TRACK_BYTES = 256 * 1024 * 1024;
+const MAX_MUSIC_ZIP_TOTAL_BYTES = 2 * 1024 * 1024 * 1024;
+let mediaImportBusy = false;
+function mediaImportStatus(message) {
+    const status = document.getElementById('mediaImportProgress');
+    status.textContent = message || '';
+    status.hidden = !message;
+}
+window.openMediaImport = function(kind = 'files', playlistName = null) {
+    if (playlistName !== null && !Object.prototype.hasOwnProperty.call(STATE.playlists, playlistName)) {
+        return showToast('That playlist no longer exists', true);
+    }
+    if (mediaImportBusy) return showToast('An import is already running', true);
+    const input = document.getElementById(({files:'fileUpload',folder:'folderUpload',zip:'zipUpload'})[kind]);
+    if (!input) return showToast('Unknown import type', true);
+    input.dataset.targetPlaylist = playlistName ?? '';
+    input.click();
+};
+function findImportedSong(file) {
+    const name = cleanSpotdownTitle(file.name.replace(/\.[^/.]+$/, ''));
+    return STATE.songs.find(song =>
+        !song.isYouTube && song.file && song.size === file.size &&
+        (song.filename === file.name || song.name === name)
+    ) || null;
+}
+async function verifyMusicZipCRC(blob, expected) {
+    let crc = 0xffffffff;
+    const table = getZipCrcTable();
+    for (let offset = 0; offset < blob.size; offset += 1024 * 1024) {
+        const bytes = new Uint8Array(await blob.slice(offset, offset + 1024 * 1024).arrayBuffer());
+        for (let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
+    }
+    if (((crc ^ 0xffffffff) >>> 0) !== (expected >>> 0)) throw new Error('ZIP archive contains a damaged file');
+}
+async function importAudioFiles(fileList, targetPlaylist = null) {
+    if (mediaImportBusy) return showToast('An import is already running', true);
+    if (targetPlaylist !== null && !Object.prototype.hasOwnProperty.call(STATE.playlists, targetPlaylist)) return showToast('Playlist not found', true);
+    const selections = Array.from(fileList || []);
+    if (!selections.length) return;
+    mediaImportBusy = true;
     const addedSongs = [];
-    for(const f of files) {
-        const filenameTitle = cleanSpotdownTitle(f.name.replace(/\.[^/.]+$/, ""));
-        if(STATE.songs.some(s => s.size === f.size && (s.filename === f.name || s.name === filenameTitle))) continue;
-        const isVideo = f.type === 'video/mp4' || /\.mp4$/i.test(f.name);
-        let tags = {title:'', artist:'', album:''};
-        if (!isVideo) tags = await readEmbeddedAudioTags(f);
-        const trackTitle = cleanSpotdownTitle(tags.title || filenameTitle);
-        const song = {
-            id: createID(), name: trackTitle, filename: f.name, type: f.type,
-            isVideo, size: f.size, file: f, dateAdded: Date.now()
-        };
-        const tagMeta = {
-            id: song.id,
-            title: tags.title ? trackTitle : '',
-            artist: tags.artist || '',
-            album: tags.album || ''
-        };
-        const hasEmbeddedMetadata = !!(tagMeta.title || tagMeta.artist || tagMeta.album);
-        if (hasEmbeddedMetadata) song.customMeta = tagMeta;
-        try {
-            await new Promise((resolve, reject) => {
-                const tx = db.transaction(['songs', 'meta'], 'readwrite');
-                tx.objectStore('songs').put(song);
-                if (hasEmbeddedMetadata) tx.objectStore('meta').put(tagMeta);
-                tx.oncomplete = resolve;
-                tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not save imported track'));
-            });
-            STATE.songs.unshift(song);
-            addedSongs.push(song);
-            added++;
-        } catch(err) {
-            console.error('Import failed:', f.name, err);
-            showToast(`Could not import ${f.name}`, true);
+    const stats = {newSongs:0,reused:0,linked:0,alreadyThere:0,unsupported:0,failed:0,archives:0};
+    let touchedPlaylist = false, processed = 0;
+    const processFile = async file => {
+        if (processed++ >= MAX_MEDIA_IMPORT_FILES) throw new Error('Import limit: select up to 2000 media files');
+        if (!MEDIA_EXT_RE.test(file.name)) { stats.unsupported++; return; }
+        if (targetPlaylist !== null && !Object.prototype.hasOwnProperty.call(STATE.playlists, targetPlaylist)) throw new Error('Target playlist was renamed or deleted during import');
+        const existing = findImportedSong(file);
+        let song = existing;
+        if (existing) stats.reused++;
+        else {
+            const filenameTitle = cleanSpotdownTitle(file.name.replace(/\.[^/.]+$/, ''));
+            const isVideo = file.type === 'video/mp4' || /\.mp4$/i.test(file.name);
+            const tags = isVideo ? {title:'',artist:'',album:''} : await readEmbeddedAudioTags(file);
+            const trackTitle = cleanSpotdownTitle(tags.title || filenameTitle);
+            song = {id:createID(),name:trackTitle,filename:file.name,type:file.type,isVideo,size:file.size,file,dateAdded:Date.now()};
+            const meta = {id:song.id,title:tags.title?trackTitle:'',artist:tags.artist||'',album:tags.album||''};
+            if (meta.title || meta.artist || meta.album) song.customMeta=meta;
+            try {
+                await new Promise((resolve,reject)=>{
+                    const tx = db.transaction(['songs','meta'],'readwrite');
+                    tx.objectStore('songs').put(song);
+                    if (song.customMeta) tx.objectStore('meta').put(meta);
+                    tx.oncomplete=resolve;
+                    tx.onerror=tx.onabort=()=>reject(tx.error||new Error('Could not save media file'));
+                });
+                STATE.songs.unshift(song);
+                addedSongs.push(song);
+                stats.newSongs++;
+            } catch(error) {
+                stats.failed++; console.error('Media import failed:',file.name,error);
+                return;
+            }
+        }
+        if (targetPlaylist !== null) {
+            // Only explicitly chosen playlist imports link previously existing songs.
+            const playlist = STATE.playlists[targetPlaylist];
+            if (!Array.isArray(playlist)) throw new Error('Target playlist no longer exists');
+            if (playlist.includes(song.id)) stats.alreadyThere++;
+            else { playlist.push(song.id); stats.linked++; touchedPlaylist=true; }
+        }
+        if (processed % 5 === 0) mediaImportStatus('Importing music… ' + processed + ' files checked');
+    };
+    try {
+        for (const file of selections) {
+            if (ZIP_EXT_RE.test(file.name)) {
+                stats.archives++;
+                mediaImportStatus('Reading ' + file.name + '…');
+                const entries = await findZipEntries(file);
+                if (entries.has('manifest.json') && entries.has('library.json')) throw new Error('This is a LocalBox backup. Use Restore ZIP Backup instead of importing it as music.');
+                let total = 0;
+                const mediaEntries = [...entries.values()].filter(e => MEDIA_EXT_RE.test(e.name) && !e.name.endsWith('/') && !e.name.startsWith('__MACOSX/'));
+                if (mediaEntries.length > MAX_MEDIA_IMPORT_FILES - processed) throw new Error('ZIP contains too many media files (limit 2000)');
+                for (const entry of mediaEntries) {
+                    total += entry.size;
+                    if (entry.size > MAX_MUSIC_ZIP_TRACK_BYTES || total > MAX_MUSIC_ZIP_TOTAL_BYTES) throw new Error('ZIP exceeds the 256 MB per-track or 2 GB archive import limit');
+                    const blob = await readZipEntry(file,entry,false,MAX_MUSIC_ZIP_TRACK_BYTES);
+                    await verifyMusicZipCRC(blob,entry.crc);
+                    const baseName = entry.name.split(/[\\/]/).pop();
+                    const type = /\.mp4$/i.test(baseName) ? 'video/mp4' : '';
+                    const musicFile = new File([blob],baseName,{type});
+                    await processFile(musicFile);
+                }
+                if (!mediaEntries.length) stats.unsupported++;
+            } else await processFile(file);
+        }
+        if (touchedPlaylist) persistState();
+        if (stats.newSongs || touchedPlaylist) {
+            window.nav(STATE.currentView,STATE.currentFilter);
+            renderPlaylistsSidebar();
+            window.renderLibraryCards();
+        }
+        const parts = ['Imported ' + stats.newSongs + ' new tracks'];
+        if (targetPlaylist !== null) parts.push(stats.linked + ' added to ' + targetPlaylist, stats.reused + ' existing files reused');
+        if (stats.alreadyThere) parts.push(stats.alreadyThere + ' already in playlist');
+        if (stats.failed || stats.unsupported) parts.push((stats.failed + stats.unsupported) + ' skipped/failed');
+        showToast(parts.join(' · '), !!stats.failed);
+    } catch (error) {
+        if (touchedPlaylist) persistState();
+        if (stats.newSongs || touchedPlaylist) {
+            window.nav(STATE.currentView,STATE.currentFilter);
+            renderPlaylistsSidebar();
+            window.renderLibraryCards();
+        }
+        console.error('Import interrupted:',error);
+        showToast('Import stopped: ' + (error.message || 'Unknown error'),true);
+    } finally {
+        mediaImportBusy = false;
+        mediaImportStatus('');
+    }
+    if (addedSongs.length) void enrichImportedMetadata(addedSongs);
+}
+for (const id of ['fileUpload','folderUpload','zipUpload']) {
+    document.getElementById(id).addEventListener('change', event => {
+        const input = event.target;
+        const target = input.dataset.targetPlaylist || null;
+        const chosen = Array.from(input.files || []);
+        input.value = '';
+        input.dataset.targetPlaylist = '';
+        if (chosen.length) void importAudioFiles(chosen,target);
+    });
+}
+async function filesFromDroppedEntries(entries, fallbackFiles) {
+    if (!entries.length) return fallbackFiles;
+    const output = [];
+    async function visit(entry) {
+        if (output.length >= MAX_MEDIA_IMPORT_FILES) throw new Error('Too many dropped files');
+        if (entry.isFile) {
+            output.push(await new Promise((resolve,reject)=>entry.file(resolve,reject)));
+        } else if (entry.isDirectory) {
+            const reader = entry.createReader();
+            while (true) {
+                const batch = await new Promise((resolve,reject)=>reader.readEntries(resolve,reject));
+                if (!batch.length) break;
+                for (const child of batch) await visit(child);
+            }
         }
     }
-    if(added > 0) {
-        window.nav(STATE.currentView, STATE.currentFilter);
-        showToast(`Imported ${added} tracks${addedSongs.some(song => !song.isVideo && (metadataValueIsMissing(song.customMeta?.artist) || metadataValueIsMissing(song.customMeta?.album))) ? ' · checking artist/album details…' : ''}`);
-        void enrichImportedMetadata(addedSongs);
-    } else if(files.length > 0) {
-        showToast("No new tracks were added", true);
-    }
+    for (const entry of entries) await visit(entry);
+    return output;
 }
-document.getElementById('fileUpload').addEventListener('change', e => {
-    if(e.target.files.length) importAudioFiles(e.target.files);
-    e.target.value = "";
-});
-
-// Handle file drops before the browser tries to open the dropped media.
-document.addEventListener('dragover', e => {
-    if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault();
-}, true);
-document.addEventListener('drop', e => {
-    const files = e.dataTransfer?.files;
-    if (!files || files.length === 0) return;
-    e.preventDefault();
-    e.stopPropagation();
+// Dropping onto an open playlist is an explicit playlist import. Everywhere else imports to All Songs.
+document.addEventListener('dragover',event=>{
+    if (event.dataTransfer && Array.from(event.dataTransfer.types || []).includes('Files')) event.preventDefault();
+},true);
+document.addEventListener('drop',event=>{
+    if (!event.dataTransfer || !Array.from(event.dataTransfer.types || []).includes('Files')) return;
+    const entries = Array.from(event.dataTransfer.items || []).map(item=>item.webkitGetAsEntry?.()).filter(Boolean);
+    const fallback = Array.from(event.dataTransfer.files || []);
+    const target = STATE.currentView === 'playlist' ? STATE.currentFilter : null;
+    event.preventDefault(); event.stopPropagation();
     document.getElementById('dropZone').classList.remove('drag-over');
-    importAudioFiles(files);
-}, true);
-
+    void filesFromDroppedEntries(entries,fallback).then(files=>importAudioFiles(files,target)).catch(error=>showToast('Cannot read dropped folder: ' + error.message,true));
+},true);
 const dropZone = document.getElementById('dropZone');
 dropZone.addEventListener('dragenter', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
 dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
