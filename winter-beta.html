@@ -4687,7 +4687,7 @@ async function createLibraryZip() {
 }
 
 async function findZipEntries(file) {
-    if (file.size > 2*1024*1024*1024 + 128*1024*1024) throw new Error('ZIP archive exceeds the 2 GB media safety limit.');
+    if (file.size > 2*1024*1024*1024 + 320*1024*1024) throw new Error('ZIP archive exceeds the configured media, artwork and metadata safety limits.');
     const tailSize = Math.min(file.size, 22 + 0xffff);
     const tailStart = file.size - tailSize;
     const tail = new Uint8Array(await file.slice(tailStart).arrayBuffer());
