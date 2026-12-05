@@ -5880,7 +5880,7 @@ document.addEventListener('click',event=>{
  const control=event.target.closest('#trackList [data-action]');if(!control)return;
  const id=control.closest('.track-row')?.dataset.id;if(!safeTrackId(id))return;
  if(control.dataset.action==='toggle-favorite')window.toggleFav(event,id);else if(control.dataset.action==='open-track-menu')window.openCtx(event,id);
-});
+},true);
 
 function getVisibleSongs() {
     return [...document.querySelectorAll('#trackList .track-row')]
