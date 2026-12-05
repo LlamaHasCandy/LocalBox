@@ -1,0 +1,13 @@
+[package]
+name = "localbox-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "Local Box Music desktop preview"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
