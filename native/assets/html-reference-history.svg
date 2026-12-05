@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+<defs><linearGradient id="winter" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#4d00ff"/><stop offset=".25" stop-color="#4404ee"/><stop offset=".5" stop-color="#320acd"/><stop offset=".75" stop-color="#1b13a1"/><stop offset="1" stop-color="#011e6f"/></linearGradient></defs>
+<rect width="1440" height="900" fill="url(#winter)"/>
+<rect x="8" y="8" width="300" height="778" rx="13" fill="#29265c"/>
+<rect x="316" y="8" width="787" height="778" rx="13" fill="#29265c"/>
+<rect x="1111" y="8" width="321" height="778" rx="13" fill="#29265c"/>
+<rect x="8" y="795" width="1424" height="97" fill="#1b155d" rx="12"/>
+<g font-family="Segoe UI, Arial" fill="#f8fbff">
+<text x="36" y="61" font-size="26" font-weight="800">♪  Local Box</text>
+<text x="56" y="126" fill="#d5e4ff" font-size="17">Library</text><text x="56" y="177" fill="#d5e4ff" font-size="17">Search</text><text x="56" y="228" fill="#d5e4ff" font-size="17">Favorites</text><text x="56" y="279" fill="#9bdcff" font-size="17">History</text><text x="56" y="330" fill="#d5e4ff" font-size="17">Account</text><text x="56" y="381" fill="#d5e4ff" font-size="17">Settings</text><text x="56" y="432" fill="#d5e4ff" font-size="17">Upload Music</text>
+<text x="33" y="545" font-size="11" letter-spacing="1.5">LIBRARY</text>
+<text x="56" y="589" font-size="15">+ Add Local Files</text>
+<text x="56" y="625" font-size="15">Import Folder</text>
+<text x="33" y="687" font-size="11" letter-spacing="1.5">PLAYLISTS</text>
+<text x="56" y="725" font-size="15">My Playlist</text>
+<rect x="344" y="29" width="380" height="45" rx="24" fill="#203066"/>
+<text x="365" y="58" font-size="16" fill="#d5e4ff">⌕  Search your library...</text>
+<text x="344" y="171" font-size="42" font-weight="800">Recently Played</text>
+<g><rect x="366" y="245" width="110" height="35" rx="8" fill="#29478d"/><text x="389" y="268" font-size="13">▶ Play All</text><rect x="488" y="245" width="105" height="35" rx="8" fill="#29478d"/><text x="502" y="268" font-size="13">Shuffle</text><text x="366" y="321" fill="#d5e4ff" font-size="12">#                 TITLE                                          ALBUM                    ACTIONS</text><path d="M366 335h690" stroke="#4d4b8b"/></g><g font-family="Segoe UI,Arial" fill="#f8fbff"><text x="380" y="380" font-size="15" font-weight="600">A Tale of 2 Citiez</text><text x="845" y="380" font-size="13" fill="#d5e4ff">2014 Forest Hills Drive</text><text x="1050" y="380" font-size="13">♡</text></g><path d="M366 392h690" stroke="#4d4b8b" opacity=".4"/><g font-family="Segoe UI,Arial" fill="#f8fbff"><text x="380" y="436" font-size="15" font-weight="600">Kevin's Heart</text><text x="845" y="436" font-size="13" fill="#d5e4ff">KOD</text><text x="1050" y="436" font-size="13">♡</text></g><path d="M366 448h690" stroke="#4d4b8b" opacity=".4"/><g font-family="Segoe UI,Arial" fill="#f8fbff"><text x="380" y="492" font-size="15" font-weight="600">Count Me Out</text><text x="845" y="492" font-size="13" fill="#d5e4ff">Mr. Morale &amp; The Big Steppers</text><text x="1050" y="492" font-size="13">♡</text></g><path d="M366 504h690" stroke="#4d4b8b" opacity=".4"/><g font-family="Segoe UI,Arial" fill="#f8fbff"><text x="380" y="548" font-size="15" font-weight="600">Love Lockdown</text><text x="845" y="548" font-size="13" fill="#d5e4ff">808s &amp; Heartbreak</text><text x="1050" y="548" font-size="13">♡</text></g><path d="M366 560h690" stroke="#4d4b8b" opacity=".4"/>
+<rect x="1129" y="28" width="284" height="284" rx="12" fill="#344284"/>
+<text x="1271" y="193" font-size="108" text-anchor="middle" fill="#d5e4ff">♫</text>
+<text x="1270" y="352" font-size="24" font-weight="700" text-anchor="middle">Local Box Music</text>
+<text x="1270" y="382" font-size="15" text-anchor="middle" fill="#d5e4ff">Select a track</text>
+<text x="1140" y="516" font-size="19" font-weight="600">Up Next</text><text x="1140" y="561" font-size="14" fill="#d5e4ff">Queue is empty</text>
+<rect x="25" y="812" width="57" height="57" rx="7" fill="#30488b"/><text x="53" y="852" font-size="32" text-anchor="middle">♫</text>
+<text x="98" y="838" font-size="14" font-weight="600">Local Box</text><text x="98" y="860" font-size="12" fill="#d5e4ff">Ready</text>
+<text x="640" y="833" font-size="24" text-anchor="middle">⤨   ◀   ▶   ▶   ↻</text>
+<path d="M500 863H935" stroke="#6682c3" stroke-width="4" stroke-linecap="round"/>
+<text x="1280" y="847" font-size="18">♫  Volume</text>
+</g>
+</svg>
