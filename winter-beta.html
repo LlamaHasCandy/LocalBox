@@ -4147,6 +4147,14 @@ async function waitForGoogleIdentity() {
 }
 
 async function googleSignIn() {
+    if (!window.google?.accounts?.oauth2) {
+        await new Promise((resolve,reject) => {
+            const script=document.createElement('script');
+            script.src='https://accounts.google.com/gsi/client'; script.async=true; script.defer=true;
+            script.onload=resolve; script.onerror=()=>reject(new Error('Google sign-in could not be loaded.'));
+            document.head.appendChild(script);
+        });
+    }
     if (window.location.protocol === 'file:') {
         showToast('Google Sign-In needs LocalBox served from http:// or https://, not a file:// URL.', true);
         return;
@@ -4200,7 +4208,7 @@ async function driveRequest(url, options = {}) {
     if (!res.ok) {
         let detail = '';
         try { detail = (await res.json()).error?.message || ''; } catch (_) {}
-        if (res.status === 401) { googleAccessToken = null; throw new Error('Google authorization expired. Sign in again.'); }
+        if (res.status === 401) { googleSignOut(false); throw new Error('Google authorization expired. Sign in again.'); }
         throw new Error(detail || `Google Drive request failed (${res.status}).`);
     }
     return res;
@@ -4229,12 +4237,13 @@ function buildCloudSave() {
     const songs = STATE.songs.map(song => {
         const copy = {...song};
         delete copy.file; delete copy.backupFile; delete copy.mediaPath;
+        if (copy.customMeta) copy.customMeta = {...copy.customMeta, artwork:''};
         return copy;
     });
     return {
         format:'localbox-cloud-save', version:1, updatedAt:new Date().toISOString(),
         songs, playlists:STATE.playlists, youtubePlaylists:[...STATE.youtubePlaylists],
-        history:STATE.history, favorites:[...STATE.favorites], queue:STATE.queue, settings:STATE.settings
+        history:STATE.history, favorites:[...STATE.favorites], queue:STATE.queue, settings:{...STATE.settings,bgImage:''}
     };
 }
 
@@ -4267,28 +4276,60 @@ async function restoreFromGoogleDrive() {
         if (!googleUser) return googleSignIn();
         await findOrCreateGoogleDriveSave();
         if (!googleDriveFileId) throw new Error('No LocalBox cloud save exists yet.');
-        const res = await driveRequest(`https://www.googleapis.com/drive/v3/files/${googleDriveFileId}?alt=media`);
-        const cloud = await res.json();
-        if (cloud.format !== 'localbox-cloud-save' || cloud.version !== 1 || !Array.isArray(cloud.songs)) throw new Error('Invalid LocalBox cloud save.');
-        if (!await lbmConfirm('Restore cloud metadata over this device? Local media files will not be changed.')) return;
-        const localIds = new Set(STATE.songs.map(s => s.id));
-        const cloudById = new Map(cloud.songs.map(s => [s.id, s]));
-        STATE.songs.forEach(song => { const remote = cloudById.get(song.id); if (remote) Object.assign(song, remote); });
-        const incomingPlaylists = Object.fromEntries(Object.entries(cloud.playlists || {}).filter(([name,ids])=>!['__proto__','constructor','prototype'].includes(name)&&Array.isArray(ids)));
-        // Remove orphan covers; retain local covers for matching playlist names.
-        for(const name of Object.keys(STATE.playlistArtwork)) {
-            const oldIds=STATE.playlists[name], newIds=incomingPlaylists[name];
-            if(!Array.isArray(oldIds)||!Array.isArray(newIds)) await removePlaylistArtwork(name);
+        const response = await driveRequest(`https://www.googleapis.com/drive/v3/files/${googleDriveFileId}?alt=media`);
+        const cloud = await response.json();
+        if (!cloud || cloud.format !== 'localbox-cloud-save' || cloud.version !== 1 ||
+            !Array.isArray(cloud.songs) || cloud.songs.length > 100000) throw new Error('Invalid LocalBox cloud save.');
+        if (!await lbmConfirm('Restore cloud metadata and playlists over this device? Local audio and video files will remain on this device.')) return;
+        const remap = new Map(), used = new Set(), remoteById = new Map();
+        for (const raw of cloud.songs) {
+            if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id || remoteById.has(raw.id)) continue;
+            let id = safeTrackId(raw.id) && !used.has(raw.id) ? raw.id : createID();
+            while (used.has(id)) id = createID();
+            used.add(id); remap.set(raw.id,id);
+            const clean = sanitizeTrack(raw,id);
+            if (clean) remoteById.set(id,clean);
         }
-        STATE.playlists = incomingPlaylists;
-        STATE.youtubePlaylists = new Set(Array.isArray(cloud.youtubePlaylists) ? cloud.youtubePlaylists : []);
-        STATE.history = (cloud.history || []).filter(id => localIds.has(id));
-        STATE.favorites = new Set((cloud.favorites || []).filter(id => localIds.has(id)));
-        STATE.queue = (cloud.queue || []).filter(id => localIds.has(id));
-        if (cloud.settings) STATE.settings = {...STATE.settings,...cloud.settings,labs:{...STATE.settings.labs,...(cloud.settings.labs||{})},eq:{...STATE.settings.eq,...(cloud.settings.eq||{})}};
-        await persistState(); applySettingsStyle(); window.nav(STATE.currentView || 'home'); renderRightQueue();
-        setGoogleSyncStatus(`Restored from Google Drive · ${new Date().toLocaleString()}`); showToast('Cloud save restored');
-    } catch (e) { console.error(e); showToast(`Cloud restore failed: ${e.message}`, true); }
+        const merged = STATE.songs.map(local => {
+            const remote = remoteById.get(local.id);
+            if (!remote) return local;
+            return {...local,name:remote.name || local.name,
+                customMeta:remote.customMeta ? {...remote.customMeta,id:local.id} : local.customMeta,
+                file:local.file,isVideo:local.isVideo,isYouTube:local.isYouTube,videoId:local.videoId,
+                filename:local.filename,type:local.type,size:local.size};
+        });
+        const known = new Set(merged.map(song=>song.id));
+        for (const remote of remoteById.values()) {
+            if (remote.isYouTube && !known.has(remote.id)) { merged.push(remote); known.add(remote.id); }
+        }
+        const remapId = id => remap.get(id) || id;
+        const rawPlaylists = cloud.playlists && typeof cloud.playlists === 'object' && !Array.isArray(cloud.playlists)
+            ? Object.fromEntries(Object.entries(cloud.playlists).map(([name,ids])=>[name,Array.isArray(ids)?ids.map(remapId):[]])) : {};
+        const playlists = {};
+        Object.entries(rawPlaylists).forEach(([name,ids])=>{
+            if(name && name.length<=128 && !['__proto__','constructor','prototype'].includes(name) && Array.isArray(ids))
+                playlists[name]=ids.filter(id=>known.has(id));
+        });
+        const history = Array.isArray(cloud.history) ? cloud.history.map(remapId).filter(id=>known.has(id)).slice(0,10000) : [];
+        const favorites = new Set(Array.isArray(cloud.favorites) ? cloud.favorites.map(remapId).filter(id=>known.has(id)) : []);
+        const queue = Array.isArray(cloud.queue) ? cloud.queue.map(remapId).filter(id=>known.has(id)).slice(0,10000) : [];
+        const youtubePlaylists = new Set(Array.isArray(cloud.youtubePlaylists)
+            ? cloud.youtubePlaylists.filter(name=>typeof name==='string'&&Object.prototype.hasOwnProperty.call(playlists,name)) : []);
+        const settings = sanitizeSettings({...cloud.settings,bgImage:STATE.settings.bgImage},STATE.settings);
+        await new Promise((resolve,reject)=>{
+            const tx=db.transaction(['songs','meta'],'readwrite');
+            const songsStore=tx.objectStore('songs'),metaStore=tx.objectStore('meta');
+            merged.forEach(song=>{songsStore.put(song);if(song.customMeta)metaStore.put(song.customMeta);});
+            tx.oncomplete=resolve;
+            tx.onerror=tx.onabort=()=>reject(tx.error||new Error('Could not persist cloud restore'));
+        });
+        STATE.songs=merged; STATE.playlists=playlists; STATE.history=history; STATE.favorites=favorites;
+        STATE.queue=queue; STATE.youtubePlaylists=youtubePlaylists; STATE.settings=settings;
+        if (!persistState()) throw new Error('Cloud library records were restored, but local preferences could not be synchronized. Check available storage before using Sync.');
+        applySettingsStyle(); window.nav(STATE.currentView||'home'); renderRightQueue();
+        setGoogleSyncStatus(`Restored from Google Drive · ${new Date().toLocaleString()}`);
+        showToast('Cloud save restored');
+    } catch (error) { console.error(error); showToast(`Cloud restore failed: ${error.message}`,true); }
 }
 window.restoreFromGoogleDrive = restoreFromGoogleDrive;
 
@@ -4860,7 +4901,7 @@ async function fetchArtworkAsync(song, el, triggerGlow = false) {
     const requestedId = song.id;
     el.dataset.songId = requestedId;
     
-    let url = song.customMeta?.artwork || null;
+    let url = safeArtworkSource(song.customMeta?.artwork) || null;
     if (!url && song.isYouTube && song.videoId) url = `https://img.youtube.com/vi/${song.videoId}/mqdefault.jpg`;
     else if (!url && song.file && !song.isVideo && song.type !== 'video/mp4') {
         if(artworkCache.has(song.id)) url = artworkCache.get(song.id);
