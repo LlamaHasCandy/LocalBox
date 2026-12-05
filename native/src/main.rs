@@ -300,69 +300,123 @@ impl LocalBox {
     }
 
     fn sidebar(&mut self, ctx: &Context, p: Palette) {
+        let width = if self.collapsed { 70.0 } else { 272.0 };
         egui::SidePanel::left("native_sidebar")
-            .default_width(258.0).width_range(190.0..=320.0)
-            .resizable(true)
+            .exact_width(width).resizable(false)
             .frame(panel_frame(p.panel))
             .show(ctx, |ui| {
-                ui.add_space(16.0);
-                ui.label(RichText::new("♪  Local Box").font(FontId::new(25.0, FontFamily::Proportional)).strong().color(p.text));
-                ui.label(RichText::new("MUSIC  •  NATIVE PREVIEW").size(9.0).color(p.muted));
-                ui.add_space(25.0);
-                let navs = [
-                    (Screen::Library, "⌂", "Library"),
-                    (Screen::Search, "⌕", "Search"),
-                    (Screen::Favorites, "♡", "Favorites"),
-                    (Screen::History, "↺", "History"),
-                    (Screen::Settings, "⚙", "Settings"),
-                ];
-                for (screen, icon, title) in navs {
-                    if nav_button(ui, &format!("{icon}     {title}"), self.screen == screen, p) {
-                        self.screen = screen;
-                    }
-                    ui.add_space(2.0);
-                }
-                ui.add_space(7.0);
-                if nav_button(ui, "＋     Upload Music", false, p) { self.add_files(); }
-                ui.add_space(18.0);
-                section_label(ui, "LIBRARY", p);
-                ui.add_space(6.0);
-                if nav_button(ui, "♬     Add Local Files", false, p) { self.add_files(); }
-                if nav_button(ui, "▣     Import Folder", false, p) { self.add_folder(); }
-                ui.add_space(21.0);
+                ui.add_space(9.0);
                 ui.horizontal(|ui| {
-                    section_label(ui, "PLAYLISTS", p);
+                    if self.collapsed {
+                        visual::icon(ui, "music", 26.0, p.text);
+                    } else {
+                        visual::icon(ui, "music", 23.0, p.text);
+                        ui.label(RichText::new("Local Box").size(24.0).strong().color(p.text));
+                    }
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        if ui.small_button("+").clicked() {
-                            self.screen = Screen::Settings;
-                            self.status = "Create a playlist in Settings → Playlists".into();
+                        let label = if self.collapsed { "Expand" } else { "Collapse" };
+                        if visual::icon_button(ui, "list", label, false, p.muted, p.raised) {
+                            self.collapsed = !self.collapsed;
                         }
                     });
                 });
-                ui.add_space(8.0);
-                egui::ScrollArea::vertical().id_salt("sidebar_playlists").show(ui, |ui| {
-                    for list in self.library.playlists.clone() {
-                        let screen = Screen::Playlist(list.name.clone());
-                        if nav_button(ui, &format!("♫     {}", list.name), self.screen == screen, p) {
-                            self.screen = screen;
-                        }
+                ui.add_space(25.0);
+                let entries = [
+                    (Screen::Library, "library", "Library"),
+                    (Screen::Search, "search", "Search"),
+                    (Screen::Favorites, "heart", "Favorites"),
+                    (Screen::History, "history", "History"),
+                    (Screen::Account, "account", "Account"),
+                    (Screen::Settings, "settings", "Settings"),
+                ];
+                for (screen, icon, title) in entries {
+                    let selected = self.screen == screen;
+                    let pressed = if self.collapsed {
+                        visual::icon_button(ui, icon, title, selected, p.text, p.selected)
+                    } else {
+                        visual::nav_button(ui, icon, title, selected, p.text, p.muted, p.selected)
+                    };
+                    if pressed { self.screen = screen; }
+                    ui.add_space(3.0);
+                }
+                if self.collapsed {
+                    if visual::icon_button(ui, "upload", "Upload Music", false, p.muted, p.raised) {
+                        self.add_files();
                     }
-                });
-                ui.with_layout(egui::Layout::bottom_up(Align::LEFT), |ui| {
-                    ui.separator();
-                    ui.label(RichText::new("LOCAL BOX  •  RUST 0.1").size(10.0).color(p.muted));
-                });
+                } else {
+                    ui.add_space(5.0);
+                    if visual::nav_button(ui, "upload", "Upload Music", false, p.text, p.muted, p.raised) {
+                        self.add_files();
+                    }
+                }
+                ui.add_space(18.0);
+                if !self.collapsed {
+                    section_label(ui, "LIBRARY", p);
+                    ui.add_space(7.0);
+                    if visual::nav_button(ui, "plus", "Add Local Files", false, p.text, p.muted, p.panel) {
+                        self.add_files();
+                    }
+                    if visual::nav_button(ui, "folder", "Import Folder", false, p.text, p.muted, p.panel) {
+                        self.add_folder();
+                    }
+                    ui.add_space(16.0);
+                    ui.horizontal(|ui| {
+                        section_label(ui, "PLAYLISTS", p);
+                        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                            if visual::icon_button(ui, "plus", "Create playlist", false, p.text, p.raised) {
+                                self.create_playlist_open = true;
+                            }
+                        });
+                    });
+                    ui.add_space(8.0);
+                    egui::ScrollArea::vertical().id_salt("sidebar_playlists").show(ui, |ui| {
+                        for list in self.library.playlists.clone() {
+                            let screen = Screen::Playlist(list.name.clone());
+                            if visual::nav_button(ui, "music", &list.name, self.screen == screen, p.text, p.muted, p.selected) {
+                                self.screen = screen;
+                            }
+                        }
+                    });
+                    ui.with_layout(egui::Layout::bottom_up(Align::LEFT), |ui| {
+                        ui.label(RichText::new("LOCAL BOX  •  NATIVE v0.2").size(9.0).color(p.muted));
+                    });
+                } else if visual::icon_button(ui, "plus", "New playlist", false, p.muted, p.raised) {
+                    self.create_playlist_open = true;
+                }
             });
+    }
+
+    fn ensure_lyrics(&mut self) {
+        if self.lyric_for == self.current { return; }
+        self.lyric_for = self.current.clone();
+        self.lyric_lines = self.current.as_ref().map(|path| {
+            lyrics::load(path, self.library.lyric_files.get(path))
+        }).unwrap_or_default();
+    }
+
+    fn import_lyrics(&mut self) {
+        let Some(track) = self.current.clone() else {
+            self.status = "Play a song before importing lyrics.".into();
+            return;
+        };
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Lyrics", &["lrc", "txt"]).pick_file() {
+            self.library.lyric_files.insert(track, path);
+            self.lyric_for = None;
+            self.ensure_lyrics();
+            self.persist();
+            self.right_tab = RightTab::Lyrics;
+        }
     }
 
     fn right_panel(&mut self, ctx: &Context, p: Palette) {
         egui::SidePanel::right("native_now_playing")
-            .default_width(308.0).width_range(220.0..=370.0)
+            .default_width(304.0).width_range(250.0..=385.0)
             .resizable(true)
             .frame(panel_frame(p.panel))
             .show(ctx, |ui| {
-                ui.add_space(5.0);
-                let size = ui.available_width().min(290.0).max(120.0);
+                ui.add_space(4.0);
+                let size = ui.available_width().min(310.0).max(120.0);
                 ui.vertical_centered(|ui| {
                     if let Some(art) = &self.artwork {
                         ui.add(egui::Image::new((art.id(), Vec2::splat(size))).corner_radius(12));
@@ -370,62 +424,96 @@ impl LocalBox {
                         egui::Frame::new().fill(p.raised).corner_radius(12).show(ui, |ui| {
                             ui.set_min_size(Vec2::splat(size));
                             ui.vertical_centered(|ui| {
-                                ui.add_space(size * 0.32);
-                                ui.label(RichText::new("♫").size(size * 0.24).color(p.muted));
+                                ui.add_space(size * 0.33);
+                                visual::icon(ui, "music", size * 0.3, p.muted);
                             });
                         });
                     }
-                    ui.add_space(16.0);
+                    ui.add_space(15.0);
                     if let Some(song) = self.current.as_ref().and_then(|id| self.song(id)) {
-                        ui.label(RichText::new(&song.title).strong().size(21.0).color(p.text));
-                        ui.label(RichText::new(&song.artist).color(p.muted).size(14.0));
-                        if song.album != "Unknown album" {
-                            ui.label(RichText::new(&song.album).size(11.0).color(p.muted));
-                        }
+                        ui.label(RichText::new(&song.title).strong().size(20.0).color(p.text));
+                        ui.label(RichText::new(&song.artist).color(p.muted).size(13.0));
                     } else {
-                        ui.label(RichText::new("Local Box Music").size(21.0).strong().color(p.text));
+                        ui.label(RichText::new("Local Box Music").size(20.0).strong().color(p.text));
                         ui.label(RichText::new("Select a track").color(p.muted));
                     }
-                    ui.add_space(12.0);
+                    ui.add_space(10.0);
                     let playing = self.audio.as_ref().is_some_and(|a| !a.paused() && !a.empty());
-                    let (rect, _) = ui.allocate_exact_size(Vec2::new((size - 28.0).max(80.0), 42.0), egui::Sense::hover());
+                    let level = if playing { 1.0 } else { 0.10 };
+                    let (rect, _) = ui.allocate_exact_size(Vec2::new((size - 45.0).max(80.0), 42.0), egui::Sense::hover());
                     let tick = ctx.input(|i| i.time) as f32;
                     let center = rect.center();
-                    for i in 0..29 {
-                        let x = rect.left() + i as f32 * rect.width() / 29.0;
-                        let height = if playing { 4.0 + (tick * 8.0 + i as f32 * 1.8).sin().abs() * 20.0 } else { 4.0 };
+                    for i in 0..30 {
+                        let x = rect.left() + i as f32 * rect.width() / 30.0;
+                        let height = 4.0 + level * (tick * 8.0 + i as f32 * 1.8).sin().abs() * 18.0;
                         ui.painter().line_segment(
                             [egui::pos2(x, center.y - height * 0.5), egui::pos2(x, center.y + height * 0.5)],
-                            Stroke::new(2.2_f32, if playing { p.accent } else { p.muted }),
+                            Stroke::new(2.0, if playing { p.accent } else { p.muted }),
                         );
                     }
                 });
-                ui.add_space(11.0);
+                ui.add_space(10.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Up Next").strong().size(16.0).color(p.text));
+                    if pill(ui, "Up Next", p, self.right_tab == RightTab::Queue) { self.right_tab = RightTab::Queue; }
+                    if pill(ui, "Lyrics", p, self.right_tab == RightTab::Lyrics) { self.right_tab = RightTab::Lyrics; }
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(RichText::new(format!("{} tracks", self.queue.len().saturating_sub(self.queue_index + 1))).size(11.0).color(p.muted));
+                        if visual::icon_button(ui, "list", "Open queue", false, p.muted, p.raised) { self.screen = Screen::Queue; }
                     });
                 });
                 ui.separator();
-                egui::ScrollArea::vertical().id_salt("native_queue").show(ui, |ui| {
-                    let upcoming: Vec<(usize, PathBuf)> = self.queue.iter().enumerate()
-                        .skip(self.queue_index + 1).take(100).map(|(n, p)| (n, p.clone())).collect();
-                    if upcoming.is_empty() {
-                        ui.add_space(12.0);
-                        ui.label(RichText::new("Queue is empty").color(p.muted));
-                    }
-                    for (index, path) in upcoming {
-                        if let Some(song) = self.song(&path).cloned() {
-                            if ui.add_sized([ui.available_width(), 36.0], egui::Button::new(
-                                RichText::new(format!("♫  {}  ·  {}", trim(&song.title, 23), trim(&song.artist, 16))).color(p.text).size(12.0)
-                            ).fill(p.raised).corner_radius(8)).clicked() {
-                                self.queue_index = index;
-                                self.play_path(path);
+                match self.right_tab {
+                    RightTab::Queue => {
+                        ui.horizontal(|ui| {
+                            section_label(ui, "COMING UP", p);
+                            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                                ui.label(RichText::new(format!("{} tracks", self.queue.len().saturating_sub(self.queue_index + 1))).size(11.0).color(p.muted));
+                            });
+                        });
+                        egui::ScrollArea::vertical().id_salt("native_queue").show(ui, |ui| {
+                            let upcoming: Vec<(usize, PathBuf)> = self.queue.iter().enumerate()
+                                .skip(self.queue_index + 1).take(100).map(|(n, p)| (n, p.clone())).collect();
+                            if upcoming.is_empty() {
+                                ui.add_space(12.0);
+                                ui.label(RichText::new("Queue is empty").color(p.muted));
                             }
-                        }
+                            for (index, path) in upcoming {
+                                if let Some(song) = self.song(&path).cloned() {
+                                    if ui.add_sized([ui.available_width(), 45.0], egui::Button::new(
+                                        RichText::new(format!("{}  —  {}", trim(&song.title, 26), trim(&song.artist, 17))).color(p.text).size(12.0)
+                                    ).fill(p.raised).corner_radius(7)).clicked() {
+                                        self.queue_index = index;
+                                        self.play_path(path);
+                                    }
+                                }
+                            }
+                        });
                     }
-                });
+                    RightTab::Lyrics => {
+                        if self.lyric_lines.is_empty() {
+                            ui.add_space(18.0);
+                            ui.label(RichText::new("No lyrics found. Add a .lrc or .txt file for this song.").color(p.muted).size(12.0));
+                        } else {
+                            let position = self.audio.as_ref().map(|a| a.position().as_secs_f32()).unwrap_or(0.0);
+                            let mut highlight = 0;
+                            for (i, line) in self.lyric_lines.iter().enumerate() {
+                                if line.at.is_some_and(|t| t <= position) { highlight = i; }
+                            }
+                            egui::ScrollArea::vertical().id_salt("native_lyrics").show(ui, |ui| {
+                                for (i, line) in self.lyric_lines.clone().iter().enumerate() {
+                                    let playing = i == highlight;
+                                    let text = if line.text.is_empty() { "♪" } else { &line.text };
+                                    if ui.add_sized([ui.available_width(), 32.0], egui::Button::new(
+                                        RichText::new(text).size(if playing { 14.0 } else { 12.0 })
+                                            .strong().color(if playing { p.accent } else { p.muted })
+                                    ).fill(if playing { p.selected } else { Color32::TRANSPARENT }).stroke(Stroke::NONE)).clicked() {
+                                        if let (Some(at), Some(a)) = (line.at, &self.audio) { let _ = a.seek(at); }
+                                    }
+                                }
+                            });
+                        }
+                        if ui.button("Import lyrics (.lrc / .txt)").clicked() { self.import_lyrics(); }
+                    }
+                }
             });
     }
 
