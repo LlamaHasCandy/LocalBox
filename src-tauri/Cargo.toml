@@ -2,7 +2,7 @@
 name = "localbox-desktop"
 version = "0.8.2"
 edition = "2021"
-description = "Local Box Music desktop preview"
+description = "LocalBox Music desktop preview"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
