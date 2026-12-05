@@ -104,7 +104,7 @@ struct LocalBox {
 }
 
 impl LocalBox {
-    fn new(ctx: &egui::CreationContext<'_>) -> Self {
+    fn new(ctx: &eframe::CreationContext<'_>) -> Self {
         install_windows_font(&ctx.egui_ctx);
         let library = Library::load();
         let volume = library.volume;
@@ -263,10 +263,10 @@ impl LocalBox {
         visuals.widgets.inactive.bg_fill = p.raised;
         visuals.widgets.hovered.bg_fill = p.selected;
         visuals.widgets.active.bg_fill = p.selected;
-        visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, p.text);
-        visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, p.text);
+        visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, p.text);
+        visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, p.text);
         visuals.selection.bg_fill = p.accent.gamma_multiply(0.35);
-        visuals.selection.stroke = Stroke::new(1.0, p.accent);
+        visuals.selection.stroke = Stroke::new(1.0_f32, p.accent);
         ctx.set_visuals(visuals);
     }
 
@@ -367,7 +367,7 @@ impl LocalBox {
                         let height = if playing { 4.0 + (tick * 8.0 + i as f32 * 1.8).sin().abs() * 20.0 } else { 4.0 };
                         ui.painter().line_segment(
                             [egui::pos2(x, center.y - height * 0.5), egui::pos2(x, center.y + height * 0.5)],
-                            Stroke::new(2.2, if playing { p.accent } else { p.muted }),
+                            Stroke::new(2.2_f32, if playing { p.accent } else { p.muted }),
                         );
                     }
                 });
@@ -717,10 +717,6 @@ impl eframe::App for LocalBox {
         if !self.finished && self.current.is_some() && self.audio.as_ref().is_some_and(|a| a.empty()) {
             self.next_track();
         }
-        self.sidebar(ctx, p);
-        self.right_panel(ctx, p);
-        self.playback_bar(ctx, p);
-        self.center(ctx, p);
         egui::TopBottomPanel::top("native_status").exact_height(27.0)
             .frame(egui::Frame::new().fill(p.base).inner_margin(egui::Margin::symmetric(9, 3)))
             .show(ctx, |ui| {
@@ -730,6 +726,10 @@ impl eframe::App for LocalBox {
                     ui.label(RichText::new(trim(&self.status, 140)).size(10.0).color(p.muted));
                 });
             });
+        self.sidebar(ctx, p);
+        self.right_panel(ctx, p);
+        self.playback_bar(ctx, p);
+        self.center(ctx, p);
         if ctx.input(|i| i.key_pressed(egui::Key::Space)) && !ctx.wants_keyboard_input() {
             self.toggle_play();
         }
