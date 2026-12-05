@@ -1450,7 +1450,7 @@ async function migrateLegacy() {
                         newTx = db.transaction('songs','readwrite');
                         const store = newTx.objectStore('songs');
                         oldSongs.forEach(raw => {
-                            const clean = sanitizeTrack(raw);
+                            const clean = sanitizeTrack(raw) || sanitizeTrack({...raw,isYouTube:false});
                             if (clean) { if (typeof raw.id === 'string') legacyIdRemap.set(raw.id,clean.id); store.put(clean); }
                         });
                     } catch (error) {
@@ -4078,7 +4078,7 @@ window.exportSettings = function() {
         link.href = url;
         link.download = 'localbox_settings.json';
         link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
         showToast('Settings exported');
     } catch (error) {
         console.error(error);
@@ -4157,7 +4157,7 @@ document.getElementById('settingsImport').addEventListener('change', async event
         next.visHue = next.visHue !== null && next.visHue !== '' && Number.isFinite(Number(next.visHue)) ? Math.max(0, Math.min(360, Number(next.visHue))) : colorToHue(next.visColor);
         next.visColor = 'hsl(' + next.visHue + ', 85%, 55%)';
         STATE.settings = sanitizeSettings(next, STATE.settings);
-        persistState();
+        const settingsSaved = persistState();
         document.getElementById('volSlider').value = next.volume;
         document.getElementById('localAudio').volume = next.volume;
         document.getElementById('localVideo').volume = next.volume;
@@ -4165,7 +4165,7 @@ document.getElementById('settingsImport').addEventListener('change', async event
         applyEQ();
         applySettingsStyle();
         if (STATE.currentView === 'settings') renderSettings();
-        showToast('Settings imported');
+        showToast(settingsSaved ? 'Settings imported' : 'Settings applied for this session, but could not be saved. Check available storage.', !settingsSaved);
     } catch (error) {
         console.error('Settings import failed:', error);
         showToast(error.message || 'Could not import settings.', true);
@@ -4764,7 +4764,7 @@ window.exportData = async function() {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url; link.download = 'localbox_backup.zip'; link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
         showToast('ZIP backup downloaded');
     } catch (error) {
         console.error(error);
@@ -5686,6 +5686,8 @@ async function importYouTubePlaylist(playlistId) {
     try {
         showToast('Fetching YouTube playlist…');
         const videoIds = await getYouTubePlaylistVideoIds(playlistId);
+        const validVideoIds = videoIds.filter(id => typeof id === 'string' && YOUTUBE_ID_RE.test(id));
+        if (!validVideoIds.length) throw new Error('The playlist did not contain any valid YouTube video IDs.');
         const defaultName = `YouTube Playlist ${playlistId}`;
         const name = await lbmPrompt('Playlist name:', defaultName);
         if (!name || !name.trim()) return;
@@ -5694,7 +5696,7 @@ async function importYouTubePlaylist(playlistId) {
 
         const songsByVideoId = new Map(STATE.songs.filter(song => song.isYouTube).map(song => [song.videoId, song]));
         const newSongs = [];
-        const trackIds = videoIds.map(videoId => {
+        const trackIds = validVideoIds.map(videoId => {
             let song = songsByVideoId.get(videoId);
             if (!song) {
                 song = {
