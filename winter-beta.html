@@ -1388,25 +1388,66 @@ async function initDB() {
 }
 
 async function migrateLegacy() {
-    return new Promise(res => {
+    let exists = true;
+    if (typeof indexedDB.databases === 'function') {
         try {
-            const req = indexedDB.open("GreenBoxMusic");
-            req.onsuccess = e => {
-                const oldDb = e.target.result;
-                if(!oldDb.objectStoreNames.contains('songs')) { oldDb.close(); return res(); }
-                const tx = oldDb.transaction('songs', 'readonly');
-                tx.objectStore('songs').getAll().onsuccess = async ev => {
-                    const oldSongs = ev.target.result;
-                    if(oldSongs && oldSongs.length > 0) {
-                        showToast(`Migrating ${oldSongs.length} legacy tracks...`);
-                        const newTx = db.transaction('songs', 'readwrite');
-                        oldSongs.forEach(s => newTx.objectStore('songs').put(s));
-                        newTx.oncomplete = () => { oldDb.close(); try{indexedDB.deleteDatabase("GreenBoxMusic");}catch(err){} res(); };
-                    } else { oldDb.close(); res(); }
+            const databases = await indexedDB.databases();
+            exists = databases.some(item => item.name === 'GreenBoxMusic');
+        } catch (_) {}
+    }
+    if (!exists) return;
+    return new Promise(resolve => {
+        let settled = false;
+        const finish = () => { if (settled) return; settled = true; resolve(); };
+        try {
+            const req = indexedDB.open('GreenBoxMusic');
+            req.onupgradeneeded = event => {
+                // Opening a missing legacy DB would create an empty database. Abort that creation.
+                try { event.target.transaction.abort(); } catch (_) {}
+                finish();
+            };
+            req.onerror = () => finish();
+            req.onblocked = () => { console.warn('Legacy database migration is blocked by another tab.'); finish(); };
+            req.onsuccess = event => {
+                const oldDb = event.target.result;
+                if (!oldDb.objectStoreNames.contains('songs')) { oldDb.close(); return finish(); }
+                let oldTx;
+                try { oldTx = oldDb.transaction('songs','readonly'); }
+                catch (error) { oldDb.close(); console.warn('Could not read legacy library:',error); return finish(); }
+                const getAll = oldTx.objectStore('songs').getAll();
+                getAll.onerror = () => { oldDb.close(); showToast('Legacy library could not be read; the original data was preserved.',true); finish(); };
+                getAll.onsuccess = () => {
+                    const oldSongs = Array.isArray(getAll.result) ? getAll.result : [];
+                    if (!oldSongs.length) { oldDb.close(); return finish(); }
+                    showToast('Migrating '+oldSongs.length+' legacy tracks…');
+                    let newTx;
+                    try {
+                        newTx = db.transaction('songs','readwrite');
+                        const store = newTx.objectStore('songs');
+                        oldSongs.forEach(raw => {
+                            const clean = sanitizeTrack(raw);
+                            if (clean) store.put(clean);
+                        });
+                    } catch (error) {
+                        oldDb.close(); showToast('Legacy migration failed; the original library was preserved.',true); return finish();
+                    }
+                    newTx.oncomplete = () => {
+                        oldDb.close();
+                        const deletion = indexedDB.deleteDatabase('GreenBoxMusic');
+                        deletion.onerror = () => console.warn('Legacy data was copied but the old database could not be removed.');
+                        finish();
+                    };
+                    newTx.onerror = newTx.onabort = () => {
+                        oldDb.close();
+                        showToast('Legacy migration could not be completed. The original library was preserved.',true);
+                        finish();
+                    };
+                };
+                oldTx.onerror = oldTx.onabort = () => {
+                    oldDb.close(); showToast('Legacy library read failed; original data was preserved.',true); finish();
                 };
             };
-            req.onerror = () => res();
-        } catch(err) { res(); }
+        } catch (error) { console.warn('Legacy migration skipped:',error); finish(); }
     });
 }
 
@@ -1477,11 +1518,11 @@ async function loadCoreData() {
     }
     if (normalizedSongs.length || normalizedMetadata.length) {
         await new Promise((resolve, reject) => {
-            const tx = db.transaction(['songs', 'meta'], 'readwrite');
-            normalizedSongs.forEach(song => tx.objectStore('songs').put(song));
-            normalizedMetadata.forEach(meta => tx.objectStore('meta').put(meta));
-            tx.oncomplete = resolve;
-            tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not clean track titles'));
+            const tx = db.transaction(['songs','meta'],'readwrite');
+            const songsStore=tx.objectStore('songs'), metaStore=tx.objectStore('meta');
+            STATE.songs.forEach(song=>{songsStore.put(song);if(song.customMeta)metaStore.put(song.customMeta);});
+            tx.oncomplete=resolve;
+            tx.onerror=tx.onabort=()=>reject(tx.error||new Error('Could not clean and persist normalized library records'));
         });
     }
     STATE.songs.sort((a,b) => b.dateAdded - a.dateAdded);
@@ -1495,12 +1536,7 @@ async function loadCoreData() {
         const s = localStorage.getItem("lb_settings");
         if(s) {
             const savedSettings = JSON.parse(s);
-            STATE.settings = {
-                ...STATE.settings,
-                ...savedSettings,
-                labs: { ...STATE.settings.labs, ...(savedSettings.labs || {}) },
-                eq: { ...STATE.settings.eq, ...(savedSettings.eq || {}) }
-            };
+            STATE.settings = sanitizeSettings(savedSettings, STATE.settings);
             if (!Object.prototype.hasOwnProperty.call(savedSettings, 'bgPreset') &&
                 (Number(savedSettings.bgLight) > 0 || Number(savedSettings.bgGradientStrength) > 0 || savedSettings.bgImage)) {
                 STATE.settings.bgPreset = 'custom';
