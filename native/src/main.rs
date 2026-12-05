@@ -730,7 +730,7 @@ impl eframe::App for LocalBox {
                     ui.label(RichText::new(trim(&self.status, 140)).size(10.0).color(p.muted));
                 });
             });
-        if ctx.input(|i| i.key_pressed(egui::Key::Space) && !i.wants_keyboard_input()) {
+        if ctx.input(|i| i.key_pressed(egui::Key::Space)) && !ctx.wants_keyboard_input() {
             self.toggle_play();
         }
         self.update_presence(false);
