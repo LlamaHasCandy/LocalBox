@@ -1,0 +1,23 @@
+[package]
+name = "localbox-native"
+version = "0.1.0"
+edition = "2021"
+description = "Local Box Music native Rust desktop preview"
+publish = false
+
+[dependencies]
+eframe = { version = "=0.33.3", default-features = false, features = ["default_fonts", "glow", "x11", "wayland", "persistence"] }
+rodio = "=0.21.1"
+lofty = "=0.22.4"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "6"
+walkdir = "2"
+discord-rich-presence = "=1.1.0"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true
