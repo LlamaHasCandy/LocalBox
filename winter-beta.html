@@ -1457,11 +1457,15 @@ async function migrateLegacy() {
                     showToast('Migrating '+oldSongs.length+' legacy tracks…');
                     let newTx;
                     try {
-                        newTx = db.transaction('songs','readwrite');
-                        const store = newTx.objectStore('songs');
+                        newTx = db.transaction(['songs','meta'],'readwrite');
+                        const store = newTx.objectStore('songs'), metaStore = newTx.objectStore('meta');
                         oldSongs.forEach(raw => {
                             const clean = sanitizeTrack(raw) || sanitizeTrack({...raw,isYouTube:false});
-                            if (clean) { if (typeof raw.id === 'string') legacyIdRemap.set(raw.id,clean.id); store.put(clean); }
+                            if (clean) {
+                                if (typeof raw.id === 'string') legacyIdRemap.set(raw.id,clean.id);
+                                store.put(clean);
+                                if (clean.customMeta) metaStore.put(clean.customMeta);
+                            }
                         });
                     } catch (error) {
                         oldDb.close(); showToast('Legacy migration failed; the original library was preserved.',true); return finish();
