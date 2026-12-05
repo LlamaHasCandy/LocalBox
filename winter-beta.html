@@ -4644,9 +4644,12 @@ async function createLibraryZip() {
         showToast(`Preparing backup… ${i + 1}/${STATE.songs.length}`);
     }
 
+    let totalPlaylistArtworkBytes = 0;
     for (const [name, artwork] of Object.entries(STATE.playlistArtwork || {})) {
         if (!Object.prototype.hasOwnProperty.call(STATE.playlists, name) || !(artwork instanceof Blob) || !artwork.size) continue;
         if (artwork.size > 12*1024*1024) throw new Error('Playlist artwork exceeds the 12 MB backup limit.');
+        totalPlaylistArtworkBytes += artwork.size;
+        if (totalPlaylistArtworkBytes > 128*1024*1024) throw new Error('Playlist artwork exceeds the 128 MB total backup limit.');
         const path = `artwork/playlists/${manifest.playlistArtwork.length}-${zipSafeName(name)}.jpg`;
         const record = await addBlob(path, artwork);
         manifest.playlistArtwork.push({name, path, type: artwork.type || 'image/jpeg', size: record.size});
@@ -4854,6 +4857,7 @@ async function restoreBackup(file) {
             });
         }
         const restoredPlaylistArtwork = {};
+        let totalArtworkBytes = 0;
         const artworkRecords = Array.isArray(manifest.playlistArtwork) ? manifest.playlistArtwork
             : (Array.isArray(library.playlistArtwork) ? library.playlistArtwork : []);
         for (const artwork of artworkRecords) {
@@ -4863,6 +4867,7 @@ async function restoreBackup(file) {
             if (!zipEntry) throw new Error(`Missing artwork for playlist ${artwork.name}`);
             if (zipEntry.size > 12*1024*1024) throw new Error('Playlist artwork exceeds the import limit');
             const blob = await readVerifiedZipEntry(file, zipEntry, false, 12*1024*1024);
+            totalArtworkBytes += blob.size; if (totalArtworkBytes > 128*1024*1024) throw new Error('Playlist artwork exceeds the 128 MB total restore limit');
             verifiedPaths.add(artwork.path);
             if (artwork.size && blob.size !== artwork.size) throw new Error(`Playlist artwork size mismatch: ${artwork.name}`);
             restoredPlaylistArtwork[artwork.name] = blob;
