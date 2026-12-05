@@ -4493,6 +4493,14 @@ function zipCrc32(bytes) {
     for (let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
     return (crc ^ 0xffffffff) >>> 0;
 }
+async function zipCrc32Blob(blob) {
+    const table=getZipCrcTable();let crc=0xffffffff;
+    for(let offset=0;offset<blob.size;offset+=1024*1024) {
+        const bytes=new Uint8Array(await blob.slice(offset,offset+1024*1024).arrayBuffer());
+        for(let i=0;i<bytes.length;i++)crc=table[(crc^bytes[i])&255]^(crc>>>8);
+    }
+    return (crc^0xffffffff)>>>0;
+}
 
 function zipLocalHeader(nameBytes, crc, size, dt) {
     const out = new Uint8Array(30 + nameBytes.length);
@@ -4562,13 +4570,12 @@ async function createLibraryZip() {
     const addBlob = async (name, blob) => {
         if (entryCount >= 65000 || offset + blob.size + 128 > 0xffffffff) throw new Error('Library exceeds the ZIP v2 format limits; ZIP64 is not supported.');
         const nameBytes = encoder.encode(name);
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        const crc = zipCrc32(bytes);
+        const crc = await zipCrc32Blob(blob);
         const dt = zipDosDateTime(now);
-        const header = zipLocalHeader(nameBytes, crc, bytes.length, dt);
+        const header = zipLocalHeader(nameBytes, crc, blob.size, dt);
         parts.push(header, blob);
-        centralParts.push(zipCentralHeader(nameBytes, crc, bytes.length, offset, dt));
-        offset += header.length + bytes.length;
+        centralParts.push(zipCentralHeader(nameBytes, crc, blob.size, offset, dt));
+        offset += header.length + blob.size;
         entryCount++;
         return {name, size: bytes.length};
     };
@@ -4619,6 +4626,8 @@ async function createLibraryZip() {
     if (entryCount >= 0xffff || centralOffset + centralSize + 22 > 0xffffffff) throw new Error('Library exceeds the ZIP v2 format limits; ZIP64 is not supported.');
     const blob = new Blob([...parts, ...centralParts, zipEndRecord(entryCount, centralSize, centralOffset)], {type: 'application/zip'});
     if (blob.size > 0xffffffff) throw new Error('Completed ZIP exceeds the ZIP v2 format limit.');
+    const verifiedDirectory = await findZipEntries(blob);
+    if (verifiedDirectory.size !== entryCount) throw new Error('Generated ZIP failed its central-directory integrity check.');
     return blob;
 }
 
