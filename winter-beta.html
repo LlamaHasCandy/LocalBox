@@ -2948,7 +2948,7 @@ document.getElementById('fullProgressSlider').addEventListener('input', event =>
 });
 
 document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') window.toggleNowPlaying(false);
+    if (event.key === 'Escape' && !document.getElementById('lyricsModal').classList.contains('show') && document.getElementById('lbmDialogOverlay').hidden) window.toggleNowPlaying(false);
 });
 
 function shuffleUpcomingQueue() {
@@ -3512,7 +3512,12 @@ window.setRightPanelTab = function(tab) {
     }
 };
 window.openLyrics = function() {
-    document.getElementById('lyricsModal').classList.add('show');
+    const modal = document.getElementById('lyricsModal');
+    // Keep lyrics above the fullscreen top-layer element when opened from Now Playing.
+    if (document.fullscreenElement && modal.parentElement !== document.fullscreenElement) {
+        document.fullscreenElement.appendChild(modal);
+    }
+    modal.classList.add('show');
     const song = activeLyricsSong();
     if (!song) {
         document.getElementById('lyricsTrackInput').value = '';
@@ -3526,7 +3531,9 @@ window.openLyrics = function() {
     loadLyricsForActiveSong(song);
 };
 window.closeLyrics = function() {
-    document.getElementById('lyricsModal').classList.remove('show');
+    const modal = document.getElementById('lyricsModal');
+    modal.classList.remove('show');
+    if (modal.parentNode !== document.body) document.body.appendChild(modal);
 };
 window.searchLyricsManually = async function() {
     const title = document.getElementById('lyricsTrackInput').value.trim();
