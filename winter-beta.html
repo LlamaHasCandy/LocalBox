@@ -1334,6 +1334,16 @@ function sanitizeTrack(raw,idOverride){
  if(m)song.customMeta={id,title:typeof m.title==='string'?m.title.slice(0,512):'',artist:typeof m.artist==='string'?m.artist.slice(0,512):'',album:typeof m.album==='string'?m.album.slice(0,512):'',artwork:safeArtworkSource(m.artwork)};
  return song;
 }
+function sanitizePlaylistMap(raw,validIds,remap=id=>id) {
+    const result={};
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))return result;
+    Object.entries(raw).forEach(([name,ids])=>{
+        if(!name.trim()||name.length>128||['__proto__','constructor','prototype'].includes(name)||Object.prototype.hasOwnProperty.call(Object.prototype,name)||!Array.isArray(ids))return;
+        const cleaned=ids.map(remap).filter(id=>safeTrackId(id)&&(!validIds||validIds.has(id)));
+        result[name]=cleaned.slice(0,100000);
+    });
+    return result;
+}
 function sanitizeSettings(raw,base=STATE.settings){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return {...base};
  const next={...base},ranges={volume:[0,1],bgHue:[0,360],bgLight:[0,100],bgGradientHue:[0,360],bgGradientStrength:[0,100],eqBassBoost:[0,10],eqClarity:[0,10],eqDynamics:[0,10],eqPreampDb:[-24,0],visHue:[0,360]};
@@ -1569,10 +1579,8 @@ async function loadCoreData() {
         }
     } catch(e) {}
     const remapLoadedId = id => loadedIdMap.get(id) || id;
-    STATE.playlists = Object.fromEntries(Object.entries(STATE.playlists || {}).filter(([name,ids]) =>
-        name && name.length <= 128 && !['__proto__','constructor','prototype'].includes(name) && Array.isArray(ids))
-        .map(([name,ids]) => [name,ids.map(remapLoadedId).filter(id => STATE.songs.some(song => song.id === id))]));
     const loadedIds = new Set(STATE.songs.map(song => song.id));
+    STATE.playlists = sanitizePlaylistMap(STATE.playlists,loadedIds,remapLoadedId);
     STATE.history = Array.isArray(STATE.history) ? STATE.history.map(remapLoadedId).filter(id => loadedIds.has(id)).slice(0,10000) : [];
     STATE.queue = Array.isArray(STATE.queue) ? STATE.queue.map(remapLoadedId).filter(id => loadedIds.has(id)).slice(0,10000) : [];
     STATE.favorites = new Set([...STATE.favorites].map(remapLoadedId).filter(id => loadedIds.has(id)));
@@ -4437,13 +4445,7 @@ async function restoreFromGoogleDrive() {
             if (remote.isYouTube && !known.has(remote.id)) { merged.push(remote); known.add(remote.id); }
         }
         const remapId = id => remap.get(id) || id;
-        const rawPlaylists = cloud.playlists && typeof cloud.playlists === 'object' && !Array.isArray(cloud.playlists)
-            ? Object.fromEntries(Object.entries(cloud.playlists).map(([name,ids])=>[name,Array.isArray(ids)?ids.map(remapId):[]])) : {};
-        const playlists = {};
-        Object.entries(rawPlaylists).forEach(([name,ids])=>{
-            if(name && name.length<=128 && !['__proto__','constructor','prototype'].includes(name) && Array.isArray(ids))
-                playlists[name]=ids.filter(id=>known.has(id));
-        });
+        const playlists = sanitizePlaylistMap(cloud.playlists,known,remapId);
         const history = Array.isArray(cloud.history) ? cloud.history.map(remapId).filter(id=>known.has(id)).slice(0,10000) : [];
         const favorites = new Set(Array.isArray(cloud.favorites) ? cloud.favorites.map(remapId).filter(id=>known.has(id)) : []);
         const queue = Array.isArray(cloud.queue) ? cloud.queue.map(remapId).filter(id=>known.has(id)).slice(0,10000) : [];
@@ -4852,13 +4854,7 @@ async function restoreBackup(file) {
         }
         const validIds = new Set(songs.map(song => song.id));
         const remapId = id => idRemap.get(id) || id;
-        const restoredPlaylists = {};
-        if (library.playlists && typeof library.playlists === 'object' && !Array.isArray(library.playlists)) {
-            Object.entries(library.playlists).forEach(([name,ids]) => {
-                if(name && name.length<=128 && !['__proto__','constructor','prototype'].includes(name) && Array.isArray(ids))
-                    restoredPlaylists[name]=ids.map(remapId).filter(id=>validIds.has(id));
-            });
-        }
+        const restoredPlaylists = sanitizePlaylistMap(library.playlists,validIds,remapId);
         const restoredPlaylistArtwork = {};
         let totalArtworkBytes = 0;
         const artworkRecords = Array.isArray(manifest.playlistArtwork) ? manifest.playlistArtwork
