@@ -1,10 +1,8 @@
-# Local Box Native — v0.1 preview
+# Local Box Native 0.2
 
-A real **Rust-rendered application**. It does not load, host, or render the HTML frontend. This is a separate native prototype in `native/`; the working Tauri version remains in `src-tauri/`.
+An experimental fully Rust-rendered alternative to the WebView2 edition. The original Winter Beta v3 HTML in `winter-beta.html` is used as a reference, not displayed by the native app.
 
-## Run on Windows
-
-Install Rust stable (MSVC toolchain), Visual Studio C++ Build Tools and Windows SDK. In PowerShell from the LocalBox repository:
+## Windows run
 
 ```powershell
 git fetch origin
@@ -13,29 +11,35 @@ git pull --ff-only
 cargo run --release --manifest-path native/Cargo.toml
 ```
 
-First build downloads dependencies and can be substantial. No Node.js, browser, WebView2, Tauri, or frontend web server is needed.
+This builds a standalone Rust app with **eframe/egui 0.33.3**, **Rodio 0.21.1** and **Lofty 0.22.4**. It uses the native audio device and reads existing music files directly.
 
-## Native features
+## Visual references
 
-- Three-pane library, sidebar playlists, album artwork, queue and persistent bottom player.
-- Theme variants: Forest (like the current green screenshot), Winter Beta (purple/icy), Dark and Light.
-- Native folder and music file importing, drag-and-drop from Explorer.
-- Metadata and cover art from audio files, using Lofty.
-- Local Rodio playback, play/pause, previous/next, seeking, volume, shuffle, repeat queue.
-- Search, sorting, favorites, playback history and editable playlists.
-- Persistent catalog in your OS app-data folder. Audio remains at its original path; moving a track will break its link until reimported.
-- Optional native Discord Rich Presence (off by default each launch).
+The `assets/html-reference-*.svg` files recreate the source HTML's 280px sidebar, center library, 292px right artwork/queue panel, 96px bottom player, and Winter Beta gradient, using the actual HTML color tokens. They are *design reference illustrations*, not a screenshot or a bitmap used as the UI. `assets/icons/*.svg` contains individually rendered icons, including six taken directly from the source HTML. They render natively via egui's SVG loader. The original embedded favicon artwork supplies the app's Windows taskbar icon.
 
-## Known limits
+## Screens and features (first native port)
 
-This is a functional first port, **not visual or feature parity yet**. The HTML implementation remains the reference. In particular: 5-band EQ, lyrics, smart shuffle, live spectral visualizer, custom image backgrounds, Google Drive, ZIP uploads and Spotify-style playlist cover editor have **not** been implemented natively. The animated bars are decorative, not an audio-level meter. This preview does not import browser IndexedDB libraries or settings; music must be imported again. Album covers require usable embedded metadata. Seek support depends on the decoder and audio format.
+- Library, Search, Favorites, History, Account, Playlists, Queue, Settings and Now Playing
+- Native file and folder import, drag and drop, persistent JSON catalog, metadata/album art from local files
+- Native play/pause, queue, previous/next, seek, volume, repeat, shuffle and playback history
+- Sidebar playlists; create, rename, add/remove song and delete; track metadata editing; bulk selection
+- Album cover and thumbnails, right Up Next / Lyrics tabs
+- Sidecar .lrc synchronized lyrics, plain text lyrics, and manual lyric file import
+- **Real native five-band EQ** with presets and live update
+- Theme choices: Forest, Winter Beta, Dark and Light
+- Opt-in Discord Rich Presence using the configured application ID
+- Sleep timer, JSON catalog backup export and restore, file references only (original audio is not removed)
 
-Native Rust UI visual fidelity uses egui immediate-mode widgets rather than pixel-perfect HTML/CSS. Screenshots of mismatches and Windows compile errors are useful for refinements.
+## Incomplete vs. HTML
 
-## Source files
+Not yet one-to-one parity: Google Drive login/cloud sync, background uploads and elaborate dynamic wallpaper, the original reactive FFT visualizer (bars currently animate rather than meter the signal), smart shuffle, MP4 video window, ZIP imports, playlist artwork editor, Spotify-style card layout, and media-key/system media-session integration are not yet implemented or tested in this native version. Native libraries are separate from the browser's IndexedDB and do not automatically transfer playlists.
 
-- `src/main.rs` — native UI, themes, interaction, and Discord integration
-- `src/model.rs` — music metadata, import, persistence, playlists
-- `src/audio.rs` — Rodio audio playback
+The Windows CI pipeline runs cargo check and a release build, but the UI still needs visual QA on an actual PC. Provide screenshots showing which elements differ from the HTML.
 
-The experimental branch changes no files on the `main` branch.
+## Layout and sources
+
+- `src/main.rs`: native windows, layout and interaction
+- `src/visual.rs`: HTML-derived vector controls and shared SVG widgets
+- `src/model.rs`: disk library, metadata, playlists and persistence
+- `src/audio.rs` and `src/eq.rs`: Rodio player and 5-band audio DSP
+- `src/lyrics.rs`: LRC/txt parsing
