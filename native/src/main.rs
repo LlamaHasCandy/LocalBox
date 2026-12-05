@@ -123,6 +123,9 @@ struct LocalBox {
     edit_title: String,
     edit_artist: String,
     edit_album: String,
+    selected: std::collections::HashSet<PathBuf>,
+    playlist_view_action: Option<String>,
+    status_open: bool,
 }
 
 impl LocalBox {
@@ -146,6 +149,7 @@ impl LocalBox {
             cover_cache: HashMap::new(), lyric_for: None, lyric_lines: Vec::new(),
             create_playlist_open: false, confirm_remove: None, rename_from: None,
             edit_metadata: None, edit_title: String::new(), edit_artist: String::new(), edit_album: String::new(),
+            selected: std::collections::HashSet::new(), playlist_view_action: None, status_open: false,
         }
     }
 
@@ -270,6 +274,32 @@ impl LocalBox {
     fn toggle_play(&mut self) {
         if self.current.is_none() || self.finished { self.play_all(); }
         else if let Some(audio) = &self.audio { audio.toggle(); }
+    }
+
+    fn thumbnail(&mut self, ctx: &Context, path: &PathBuf) -> Option<TextureHandle> {
+        if !self.cover_cache.contains_key(path) {
+            let thumb = cover_data(path).and_then(|bytes| {
+                let img = image::load_from_memory(&bytes).ok()?.resize(96, 96, image::imageops::FilterType::Triangle);
+                let rgba = img.to_rgba8();
+                Some(ctx.load_texture(
+                    format!("thumb-{}", path.display()),
+                    egui::ColorImage::from_rgba_unmultiplied(
+                        [rgba.width() as usize, rgba.height() as usize], rgba.as_raw()
+                    ), Default::default()
+                ))
+            });
+            self.cover_cache.insert(path.clone(), thumb);
+        }
+        self.cover_cache.get(path).and_then(Clone::clone)
+    }
+
+    fn start_edit_metadata(&mut self, path: PathBuf) {
+        if let Some(song) = self.song(&path) {
+            self.edit_title = song.title.clone();
+            self.edit_artist = song.artist.clone();
+            self.edit_album = song.album.clone();
+            self.edit_metadata = Some(path);
+        }
     }
 
     fn refresh_artwork(&mut self, ctx: &Context) {
@@ -519,18 +549,19 @@ impl LocalBox {
 
     fn toolbar(&mut self, ui: &mut Ui, p: Palette) {
         ui.horizontal(|ui| {
-            ui.add_sized([ui.available_width() * 0.66, 34.0],
+            let search_width = (ui.available_width() - 104.0).min(390.0).max(140.0);
+            ui.add_sized([search_width, 40.0],
                 egui::TextEdit::singleline(&mut self.query)
-                    .hint_text("⌕   Search your library...       Ctrl K")
-                    .margin(egui::Margin::symmetric(12, 8))
+                    .hint_text("Search your library...         Ctrl K")
+                    .margin(egui::Margin::symmetric(13, 9))
                     .background_color(p.raised)
             );
             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                if ui.add(egui::Button::new("📁").fill(p.raised)).on_hover_text("Import folder").clicked() { self.add_folder(); }
-                if ui.add(egui::Button::new("＋").fill(p.raised)).on_hover_text("Import tracks").clicked() { self.add_files(); }
+                if visual::icon_button(ui, "folder", "Import folder", false, p.text, p.raised) { self.add_folder(); }
+                if visual::icon_button(ui, "upload", "Import audio", false, p.text, p.raised) { self.add_files(); }
             });
         });
-        ui.add_space(20.0);
+        ui.add_space(19.0);
     }
 
     fn library_view(&mut self, ui: &mut Ui, p: Palette) {
@@ -546,21 +577,50 @@ impl LocalBox {
             Screen::NowPlaying => "Now Playing".to_owned(),
         };
         ui.label(RichText::new(title).size(36.0).strong().color(p.text));
-        ui.add_space(18.0);
+        ui.add_space(20.0);
         ui.horizontal_wrapped(|ui| {
-            if pill(ui, "▶  Play All", p, false) { self.play_all(); }
-            if pill(ui, "⤨  Shuffle", p, self.library.shuffle) {
+            if pill(ui, "Play All", p, false) { self.play_all(); }
+            if pill(ui, "Shuffle", p, self.library.shuffle) {
                 self.library.shuffle = !self.library.shuffle;
                 self.persist();
             }
-            if let Screen::Playlist(name) = &self.screen {
-                let name = name.clone();
+            if pill(ui, if self.selected.is_empty() { "Select visible" } else { "Clear selection" }, p, !self.selected.is_empty()) {
+                if self.selected.is_empty() { self.selected = self.selected_paths().into_iter().collect(); }
+                else { self.selected.clear(); }
+            }
+            if !self.selected.is_empty() {
+                let number = self.selected.len();
+                if pill(ui, &format!("Favorite ({number})"), p, false) {
+                    let songs: Vec<_> = self.selected.iter().cloned().collect();
+                    for path in &songs { self.library.favorites.insert(path.clone()); }
+                    self.persist();
+                }
+                egui::ComboBox::from_id_salt("bulk_add_playlist").selected_text(format!("Add {number} to playlist")).show_ui(ui, |ui| {
+                    let names = self.library.playlists.iter().map(|x| x.name.clone()).collect::<Vec<_>>();
+                    for name in names {
+                        if ui.button(&name).clicked() {
+                            if let Some(list) = self.library.playlists.iter_mut().find(|x| x.name == name) {
+                                for path in &self.selected {
+                                    if !list.songs.contains(path) { list.songs.push(path.clone()); }
+                                }
+                            }
+                            self.persist(); self.selected.clear(); ui.close();
+                        }
+                    }
+                });
+                if pill(ui, &format!("Delete ({number})"), p, false) {
+                    self.confirm_remove = self.selected.iter().next().cloned();
+                }
+            }
+            if let Screen::Playlist(name) = self.screen.clone() {
+                if pill(ui, "Edit playlist", p, false) {
+                    self.rename_from = Some(name);
+                }
                 egui::ComboBox::from_id_salt("playlist_actions")
-                    .selected_text("＋ Add song")
+                    .selected_text("Add song")
                     .show_ui(ui, |ui| {
-                        let all = self.library.songs.clone();
-                        for song in all {
-                            if ui.button(format!("{} — {}", trim(&song.title, 28), trim(&song.artist, 18))).clicked() {
+                        for song in self.library.songs.clone() {
+                            if ui.button(format!("{} — {}", trim(&song.title, 25), trim(&song.artist, 14))).clicked() {
                                 if let Some(list) = self.library.playlists.iter_mut().find(|p| p.name == name) {
                                     if !list.songs.contains(&song.path) { list.songs.push(song.path); self.persist(); }
                                 }
@@ -570,7 +630,7 @@ impl LocalBox {
                     });
             }
         });
-        ui.add_space(12.0);
+        ui.add_space(13.0);
         egui::ComboBox::from_id_salt("sort")
             .selected_text(self.sort.name())
             .show_ui(ui, |ui| {
@@ -578,44 +638,86 @@ impl LocalBox {
                 ui.selectable_value(&mut self.sort, Sort::Title, "Title");
                 ui.selectable_value(&mut self.sort, Sort::Artist, "Artist");
             });
-        ui.add_space(18.0);
-        let paths = self.selected_paths();
+        ui.add_space(14.0);
         ui.horizontal(|ui| {
-            ui.add_sized([26.0, 20.0], egui::Label::new(RichText::new("#").color(p.muted)));
-            ui.add_sized([ui.available_width() * 0.46, 20.0], egui::Label::new(RichText::new("TITLE").color(p.muted).size(11.0)));
-            ui.add_sized([ui.available_width() * 0.50, 20.0], egui::Label::new(RichText::new("ALBUM").color(p.muted).size(11.0)));
-            ui.label(RichText::new("♡").color(p.muted));
+            ui.add_sized([32.0, 18.0], egui::Label::new(RichText::new("#").color(p.muted).size(10.0)));
+            ui.add_sized([ui.available_width() * 0.54, 18.0], egui::Label::new(RichText::new("TITLE").color(p.muted).size(11.0).strong()));
+            ui.add_sized([ui.available_width() * 0.63, 18.0], egui::Label::new(RichText::new("ALBUM").color(p.muted).size(11.0).strong()));
+            ui.label(RichText::new("ACTIONS").color(p.muted).size(10.0));
         });
         ui.separator();
+        let paths = self.selected_paths();
         egui::ScrollArea::vertical().id_salt("native_track_list").auto_shrink([false, false]).show(ui, |ui| {
             if paths.is_empty() {
-                ui.add_space(60.0);
+                ui.add_space(75.0);
                 ui.vertical_centered(|ui| {
-                    ui.label(RichText::new("Your library is empty. Add audio files to get started.").size(15.0).color(p.muted));
-                    ui.add_space(10.0);
-                    if ui.button("＋  Upload Music").clicked() { self.add_files(); }
+                    visual::icon(ui, "music", 40.0, p.muted);
+                    ui.add_space(15.0);
+                    ui.label(RichText::new(if self.library.songs.is_empty() { "Your library is empty. Add audio files to get started." } else { "No tracks found." }).size(14.0).color(p.muted));
+                    ui.add_space(12.0);
+                    if pill(ui, "Upload Music", p, false) { self.add_files(); }
                 });
             }
             for (n, path) in paths.iter().enumerate() {
                 let Some(song) = self.song(path).cloned() else { continue; };
                 let active = self.current.as_ref() == Some(path);
+                let thumb = self.thumbnail(ui.ctx(), path);
                 let mut play_clicked = false;
                 let mut fav_clicked = false;
-                let row_fill = if active { p.selected } else if n % 2 == 1 { p.raised.gamma_multiply(0.35) } else { Color32::TRANSPARENT };
-                egui::Frame::new().fill(row_fill).corner_radius(6).inner_margin(egui::Margin::symmetric(6, 4)).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(format!("{:02}", n + 1)).size(11.0).color(p.muted));
-                        ui.add_space(8.0);
-                        let w = (ui.available_width() * 0.50).max(90.0);
-                        play_clicked = ui.add_sized([w, 37.0], egui::Button::new(
-                            RichText::new(format!("♫  {}\n     {}", trim(&song.title, 38), trim(&song.artist, 33))).color(if active { p.accent } else { p.text }).size(12.0)
-                        ).fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).clicked();
-                        let album_w = (ui.available_width() - 40.0).max(30.0);
-                        ui.add_sized([album_w, 28.0], egui::Label::new(RichText::new(trim(&song.album, 24)).size(12.0).color(p.muted)));
-                        let heart = if self.library.favorites.contains(path) { "♥" } else { "♡" };
-                        fav_clicked = ui.add(egui::Button::new(RichText::new(heart).size(19.0).color(if heart == "♥" { p.accent } else { p.muted })).frame(false)).clicked();
+                let mut select_clicked = false;
+                let row_fill = if active { p.selected } else { Color32::TRANSPARENT };
+                let result = egui::Frame::new().fill(row_fill).corner_radius(8)
+                    .inner_margin(egui::Margin::symmetric(6, 6))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            let is_sel = self.selected.contains(path);
+                            if ui.add_sized([20.0, 32.0], egui::Button::new(
+                                RichText::new(if is_sel { "✓" } else { &format!("{}", n + 1) }).size(11.0).color(p.muted)
+                            ).frame(false)).clicked() { select_clicked = true; }
+                            if let Some(thumb) = thumb.clone() {
+                                ui.add(egui::Image::new((thumb.id(), Vec2::splat(43.0))).corner_radius(5));
+                            } else {
+                                egui::Frame::new().fill(p.raised).corner_radius(5)
+                                    .show(ui, |ui| { ui.set_min_size(Vec2::splat(43.0)); visual::icon(ui, "music", 18.0, p.muted); });
+                            }
+                            let title_w = (ui.available_width() * 0.58).max(80.0);
+                            play_clicked = ui.add_sized([title_w, 42.0], egui::Button::new(
+                                RichText::new(format!("{}\n{}", trim(&song.title, 34), trim(&song.artist, 29)))
+                                    .color(if active { p.accent } else { p.text }).size(12.0)
+                            ).fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).clicked();
+                            let album_w = (ui.available_width() - 74.0).max(25.0);
+                            ui.add_sized([album_w, 31.0], egui::Label::new(RichText::new(trim(&song.album, 22)).size(11.0).color(p.muted)));
+                            let heart = if self.library.favorites.contains(path) { "♥" } else { "♡" };
+                            fav_clicked = ui.add(egui::Button::new(RichText::new(heart).size(18.0).color(if heart == "♥" { p.accent } else { p.muted })).frame(false)).clicked();
+                        });
                     });
+                result.response.context_menu(|ui| {
+                    if ui.button("Play now").clicked() { self.play_selection(path.clone(), &paths); ui.close(); }
+                    if ui.button("Edit metadata").clicked() { self.start_edit_metadata(path.clone()); ui.close(); }
+                    if ui.button("Remove from library").clicked() { self.selected.clear(); self.selected.insert(path.clone()); self.confirm_remove = Some(path.clone()); ui.close(); }
+                    if let Screen::Playlist(name) = self.screen.clone() {
+                        if ui.button("Remove from playlist").clicked() {
+                            if let Some(list) = self.library.playlists.iter_mut().find(|p| p.name == name) {
+                                list.songs.retain(|v| v != path);
+                                self.persist();
+                            }
+                            ui.close();
+                        }
+                    }
+                    ui.separator();
+                    let names = self.library.playlists.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+                    for name in names {
+                        if ui.button(format!("Add to {name}")).clicked() {
+                            if let Some(list) = self.library.playlists.iter_mut().find(|p| p.name == name) {
+                                if !list.songs.contains(path) { list.songs.push(path.clone()); self.persist(); }
+                            }
+                            ui.close();
+                        }
+                    }
                 });
+                if select_clicked {
+                    if !self.selected.remove(path) { self.selected.insert(path.clone()); }
+                }
                 if fav_clicked { self.library.toggle_favorite(path); self.persist(); }
                 if play_clicked { self.play_selection(path.clone(), &paths); }
             }
