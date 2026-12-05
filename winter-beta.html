@@ -2015,6 +2015,7 @@ function renderTrackList(list) {
             </div>
         `;
         const rowArt=row.querySelector(".track-art"); if(rowArt) rowArt.id="art-"+song.id;
+        const favButton=row.querySelector('[data-action="toggle-favorite"]'); if(favButton) favButton.dataset.favoriteId=song.id;
         
 
         // Playlist order is a persistent property of the playlist, not of the queue.
@@ -5842,7 +5843,7 @@ window.deleteCurrentPlaylist = async function() {
 }
 
 function createID() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
-function escapeHTML(t) { return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function escapeHTML(t) { return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\x27/g,"&#39;"); }
 function formatTime(s) { if(!isFinite(s)) return "0:00"; const m=Math.floor(s/60); const sc=Math.floor(s%60).toString().padStart(2,"0"); return m+":"+sc; }
 function showToast(msg, isError=false) {
     const c = document.getElementById('toastContainer');
