@@ -1,30 +1,16 @@
-# Local Box Desktop Preview (0.1.0)
+# Local Box Desktop Preview 0.2.0
 
-This experimental Tauri 2 shell uses the existing root main.html as its frontend, copied into desktop-dist by Cargo's build script. The original HTML is unchanged. On Windows it uses the system WebView2 runtime; audio, playlists, EQ, and storage still use the web implementation. No custom privileged Rust commands or filesystem permissions are exposed.
+The desktop branch uses winter-beta.html, an unchanged copy of Winter Beta v3, and injects the desktop shell at build time. main.html and the main branch are unchanged. The application identifier stays the same so the existing WebView2 storage origin should be retained; back up the library before updating.
 
-## Windows prerequisites
-
-- Rust stable with the MSVC toolchain.
-- Visual Studio Build Tools with Desktop development with C++ and Windows SDK.
-- Microsoft Edge WebView2 Runtime.
-
-From the repository root:
+Run from the repository root:
 
 ```powershell
+git pull --ff-only
 cargo run --manifest-path src-tauri/Cargo.toml
 ```
 
-For an optimized standalone executable:
+Windows requirements: Rust stable MSVC, Visual Studio C++ Build Tools and Windows SDK, and WebView2 Runtime. No npm required.
 
-```powershell
-cargo build --release --manifest-path src-tauri/Cargo.toml
-.\src-tauri\target\release\localbox-desktop.exe
-```
+Changes: current Winter interface, SVG-derived native icon, custom theme-aware titlebar with dragging and minimize/maximize/close. Window commands are restricted to the local main window. Existing WebView audio and storage remain in use. Google sign-in may fail in embedded browsers. Native filesystem music storage, Windows media session, installers and a Rust audio engine are not included yet. The existing frontend retains its known issues and external scripts; do not expose privileged native APIs without a security review.
 
-No Node.js or npm is needed. Generated assets and icons are ignored by Git. The Cargo.lock generated on first build should be committed once the Windows build is verified.
-
-## First test
-
-Import a legally owned audio file; test playback, seeking, EQ and playlists. Restart the app and check library persistence. Desktop storage is separate from Chrome's storage; use the existing backup/import feature if compatible. Test drag and drop (native interception is disabled to allow HTML drop handlers), window resizing and media keys.
-
-This is a webview preview, not a Rust audio engine. Folder import, native filesystem library, native media integration, account login, installers and ARM64 testing are not guaranteed. Google sign-in may reject embedded webviews. The existing HTML is used with inline scripts and no CSP in this initial preview; do not expose privileged native APIs until a restrictive security policy and frontend review are in place.
+Test imports, persistence, playback, EQ, lyrics, drag/drop, titlebar controls, resizing, fullscreen and RAM usage. This revision has not been compiled on Windows.
