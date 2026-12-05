@@ -1425,7 +1425,7 @@ function dbTx(storeName, mode, callback) {
 async function loadCoreData() {
     STATE.songs = await dbTx('songs', 'readonly', s => s.getAll()) || [];
     const metaList = await dbTx('meta', 'readonly', s => s.getAll()) || [];
-    const metaMap = {}; metaList.forEach(m => metaMap[m.id] = m);
+    const metaMap = Object.create(null); metaList.forEach(m => { if (m && safeTrackId(m.id)) metaMap[m.id] = m; });
     const normalizedSongs = [];
     const normalizedMetadata = [];
     STATE.songs.forEach(s => {
@@ -1441,6 +1441,26 @@ async function loadCoreData() {
         }
         s.dateAdded = s.dateAdded || Date.now();
     });
+    const loadedIdMap = new Map(), usedIds = new Set(), changedIds = [];
+    STATE.songs = STATE.songs.map(raw => {
+        const oldId = raw?.id;
+        let id = safeTrackId(oldId) && !usedIds.has(oldId) ? oldId : createID();
+        while (usedIds.has(id)) id = createID();
+        usedIds.add(id);
+        if (typeof oldId === 'string' && !loadedIdMap.has(oldId)) loadedIdMap.set(oldId,id);
+        if (id !== oldId) changedIds.push({oldId,id});
+        return sanitizeTrack(raw,id) || sanitizeTrack({...raw,isYouTube:false},id);
+    }).filter(Boolean);
+    if (changedIds.length) {
+        await new Promise((resolve,reject) => {
+            const tx = db.transaction(['songs','meta'],'readwrite');
+            const songsStore = tx.objectStore('songs'), metaStore = tx.objectStore('meta');
+            changedIds.forEach(({oldId}) => { if (typeof oldId === 'string') { songsStore.delete(oldId); metaStore.delete(oldId); } });
+            STATE.songs.forEach(song => { songsStore.put(song); if (song.customMeta) metaStore.put(song.customMeta); });
+            tx.oncomplete = resolve;
+            tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not normalize stored track IDs'));
+        });
+    }
     if (normalizedSongs.length || normalizedMetadata.length) {
         await new Promise((resolve, reject) => {
             const tx = db.transaction(['songs', 'meta'], 'readwrite');
@@ -1473,6 +1493,16 @@ async function loadCoreData() {
             }
         }
     } catch(e) {}
+    const remapLoadedId = id => loadedIdMap.get(id) || id;
+    STATE.playlists = Object.fromEntries(Object.entries(STATE.playlists || {}).filter(([name,ids]) =>
+        name && name.length <= 128 && !['__proto__','constructor','prototype'].includes(name) && Array.isArray(ids))
+        .map(([name,ids]) => [name,ids.map(remapLoadedId).filter(id => STATE.songs.some(song => song.id === id))]));
+    const loadedIds = new Set(STATE.songs.map(song => song.id));
+    STATE.history = Array.isArray(STATE.history) ? STATE.history.map(remapLoadedId).filter(id => loadedIds.has(id)).slice(0,10000) : [];
+    STATE.queue = Array.isArray(STATE.queue) ? STATE.queue.map(remapLoadedId).filter(id => loadedIds.has(id)).slice(0,10000) : [];
+    STATE.favorites = new Set([...STATE.favorites].map(remapLoadedId).filter(id => loadedIds.has(id)));
+    STATE.settings = sanitizeSettings(STATE.settings, STATE.settings);
+    if (changedIds.length) persistState();
     try {
         const artworkRecords = await dbTx('playlistArtwork', 'readonly', store => store.getAll()) || [];
         STATE.playlistArtwork = {};
@@ -1594,27 +1624,22 @@ window.clearPlaylistArtwork = async function(name) {
 
 function persistState() {
     const entries = [
-        ["lb_playlists", STATE.playlists],
-        ["lb_history", STATE.history.slice(0, 100)],
-        ["lb_queue", STATE.queue],
-        ["lb_favs", [...STATE.favorites]],
-        ["lb_youtube_playlists", [...STATE.youtubePlaylists]],
-        ["lb_settings", STATE.settings]
+        ["lb_playlists", STATE.playlists], ["lb_history", STATE.history.slice(0,100)],
+        ["lb_queue", STATE.queue], ["lb_favs", [...STATE.favorites]],
+        ["lb_youtube_playlists", [...STATE.youtubePlaylists]], ["lb_settings", STATE.settings]
     ];
-    let failed = false;
-    entries.forEach(([key, value]) => {
-        try { localStorage.setItem(key, JSON.stringify(value)); }
-        catch (error) {
-            failed = true;
-            if (key === 'lb_settings') {
-                try { localStorage.setItem(key, JSON.stringify({ ...STATE.settings, bgImage: '' })); }
-                catch (fallbackError) {}
-            }
+    const previous = new Map(entries.map(([key]) => [key,localStorage.getItem(key)]));
+    const written = [];
+    try {
+        for (const [key,value] of entries) { localStorage.setItem(key,JSON.stringify(value)); written.push(key); }
+        return true;
+    } catch (error) {
+        for (const key of written.reverse()) {
+            try { const old=previous.get(key); if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old); } catch (_) {}
         }
-    });
-    if (failed && !storageWarningShown) {
-        storageWarningShown = true;
-        showToast('Browser storage is unavailable or full. Download a library backup to keep your data.', true);
+        if (!storageWarningShown) { storageWarningShown=true; showToast('Storage is full or unavailable. Previous saved values were retained where possible; export a ZIP backup and check available space.',true); }
+        console.error('LocalBox could not persist state:',error);
+        return false;
     }
 }
 
@@ -4053,7 +4078,7 @@ document.getElementById('settingsImport').addEventListener('change', async event
         next.vis = ['bars','mirror','wave','pulse','radial','dots'].includes(next.vis) ? next.vis : 'bars';
         next.visHue = next.visHue !== null && next.visHue !== '' && Number.isFinite(Number(next.visHue)) ? Math.max(0, Math.min(360, Number(next.visHue))) : colorToHue(next.visColor);
         next.visColor = 'hsl(' + next.visHue + ', 85%, 55%)';
-        STATE.settings = next;
+        STATE.settings = sanitizeSettings(next, STATE.settings);
         persistState();
         document.getElementById('volSlider').value = next.volume;
         document.getElementById('localAudio').volume = next.volume;
