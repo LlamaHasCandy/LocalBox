@@ -1,4 +1,8 @@
 (() => {
+  document.addEventListener("contextmenu", event => {
+    if (event.target instanceof Element && event.target.closest('input:not([type="range"]), textarea, [contenteditable="true"]')) return;
+    event.preventDefault();
+  }, true);
   const api = window.__TAURI__?.window;
   if (!api) { console.error("Desktop window API unavailable"); return; }
   const win = api.getCurrentWindow();
