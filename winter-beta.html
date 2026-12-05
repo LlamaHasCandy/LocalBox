@@ -4580,6 +4580,8 @@ function zipSafeName(name) {
 }
 
 async function createLibraryZip() {
+    const totalMediaBytes = STATE.songs.reduce((sum,song)=>sum+(song.file instanceof Blob ? song.file.size : 0),0);
+    if (totalMediaBytes > 2*1024*1024*1024 || STATE.songs.some(song=>song.file instanceof Blob && song.file.size > 512*1024*1024)) throw new Error('Library exceeds the ZIP v2 safety limits (512 MB per media file, 2 GB total media).');
     const encoder = new TextEncoder();
     const now = new Date();
     const parts = [];
@@ -4644,6 +4646,7 @@ async function createLibraryZip() {
 
     for (const [name, artwork] of Object.entries(STATE.playlistArtwork || {})) {
         if (!Object.prototype.hasOwnProperty.call(STATE.playlists, name) || !(artwork instanceof Blob) || !artwork.size) continue;
+        if (artwork.size > 12*1024*1024) throw new Error('Playlist artwork exceeds the 12 MB backup limit.');
         const path = `artwork/playlists/${manifest.playlistArtwork.length}-${zipSafeName(name)}.jpg`;
         const record = await addBlob(path, artwork);
         manifest.playlistArtwork.push({name, path, type: artwork.type || 'image/jpeg', size: record.size});
@@ -4660,8 +4663,11 @@ async function createLibraryZip() {
         settings: STATE.settings
     };
 
-    await addBytes('manifest.json', encoder.encode(JSON.stringify(manifest, null, 2)), 'application/json');
-    await addBytes('library.json', encoder.encode(JSON.stringify(library)), 'application/json');
+    const manifestBytes=encoder.encode(JSON.stringify(manifest,null,2));
+    const libraryBytes=encoder.encode(JSON.stringify(library));
+    if (manifestBytes.length>64*1024*1024 || libraryBytes.length>64*1024*1024) throw new Error('Backup metadata exceeds the 64 MB ZIP v2 safety limit.');
+    await addBytes('manifest.json',manifestBytes,'application/json');
+    await addBytes('library.json',libraryBytes,'application/json');
     const centralOffset = offset;
     const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
     if (entryCount >= 0xffff || centralOffset + centralSize + 22 > 0xffffffff) throw new Error('Library exceeds the ZIP v2 format limits; ZIP64 is not supported.');
@@ -4760,7 +4766,7 @@ async function readVerifiedZipEntry(file,entry,asText=false,maxBytes=512*1024*10
 window.exportData = async function() {
     try {
         const totalBytes = STATE.songs.reduce((sum, song) => sum + (song.file?.size || 0), 0);
-        if (totalBytes > 4 * 1024 * 1024 * 1024) throw new Error('This library is too large for this ZIP format.');
+        if (totalBytes > 2 * 1024 * 1024 * 1024 || STATE.songs.some(song=>song.file instanceof Blob && song.file.size>512*1024*1024)) throw new Error('Library exceeds the ZIP v2 safety limits (512 MB per media file, 2 GB total media).');
         showToast('Preparing ZIP backup…');
         const blob = await createLibraryZip();
         const url = URL.createObjectURL(blob);
