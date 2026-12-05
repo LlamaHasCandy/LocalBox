@@ -4705,7 +4705,8 @@ window.exportData = async function() {
 
 async function restoreBackup(file) {
     if (!file) return;
-    if (STATE.songs.length) {
+    const hasLocalData = STATE.songs.length || Object.keys(STATE.playlists).length || STATE.history.length || STATE.favorites.size || STATE.queue.length;
+    if (hasLocalData) {
         const backupFirst = await lbmConfirm('Download a safety ZIP backup of this device before replacing its library?');
         if (backupFirst) {
             const safetyBlob = await createLibraryZip(), safetyUrl = URL.createObjectURL(safetyBlob);
@@ -4784,6 +4785,12 @@ async function restoreBackup(file) {
 
         if (verifiedPaths.size !== entries.size || [...entries.keys()].some(name=>!verifiedPaths.has(name))) throw new Error('Backup contains unreferenced or unsupported ZIP entries');
         const restoredSettings = sanitizeSettings(library.settings,STATE.settings);
+        const previousLibrary = {
+            songs: STATE.songs, meta: await dbTx('meta','readonly',store=>store.getAll()) || [],
+            artwork: await dbTx('playlistArtwork','readonly',store=>store.getAll()) || [],
+            playlistArtwork: STATE.playlistArtwork, playlists: STATE.playlists, youtubePlaylists: STATE.youtubePlaylists,
+            history: STATE.history, favorites: STATE.favorites, queue: STATE.queue, settings: STATE.settings
+        };
         await new Promise((resolve, reject) => {
             const tx = db.transaction(['songs', 'meta', 'playlistArtwork'], 'readwrite');
             const songStore = tx.objectStore('songs');
@@ -4802,8 +4809,6 @@ async function restoreBackup(file) {
         document.getElementById('videoWindow').classList.add('hidden');
         if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
         if (currentObjectURL) { URL.revokeObjectURL(currentObjectURL); currentObjectURL = null; }
-        playlistArtworkURLs.forEach(record => URL.revokeObjectURL(record.url));
-        playlistArtworkURLs.clear();
         STATE.playlistArtwork = restoredPlaylistArtwork;
         STATE.songs = songs;
         STATE.playlists = restoredPlaylists;
@@ -4823,7 +4828,25 @@ async function restoreBackup(file) {
         document.getElementById('localAudio').volume = Number(document.getElementById('volSlider').value);
         document.getElementById('localVideo').volume = Number(document.getElementById('volSlider').value);
         if (ytPlayer && typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(Number(document.getElementById('volSlider').value) * 100);
-        persistState(); applySettingsStyle(); window.nav('home'); renderRightQueue(); updatePlayStateUI();
+        if (!persistState()) {
+            await new Promise((resolve,reject)=>{
+                const tx=db.transaction(['songs','meta','playlistArtwork'],'readwrite');
+                const songStore=tx.objectStore('songs'),metaStore=tx.objectStore('meta'),artStore=tx.objectStore('playlistArtwork');
+                songStore.clear();metaStore.clear();artStore.clear();
+                previousLibrary.songs.forEach(song=>songStore.put(song));
+                previousLibrary.meta.forEach(meta=>metaStore.put(meta));
+                previousLibrary.artwork.forEach(record=>artStore.put(record));
+                tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error||new Error('Could not roll back failed restore'));
+            });
+            STATE.songs=previousLibrary.songs;STATE.playlistArtwork=previousLibrary.playlistArtwork;
+            STATE.playlists=previousLibrary.playlists;STATE.youtubePlaylists=previousLibrary.youtubePlaylists;
+            STATE.history=previousLibrary.history;STATE.favorites=previousLibrary.favorites;STATE.queue=previousLibrary.queue;
+            STATE.settings=previousLibrary.settings;STATE.activeId=null;STATE.queueIndex=-1;STATE.isPlaying=false;STATE.playbackMode='none';
+            applySettingsStyle();window.nav('home');renderRightQueue();updatePlayStateUI();
+            throw new Error('Restore was rolled back because LocalBox could not persist the restored preferences. Your previous library was preserved.');
+        }
+        playlistArtworkURLs.forEach(record=>URL.revokeObjectURL(record.url));playlistArtworkURLs.clear();
+        applySettingsStyle(); window.nav('home'); renderRightQueue(); updatePlayStateUI();
         showToast(`Restored ${songs.length} tracks from ZIP`);
     } catch (error) {
         console.error(error);
