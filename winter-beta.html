@@ -1044,7 +1044,7 @@ body.light-mode .now-playing-art-panel {background:transparent}
             <button class="icon-btn" id="btnShuffle" onclick="toggleShuffle()" title="Shuffle" aria-label="Toggle shuffle"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h3c4 0 7 12 11 12h4m-4-4 4 4-4 4M3 18h3l4-4m4-4 4-4h3m-4-4 4 4-4 4"/></svg></button>
             <button class="icon-btn" onclick="prevSong()" title="Previous track" aria-label="Previous track"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5v14M19 5 8 12l11 7z" fill="currentColor"/></svg></button>
             <button class="play-btn" id="btnPlay" onclick="togglePlay()" aria-label="Play or pause"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 12 7-12 7z" fill="currentColor" stroke="none"/></svg></button>
-            <button class="icon-btn" onclick="nextSong()" title="Next track" aria-label="Next track"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5v14M5 5l11 7-11 7z" fill="currentColor"/></svg></button>
+            <button class="icon-btn" onclick="nextSong(true)" title="Next track" aria-label="Next track"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5v14M5 5l11 7-11 7z" fill="currentColor"/></svg></button>
             <button class="icon-btn" id="btnRepeat" onclick="toggleRepeat()" title="Repeat"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/></svg></button>
         </div>
         <div class="timeline">
@@ -2168,6 +2168,8 @@ window.deleteSelectedSongs = async function() {
         STATE.selectedSongs.clear();
 
         if (ids.has(activeId)) {
+            ++playRequestId;
+            releaseYTPlayer();
             document.getElementById('localAudio').pause();
             const video = document.getElementById('localVideo');
             video.pause(); video.removeAttribute('src'); video.load();
@@ -2850,7 +2852,12 @@ async function playActiveIndex(skipHistory = false) {
     const id = STATE.queue[STATE.queueIndex];
     if(!id) return;
     const song = STATE.songs.find(s => s.id === id);
-    if(!song) { window.nextSong(); return; }
+    if(!song) { window.nextSong(true); return; }
+    stopYTProgress();
+    STATE.playbackMode = 'none';
+    STATE.isPlaying = false;
+    updateTimeline(0, 0);
+    updatePlayStateUI();
     
     STATE.activeId = song.id;
     
@@ -2885,10 +2892,14 @@ async function playActiveIndex(skipHistory = false) {
 
     const a = document.getElementById('localAudio');
     const video = document.getElementById('localVideo');
-    a.pause(); video.pause(); video.removeAttribute('src'); video.load();
+    a.pause(); a.removeAttribute('src'); a.load(); video.pause(); video.removeAttribute('src'); video.load();
     document.getElementById('videoWindow').classList.add('hidden');
     if(currentObjectURL) { URL.revokeObjectURL(currentObjectURL); currentObjectURL = null; }
-    if(ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+    if (song.isYouTube) {
+        if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+    } else {
+        releaseYTPlayer();
+    }
     
     try {
         if(song.isYouTube) {
@@ -2898,29 +2909,32 @@ async function playActiveIndex(skipHistory = false) {
             if (requestId !== playRequestId) return;
             ytPlayer.setVolume(Number(document.getElementById('volSlider').value) * 100);
             ytPlayer.loadVideoById(song.videoId);
-            STATE.isPlaying = false;
         } else if(song.isVideo || song.type === 'video/mp4' || /\.mp4$/i.test(song.filename || song.name || '')) {
             if(!song.file) throw new Error('The video file is missing. Re-import this track to play it.');
             STATE.playbackMode = 'video'; document.body.dataset.mode = 'local';
             await setupWebAudio();
             if (requestId !== playRequestId) return;
             if (audioCtx?.state === 'suspended') await audioCtx.resume();
+            if (requestId !== playRequestId) return;
             const videoWindow = document.getElementById('videoWindow');
             document.getElementById('videoWindowTitle').textContent = meta.title;
             video.src = currentObjectURL = URL.createObjectURL(song.file);
             video.volume = Number(document.getElementById('volSlider').value);
             videoWindow.classList.remove('hidden');
             await video.play();
+            if (requestId !== playRequestId) return;
             STATE.isPlaying = true;
         } else {
             STATE.playbackMode = 'local'; document.body.dataset.mode = 'local';
             await setupWebAudio();
             if (requestId !== playRequestId) return;
             if(audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+            if (requestId !== playRequestId) return;
             if(song.file) {
                 currentObjectURL = URL.createObjectURL(song.file);
                 a.src = currentObjectURL;
                 await a.play();
+                if (requestId !== playRequestId) return;
                 STATE.isPlaying = true;
             } else {
                 throw new Error('The audio file is missing. Re-import this track to play it.');
@@ -2966,6 +2980,7 @@ window.togglePlay = async function() {
 };
 
 function updatePlayStateUI() {
+    syncVisualizer();
     document.getElementById('btnPlay').innerHTML = STATE.isPlaying ? '<svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14" stroke-width="4"/></svg>' : '<svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 12 7-12 7z" fill="currentColor" stroke="none"/></svg>';
 
 }
@@ -3138,7 +3153,14 @@ window.nextSong = function(force = false) {
     
     if(STATE.queueIndex >= STATE.queue.length) {
         if(STATE.repeatMode === 1) STATE.queueIndex = 0;
-        else { STATE.queueIndex = -1; STATE.isPlaying = false; updatePlayStateUI(); return; }
+        else {
+            ++playRequestId;
+            stopYTProgress();
+            document.getElementById('localAudio').pause();
+            document.getElementById('localVideo').pause();
+            if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+            STATE.queueIndex = -1; STATE.isPlaying = false; updatePlayStateUI(); return;
+        }
     }
     playActiveIndex();
 };
@@ -3186,12 +3208,12 @@ window.toggleRepeat = function() {
 };
 
 // Media Events
-document.getElementById('localAudio').addEventListener('ended', () => window.nextSong());
+document.getElementById('localAudio').addEventListener('ended', function() { if (STATE.playbackMode === 'local' && this.ended) window.nextSong(); });
 document.getElementById('localAudio').addEventListener('timeupdate', function() {
     if(this.duration && STATE.playbackMode==='local') updateTimeline(this.currentTime, this.duration);
 });
 const localVideo = document.getElementById('localVideo');
-localVideo.addEventListener('ended', () => window.nextSong());
+localVideo.addEventListener('ended', () => { if (STATE.playbackMode === 'video' && localVideo.ended) window.nextSong(); });
 localVideo.addEventListener('timeupdate', function() {
     if(this.duration && STATE.playbackMode === 'video') updateTimeline(this.currentTime, this.duration);
 });
@@ -3222,32 +3244,62 @@ videoHeader.addEventListener('pointerdown', event => {
 });
 
 // YT Setup
-let ytProgressTimer;
+let ytProgressTimer = null;
+let ytInitGeneration = 0;
+let cancelYTInit = null;
+function stopYTProgress() {
+    if (ytProgressTimer !== null) clearInterval(ytProgressTimer);
+    ytProgressTimer = null;
+}
+function releaseYTPlayer() {
+    stopYTProgress();
+    ++ytInitGeneration;
+    if (cancelYTInit) cancelYTInit();
+    cancelYTInit = null;
+    const player = ytPlayer;
+    ytPlayer = null;
+    ytReadyPromise = null;
+    try { player?.destroy?.(); } catch (error) { console.warn('YouTube cleanup:', error); }
+    const engine = document.getElementById('ytEngine');
+    if (engine && engine.tagName !== 'DIV') engine.remove();
+    if (!document.getElementById('ytEngine')) {
+        const host = document.createElement('div');
+        host.id = 'ytEngine';
+        document.body.appendChild(host);
+    }
+    document.getElementById('ytEngine')?.classList.remove('visible');
+    document.getElementById('ytToggleBtn')?.classList.remove('active');
+}
 function ensureYT() {
-    if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') return Promise.resolve();
     if (ytReadyPromise) return ytReadyPromise;
+    const generation = ++ytInitGeneration;
     ytReadyPromise = new Promise((resolve, reject) => {
         let settled = false;
         const timeout = setTimeout(() => finish(new Error('YouTube player took too long to load')), 15000);
         const finish = error => {
             if (settled) return;
             settled = true; clearTimeout(timeout);
-            if (error) { ytReadyPromise = null; reject(error); }
-            else resolve();
+            if (generation === ytInitGeneration) {
+                cancelYTInit = null;
+                if (error) ytReadyPromise = null;
+            }
+            if (error) reject(error); else resolve();
         };
+        cancelYTInit = () => finish(new Error('YouTube initialization cancelled'));
         window.onYouTubeIframeAPIReady = () => {
+            if (generation !== ytInitGeneration || settled) return;
             try {
                 ytPlayer = new YT.Player('ytEngine', { width:'100%', height:'100%', playerVars:{controls:0, disablekb:1}, events:{
-                    onReady: () => finish(),
+                    onReady: e => { if (generation === ytInitGeneration && e.target === ytPlayer) finish(); },
                     onStateChange: e => {
-                        if (STATE.playbackMode !== 'youtube') return;
+                        if (generation !== ytInitGeneration || e.target !== ytPlayer || STATE.playbackMode !== 'youtube') return;
                         if(e.data === 1) { STATE.isPlaying = true; updatePlayStateUI(); startYTProgress(); }
-                        else if(e.data === 2 || e.data === 5) { STATE.isPlaying = false; updatePlayStateUI(); clearInterval(ytProgressTimer); }
-                        else if(e.data === 0) { clearInterval(ytProgressTimer); window.nextSong(); }
+                        else if(e.data === 2 || e.data === 5) { STATE.isPlaying = false; updatePlayStateUI(); stopYTProgress(); }
+                        else if(e.data === 0) { stopYTProgress(); window.nextSong(); }
                     },
-                    onError: () => {
-                        if (STATE.playbackMode !== 'youtube') return;
-                        STATE.isPlaying = false; updatePlayStateUI(); showToast('YouTube playback error', true); window.nextSong();
+                    onError: e => {
+                        if (generation !== ytInitGeneration || e.target !== ytPlayer || STATE.playbackMode !== 'youtube') return;
+                        stopYTProgress(); STATE.isPlaying = false; updatePlayStateUI(); showToast('YouTube playback error', true);
                     }
                 }});
             } catch (error) { finish(error); }
@@ -3256,18 +3308,22 @@ function ensureYT() {
         if (!script) {
             script = document.createElement('script'); script.dataset.youtubeApi = 'true';
             script.src = 'https://www.youtube.com/iframe_api';
-            script.onerror = () => finish(new Error('Could not load the YouTube player API'));
             document.head.appendChild(script);
         }
+        script.onerror = () => { script.remove(); finish(new Error('Could not load the YouTube player API')); };
         if (window.YT && window.YT.Player) window.onYouTubeIframeAPIReady();
     });
     return ytReadyPromise;
 }
 function startYTProgress() {
-    clearInterval(ytProgressTimer);
-    ytProgressTimer = setInterval(() => {
-        if(ytPlayer && ytPlayer.getDuration) updateTimeline(ytPlayer.getCurrentTime(), ytPlayer.getDuration());
-    }, 500);
+    stopYTProgress();
+    const request = playRequestId, player = ytPlayer;
+    const tick = () => {
+        if (request !== playRequestId || STATE.playbackMode !== 'youtube' || player !== ytPlayer || !STATE.isPlaying) return;
+        if (player && typeof player.getDuration === 'function') updateTimeline(player.getCurrentTime(), player.getDuration());
+    };
+    ytProgressTimer = setInterval(tick, 500);
+    tick();
 }
 
 function updateTimeline(curr, dur) {
@@ -3761,29 +3817,55 @@ window.setSleepTimer = async function() {
         document.getElementById('localAudio').pause();
         document.getElementById('localVideo').pause();
         if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
-        STATE.isPlaying = false; updatePlayStateUI(); sleepTimerId = null;
+        stopYTProgress(); STATE.isPlaying = false; updatePlayStateUI(); sleepTimerId = null;
         showToast('Sleep timer paused playback');
     }, minutes * 60 * 1000);
     showToast(`Sleep timer set for ${minutes} min`);
 };
 
 // --- 6. VISUALIZER & SETTINGS ---
-function drawVisualizer() {
-    requestAnimationFrame(drawVisualizer);
-
-    const c = document.getElementById('visualizerCanvas');
-    const ctx = c.getContext('2d');
-    c.width = c.clientWidth;
-    c.height = c.clientHeight;
+let visualizerFrame = null, visualizerLastFrame = -Infinity, visualizerVisible = true;
+let visualizerFrequency = new Uint8Array(0), visualizerWaveform = new Uint8Array(0);
+const visualizerCanvas = document.getElementById('visualizerCanvas');
+const visualizerContext = visualizerCanvas.getContext('2d');
+function visualizerShouldRun() {
+    return !!visualizerContext && !document.hidden && visualizerVisible && STATE.isPlaying &&
+        STATE.settings.vis !== 'off' && (STATE.playbackMode === 'youtube' ||
+        ((STATE.playbackMode === 'local' || STATE.playbackMode === 'video') && !!analyser));
+}
+function syncVisualizer() {
+    if (visualizerShouldRun()) {
+        if (visualizerFrame === null) {
+            visualizerLastFrame = -Infinity;
+            visualizerFrame = requestAnimationFrame(drawVisualizer);
+        }
+    } else if (visualizerFrame !== null) {
+        cancelAnimationFrame(visualizerFrame);
+        visualizerFrame = null;
+        visualizerContext?.clearRect(0, 0, visualizerCanvas.width, visualizerCanvas.height);
+    }
+}
+function resizeVisualizer() {
+    const width = visualizerCanvas.clientWidth, height = visualizerCanvas.clientHeight;
+    if (width > 0 && height > 0) {
+        if (visualizerCanvas.width !== width) visualizerCanvas.width = width;
+        if (visualizerCanvas.height !== height) visualizerCanvas.height = height;
+    }
+}
+function drawVisualizer(now) {
+    visualizerFrame = null;
+    if (!visualizerShouldRun()) return;
+    visualizerFrame = requestAnimationFrame(drawVisualizer);
+    if (now - visualizerLastFrame < 1000 / 30 - 1) return;
+    visualizerLastFrame = now;
+    const c = visualizerCanvas, ctx = visualizerContext;
     ctx.clearRect(0, 0, c.width, c.height);
-
-    const isYouTubePlaying = STATE.playbackMode === 'youtube' && STATE.isPlaying;
-    const isLocalPlaying = STATE.playbackMode === 'local' && STATE.isPlaying && analyser;
-    if (!isYouTubePlaying && !isLocalPlaying) return;
-
-    const binCount = analyser ? analyser.frequencyBinCount : 32;
-    const frequencyData = new Uint8Array(binCount);
-    const waveformData = new Uint8Array(binCount);
+    const isLocalPlaying = STATE.playbackMode !== 'youtube' && !!analyser;
+    const binCount = isLocalPlaying ? analyser.frequencyBinCount : 32;
+    const waveCount = isLocalPlaying ? analyser.fftSize : 32;
+    if (visualizerFrequency.length !== binCount) visualizerFrequency = new Uint8Array(binCount);
+    if (visualizerWaveform.length !== waveCount) visualizerWaveform = new Uint8Array(waveCount);
+    const frequencyData = visualizerFrequency, waveformData = visualizerWaveform;
 
     if (isLocalPlaying) {
         analyser.getByteFrequencyData(frequencyData);
@@ -3977,6 +4059,7 @@ window.updateSettings = function() {
     STATE.settings.labs.dynamicGlow = document.getElementById('labDynamic').checked;
     STATE.settings.labs.smartShuffle = document.getElementById('labSmartShuffle').checked;
     STATE.settings.vis = document.getElementById('visSelect').value;
+    syncVisualizer();
     STATE.settings.visHue = Number(document.getElementById('visHue').value);
     STATE.settings.visColor = `hsl(${STATE.settings.visHue}, 85%, 55%)`;
     document.getElementById('visColorPreview').style.backgroundColor = STATE.settings.visColor;
@@ -4896,6 +4979,7 @@ async function restoreBackup(file) {
             tx.onerror = tx.onabort = () => reject(tx.error || new Error('Restore transaction failed'));
         });
         playRequestId++;
+        releaseYTPlayer();
         document.getElementById('localAudio').pause();
         const video = document.getElementById('localVideo');
         video.pause(); video.removeAttribute('src'); video.load();
@@ -5810,6 +5894,7 @@ window.deleteSong = async function(id) {
     Object.values(STATE.playlists).forEach(list=>{if(Array.isArray(list)){const index=list.indexOf(id);if(index>-1)list.splice(index,1);}});
     if(wasPlaying){
         playRequestId++;
+        releaseYTPlayer();
         document.getElementById('localAudio').pause();
         const video=document.getElementById('localVideo');video.pause();video.removeAttribute('src');video.load();
         document.getElementById('videoWindow').classList.add('hidden');
@@ -5880,7 +5965,7 @@ function showToast(msg, isError=false) {
 document.addEventListener('keydown', e => {
     if (e.target.closest('input, textarea, select, button, [contenteditable="true"]')) return;
     if(e.code === 'Space') { e.preventDefault(); window.togglePlay(); }
-    if(e.code === 'ArrowRight') { window.nextSong(); }
+    if(e.code === 'ArrowRight') { window.nextSong(true); }
     if(e.code === 'ArrowLeft') { window.prevSong(); }
     if(e.code === 'KeyM') {
         const audio = document.getElementById('localAudio');
@@ -5932,7 +6017,15 @@ window.shuffleAll = function() {
 };
 
 // BOOT
-requestAnimationFrame(drawVisualizer);
+resizeVisualizer();
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeVisualizer).observe(visualizerCanvas);
+else window.addEventListener('resize', resizeVisualizer);
+if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver(entries => {
+    visualizerVisible = entries[0].isIntersecting;
+    syncVisualizer();
+}).observe(visualizerCanvas);
+document.addEventListener('visibilitychange', syncVisualizer);
+syncVisualizer();
 initDB().then(() => {
     if (navigator.storage && typeof navigator.storage.persist === 'function') navigator.storage.persist().catch(() => {});
     const volume = Number(STATE.settings.volume);
