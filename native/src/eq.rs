@@ -89,8 +89,10 @@ impl<S: Source<Item = f32>> Iterator for Equalizer<S> {
         if self.samples_to_update == 0 { self.update(); }
         self.samples_to_update -= 1;
         let sample = self.source.next()?;
-        let channel = &mut self.states[self.channel_index];
-        self.channel_index = (self.channel_index + 1) % self.states.len();
+        let n = self.states.len();
+        let index = self.channel_index;
+        self.channel_index = (index + 1) % n;
+        let channel = &mut self.states[index];
         if self.current.bypass { return Some(sample); }
         let mut output = sample;
         for filter in channel { output = filter.process(output); }
