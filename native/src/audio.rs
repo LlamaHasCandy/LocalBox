@@ -1,16 +1,23 @@
 use rodio::{Decoder, OutputStream, OutputStreamBuilder, Sink};
+use crate::eq::{Equalizer, EqSettings, SharedEq};
+use std::sync::{Arc, Mutex};
 use std::{fs::File, path::Path, time::Duration};
 
 pub struct AudioEngine {
     _stream: OutputStream,
     sink: Option<Sink>,
     volume: f32,
+    eq: SharedEq,
 }
 
 impl AudioEngine {
     pub fn new(volume: f32) -> Result<Self, String> {
         let stream = OutputStreamBuilder::open_default_stream().map_err(|e| e.to_string())?;
-        Ok(Self { _stream: stream, sink: None, volume })
+        Ok(Self { _stream: stream, sink: None, volume, eq: Arc::new(Mutex::new(EqSettings::default())) })
+    }
+
+    pub fn set_eq(&mut self, bands: [f32;5], bypass: bool) {
+        if let Ok(mut state) = self.eq.lock() { *state = EqSettings { bands, bypass }; }
     }
 
     pub fn play_file(&mut self, path: &Path) -> Result<(), String> {
@@ -20,7 +27,7 @@ impl AudioEngine {
         if let Some(sink) = self.sink.take() { sink.stop(); }
         let sink = Sink::connect_new(self._stream.mixer());
         sink.set_volume(self.volume);
-        sink.append(decoder);
+        sink.append(Equalizer::new(decoder, self.eq.clone()));
         self.sink = Some(sink);
         Ok(())
     }
