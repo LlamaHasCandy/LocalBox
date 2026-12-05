@@ -1347,10 +1347,10 @@ function sanitizeSettings(raw,base=STATE.settings){
   else if(typeof base[key]==='string'&&typeof v==='string')next[key]=v.slice(0,256);
  }
  const labs=raw.labs&&typeof raw.labs==='object'&&!Array.isArray(raw.labs)?raw.labs:{};
- next.labs={...base.labs,dynamicGlow:labs.dynamicGlow===true,smartShuffle:labs.smartShuffle===true};
+ next.labs={...base.labs,dynamicGlow:typeof labs.dynamicGlow==='boolean'?labs.dynamicGlow:base.labs.dynamicGlow,smartShuffle:typeof labs.smartShuffle==='boolean'?labs.smartShuffle:base.labs.smartShuffle};
  const eq=raw.eq&&typeof raw.eq==='object'&&!Array.isArray(raw.eq)?raw.eq:{};
  next.eq={...base.eq};Object.keys(next.eq).forEach(k=>{const n=Number(eq[k]);if(Number.isFinite(n))next.eq[k]=Math.max(-15,Math.min(15,n));});
- const presets=raw.eqSavedPresets&&typeof raw.eqSavedPresets==='object'&&!Array.isArray(raw.eqSavedPresets)?raw.eqSavedPresets:{};
+ const presets=raw.eqSavedPresets&&typeof raw.eqSavedPresets==='object'&&!Array.isArray(raw.eqSavedPresets)?raw.eqSavedPresets:(base.eqSavedPresets||{});
  next.eqSavedPresets={};
  Object.entries(presets).slice(0,50).forEach(([name,p])=>{
   if(!name.trim()||name.length>32||['__proto__','constructor','prototype'].includes(name)||!p||typeof p!=='object'||Array.isArray(p))return;
@@ -1678,10 +1678,12 @@ function persistState() {
         ["lb_queue", STATE.queue], ["lb_favs", [...STATE.favorites]],
         ["lb_youtube_playlists", [...STATE.youtubePlaylists]], ["lb_settings", STATE.settings]
     ];
-    const previous = new Map(entries.map(([key]) => [key,localStorage.getItem(key)]));
+    const previous = new Map();
     const written = [];
     try {
+        for (const [key] of entries) previous.set(key,localStorage.getItem(key));
         for (const [key,value] of entries) { localStorage.setItem(key,JSON.stringify(value)); written.push(key); }
+        storageWarningShown = false;
         return true;
     } catch (error) {
         for (const key of written.reverse()) {
