@@ -1,3 +1,4 @@
 /desktop-dist/
 /src-tauri/target/
 /src-tauri/icons/
+/native/target/
