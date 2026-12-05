@@ -1371,14 +1371,22 @@ fn install_windows_font(ctx: &Context) {
     let _ = ctx;
 }
 
+fn app_icon() -> egui::IconData {
+    let image = image::load_from_memory(include_bytes!("../assets/app-icon.png"))
+        .expect("embedded Local Box app icon")
+        .resize_to_fill(64, 64, image::imageops::FilterType::Lanczos3).to_rgba8();
+    egui::IconData { rgba: image.into_raw(), width: 64, height: 64 }
+}
+
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Local Box Music — Native Rust Preview")
+            .with_title("Local Box Music — Native v0.2")
             .with_inner_size([1400.0, 850.0])
             .with_min_inner_size([1020.0, 675.0])
             .with_decorations(false)
-            .with_resizable(true),
+            .with_resizable(true)
+            .with_icon(app_icon()),
         ..Default::default()
     };
     eframe::run_native(
