@@ -1,0 +1,823 @@
+mod audio;
+mod model;
+
+use audio::AudioEngine;
+use discord_rich_presence::{
+    activity::{Activity, ActivityType, Assets, Timestamps},
+    DiscordIpc, DiscordIpcClient,
+};
+use eframe::egui::{self, Align, Color32, Context, FontFamily, FontId, RichText, Stroke, TextureHandle, Ui, Vec2};
+use model::{cover_data, Library, Song, Theme};
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+const DISCORD_APP_ID: &str = "1578605542492872875";
+
+fn rgb(r: u8, g: u8, b: u8) -> Color32 { Color32::from_rgb(r, g, b) }
+
+#[derive(Clone, Copy)]
+struct Palette {
+    base: Color32,
+    panel: Color32,
+    raised: Color32,
+    selected: Color32,
+    text: Color32,
+    muted: Color32,
+    accent: Color32,
+    line: Color32,
+}
+
+impl Palette {
+    fn for_theme(theme: Theme) -> Self {
+        match theme {
+            Theme::Forest => Self {
+                base: rgb(8, 18, 10), panel: rgb(22, 41, 25), raised: rgb(31, 48, 32),
+                selected: rgb(37, 39, 39), text: rgb(249, 250, 248),
+                muted: rgb(162, 170, 165), accent: rgb(61, 220, 121), line: rgb(52, 73, 55),
+            },
+            Theme::Winter => Self {
+                base: rgb(23, 12, 80), panel: rgb(43, 39, 92), raised: rgb(54, 51, 107),
+                selected: rgb(70, 59, 133), text: rgb(249, 249, 255),
+                muted: rgb(190, 191, 221), accent: rgb(155, 220, 255), line: rgb(84, 78, 142),
+            },
+            Theme::Light => Self {
+                base: rgb(220, 226, 231), panel: rgb(252, 253, 255), raised: rgb(236, 240, 244),
+                selected: rgb(219, 226, 236), text: rgb(25, 30, 33),
+                muted: rgb(95, 104, 110), accent: rgb(34, 160, 100), line: rgb(212, 218, 227),
+            },
+            Theme::Dark => Self {
+                base: rgb(6, 7, 9), panel: rgb(20, 21, 24), raised: rgb(30, 32, 36),
+                selected: rgb(42, 44, 51), text: Color32::WHITE,
+                muted: rgb(166, 169, 177), accent: rgb(30, 215, 96), line: rgb(56, 59, 63),
+            },
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+enum Screen {
+    Library,
+    Search,
+    Favorites,
+    History,
+    Playlist(String),
+    Settings,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sort {
+    RecentlyAdded,
+    Title,
+    Artist,
+}
+
+impl Sort {
+    fn name(self) -> &'static str {
+        match self {
+            Self::RecentlyAdded => "Recently added",
+            Self::Title => "Title",
+            Self::Artist => "Artist",
+        }
+    }
+}
+
+struct LocalBox {
+    library: Library,
+    audio: Option<AudioEngine>,
+    current: Option<PathBuf>,
+    queue: Vec<PathBuf>,
+    queue_index: usize,
+    finished: bool,
+    screen: Screen,
+    sort: Sort,
+    query: String,
+    new_playlist: String,
+    artwork_path: Option<PathBuf>,
+    artwork: Option<TextureHandle>,
+    status: String,
+    rpc_enabled: bool,
+    rpc_client: Option<DiscordIpcClient>,
+    rpc_last: String,
+    rpc_last_sent: Instant,
+}
+
+impl LocalBox {
+    fn new(ctx: &egui::CreationContext<'_>) -> Self {
+        install_windows_font(&ctx.egui_ctx);
+        let library = Library::load();
+        let volume = library.volume;
+        let (audio, status) = match AudioEngine::new(volume) {
+            Ok(player) => (Some(player), "Ready • Native Rust audio".to_owned()),
+            Err(e) => (None, format!("No audio device detected: {e}")),
+        };
+        Self {
+            library, audio, current: None, queue: Vec::new(), queue_index: 0,
+            finished: false, screen: Screen::Library, sort: Sort::RecentlyAdded,
+            query: String::new(), new_playlist: String::new(), artwork_path: None,
+            artwork: None, status, rpc_enabled: false, rpc_client: None,
+            rpc_last: String::new(), rpc_last_sent: Instant::now() - Duration::from_secs(60),
+        }
+    }
+
+    fn persist(&mut self) {
+        if let Err(e) = self.library.save() { self.status = format!("Couldn't save library: {e}"); }
+    }
+
+    fn add_files(&mut self) {
+        let paths = rfd::FileDialog::new()
+            .add_filter("Music", &["mp3", "flac", "wav", "ogg", "m4a", "aac", "mp4"])
+            .pick_files();
+        if let Some(paths) = paths {
+            let n = self.library.add_paths(paths);
+            self.persist();
+            self.status = format!("Imported {n} track(s) • Audio stays on your disk");
+            self.screen = Screen::Library;
+        }
+    }
+
+    fn add_folder(&mut self) {
+        if let Some(path) = rfd::FileDialog::new().pick_folder() {
+            let n = self.library.add_folder(&path);
+            self.persist();
+            self.status = format!("Imported {n} track(s) from {}", path.display());
+            self.screen = Screen::Library;
+        }
+    }
+
+    fn selected_paths(&self) -> Vec<PathBuf> {
+        let mut songs: Vec<&Song> = self.library.songs.iter().filter(|s| {
+            let in_screen = match &self.screen {
+                Screen::Library | Screen::Search | Screen::Settings => true,
+                Screen::Favorites => self.library.favorites.contains(&s.path),
+                Screen::History => self.library.history.contains(&s.path),
+                Screen::Playlist(name) => self.library.playlists.iter()
+                    .find(|p| p.name == *name)
+                    .is_some_and(|p| p.songs.contains(&s.path)),
+            };
+            in_screen && {
+                let q = self.query.trim().to_lowercase();
+                q.is_empty() || s.title.to_lowercase().contains(&q)
+                    || s.artist.to_lowercase().contains(&q)
+                    || s.album.to_lowercase().contains(&q)
+            }
+        }).collect();
+        match self.sort {
+            Sort::RecentlyAdded => songs.sort_by_key(|s| std::cmp::Reverse(s.added_at)),
+            Sort::Title => songs.sort_by_key(|s| s.title.to_lowercase()),
+            Sort::Artist => songs.sort_by_key(|s| s.artist.to_lowercase()),
+        }
+        songs.into_iter().map(|s| s.path.clone()).collect()
+    }
+
+    fn song(&self, path: &PathBuf) -> Option<&Song> {
+        self.library.songs.iter().find(|s| &s.path == path)
+    }
+
+    fn play_selection(&mut self, path: PathBuf, visible: &[PathBuf]) {
+        self.queue = visible.to_vec();
+        self.queue_index = self.queue.iter().position(|p| p == &path).unwrap_or(0);
+        self.play_path(path);
+    }
+
+    fn play_path(&mut self, path: PathBuf) {
+        if self.audio.is_none() {
+            match AudioEngine::new(self.library.volume) {
+                Ok(player) => self.audio = Some(player),
+                Err(e) => { self.status = format!("Audio device unavailable: {e}"); return; }
+            }
+        }
+        if let Some(audio) = &mut self.audio {
+            if let Err(e) = audio.play_file(&path) {
+                self.status = format!("Couldn't play {}: {e}", path.display());
+                return;
+            }
+        }
+        self.library.mark_played(&path);
+        self.current = Some(path);
+        self.finished = false;
+        self.persist();
+    }
+
+    fn play_all(&mut self) {
+        let mut paths = self.selected_paths();
+        if self.library.shuffle { shuffle_paths(&mut paths); }
+        if let Some(first) = paths.first().cloned() {
+            self.play_selection(first, &paths);
+        } else {
+            self.status = "Import some music first".to_owned();
+        }
+    }
+
+    fn next_track(&mut self) {
+        if self.queue.is_empty() { self.finished = true; return; }
+        let next = self.queue_index + 1;
+        if next < self.queue.len() {
+            self.queue_index = next;
+        } else if self.library.repeat {
+            self.queue_index = 0;
+        } else {
+            self.finished = true;
+            if let Some(a) = &mut self.audio { a.stop(); }
+            return;
+        }
+        self.play_path(self.queue[self.queue_index].clone());
+    }
+
+    fn previous_track(&mut self) {
+        if let Some(audio) = &self.audio {
+            if audio.position().as_secs_f32() > 3.0 {
+                let _ = audio.seek(0.0);
+                return;
+            }
+        }
+        self.queue_index = self.queue_index.saturating_sub(1);
+        if let Some(path) = self.queue.get(self.queue_index).cloned() {
+            self.play_path(path);
+        }
+    }
+
+    fn toggle_play(&mut self) {
+        if self.current.is_none() || self.finished { self.play_all(); }
+        else if let Some(audio) = &self.audio { audio.toggle(); }
+    }
+
+    fn refresh_artwork(&mut self, ctx: &Context) {
+        if self.artwork_path == self.current { return; }
+        self.artwork_path = self.current.clone();
+        self.artwork = self.current.as_ref().and_then(|path| cover_data(path)).and_then(|data| {
+            let mut image = image::load_from_memory(&data).ok()?;
+            image = image.resize(512, 512, image::imageops::FilterType::Triangle);
+            let rgba = image.to_rgba8();
+            let size = [rgba.width() as usize, rgba.height() as usize];
+            Some(ctx.load_texture("native-cover", egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()), Default::default()))
+        });
+    }
+
+    fn set_visuals(&self, ctx: &Context, p: Palette) {
+        let mut visuals = if self.library.theme == Theme::Light { egui::Visuals::light() } else { egui::Visuals::dark() };
+        visuals.panel_fill = p.panel;
+        visuals.window_fill = p.panel;
+        visuals.extreme_bg_color = p.raised;
+        visuals.widgets.inactive.bg_fill = p.raised;
+        visuals.widgets.hovered.bg_fill = p.selected;
+        visuals.widgets.active.bg_fill = p.selected;
+        visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, p.text);
+        visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, p.text);
+        visuals.selection.bg_fill = p.accent.gamma_multiply(0.35);
+        visuals.selection.stroke = Stroke::new(1.0, p.accent);
+        ctx.set_visuals(visuals);
+    }
+
+    fn sidebar(&mut self, ctx: &Context, p: Palette) {
+        egui::SidePanel::left("native_sidebar")
+            .default_width(258.0).width_range(190.0..=320.0)
+            .resizable(true)
+            .frame(panel_frame(p.panel))
+            .show(ctx, |ui| {
+                ui.add_space(16.0);
+                ui.label(RichText::new("♪  Local Box").font(FontId::new(25.0, FontFamily::Proportional)).strong().color(p.text));
+                ui.label(RichText::new("MUSIC  •  NATIVE PREVIEW").size(9.0).color(p.muted));
+                ui.add_space(25.0);
+                let navs = [
+                    (Screen::Library, "⌂", "Library"),
+                    (Screen::Search, "⌕", "Search"),
+                    (Screen::Favorites, "♡", "Favorites"),
+                    (Screen::History, "↺", "History"),
+                    (Screen::Settings, "⚙", "Settings"),
+                ];
+                for (screen, icon, title) in navs {
+                    if nav_button(ui, &format!("{icon}     {title}"), self.screen == screen, p) {
+                        self.screen = screen;
+                    }
+                    ui.add_space(2.0);
+                }
+                ui.add_space(7.0);
+                if nav_button(ui, "＋     Upload Music", false, p) { self.add_files(); }
+                ui.add_space(18.0);
+                section_label(ui, "LIBRARY", p);
+                ui.add_space(6.0);
+                if nav_button(ui, "♬     Add Local Files", false, p) { self.add_files(); }
+                if nav_button(ui, "▣     Import Folder", false, p) { self.add_folder(); }
+                ui.add_space(21.0);
+                ui.horizontal(|ui| {
+                    section_label(ui, "PLAYLISTS", p);
+                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        if ui.small_button("+").clicked() {
+                            self.screen = Screen::Settings;
+                            self.status = "Create a playlist in Settings → Playlists".into();
+                        }
+                    });
+                });
+                ui.add_space(8.0);
+                egui::ScrollArea::vertical().id_salt("sidebar_playlists").show(ui, |ui| {
+                    for list in self.library.playlists.clone() {
+                        let screen = Screen::Playlist(list.name.clone());
+                        if nav_button(ui, &format!("♫     {}", list.name), self.screen == screen, p) {
+                            self.screen = screen;
+                        }
+                    }
+                });
+                ui.with_layout(egui::Layout::bottom_up(Align::LEFT), |ui| {
+                    ui.separator();
+                    ui.label(RichText::new("LOCAL BOX  •  RUST 0.1").size(10.0).color(p.muted));
+                });
+            });
+    }
+
+    fn right_panel(&mut self, ctx: &Context, p: Palette) {
+        egui::SidePanel::right("native_now_playing")
+            .default_width(308.0).width_range(220.0..=370.0)
+            .resizable(true)
+            .frame(panel_frame(p.panel))
+            .show(ctx, |ui| {
+                ui.add_space(5.0);
+                let size = ui.available_width().min(290.0).max(120.0);
+                ui.vertical_centered(|ui| {
+                    if let Some(art) = &self.artwork {
+                        ui.add(egui::Image::new((art.id(), Vec2::splat(size))).corner_radius(12));
+                    } else {
+                        egui::Frame::new().fill(p.raised).corner_radius(12).show(ui, |ui| {
+                            ui.set_min_size(Vec2::splat(size));
+                            ui.vertical_centered(|ui| {
+                                ui.add_space(size * 0.32);
+                                ui.label(RichText::new("♫").size(size * 0.24).color(p.muted));
+                            });
+                        });
+                    }
+                    ui.add_space(16.0);
+                    if let Some(song) = self.current.as_ref().and_then(|id| self.song(id)) {
+                        ui.label(RichText::new(&song.title).strong().size(21.0).color(p.text));
+                        ui.label(RichText::new(&song.artist).color(p.muted).size(14.0));
+                        if song.album != "Unknown album" {
+                            ui.label(RichText::new(&song.album).size(11.0).color(p.muted));
+                        }
+                    } else {
+                        ui.label(RichText::new("Local Box Music").size(21.0).strong().color(p.text));
+                        ui.label(RichText::new("Select a track").color(p.muted));
+                    }
+                    ui.add_space(12.0);
+                    let playing = self.audio.as_ref().is_some_and(|a| !a.paused() && !a.empty());
+                    let (rect, _) = ui.allocate_exact_size(Vec2::new((size - 28.0).max(80.0), 42.0), egui::Sense::hover());
+                    let tick = ctx.input(|i| i.time) as f32;
+                    let center = rect.center();
+                    for i in 0..29 {
+                        let x = rect.left() + i as f32 * rect.width() / 29.0;
+                        let height = if playing { 4.0 + (tick * 8.0 + i as f32 * 1.8).sin().abs() * 20.0 } else { 4.0 };
+                        ui.painter().line_segment(
+                            [egui::pos2(x, center.y - height * 0.5), egui::pos2(x, center.y + height * 0.5)],
+                            Stroke::new(2.2, if playing { p.accent } else { p.muted }),
+                        );
+                    }
+                });
+                ui.add_space(11.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Up Next").strong().size(16.0).color(p.text));
+                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        ui.label(RichText::new(format!("{} tracks", self.queue.len().saturating_sub(self.queue_index + 1))).size(11.0).color(p.muted));
+                    });
+                });
+                ui.separator();
+                egui::ScrollArea::vertical().id_salt("native_queue").show(ui, |ui| {
+                    let upcoming: Vec<(usize, PathBuf)> = self.queue.iter().enumerate()
+                        .skip(self.queue_index + 1).take(100).map(|(n, p)| (n, p.clone())).collect();
+                    if upcoming.is_empty() {
+                        ui.add_space(12.0);
+                        ui.label(RichText::new("Queue is empty").color(p.muted));
+                    }
+                    for (index, path) in upcoming {
+                        if let Some(song) = self.song(&path).cloned() {
+                            if ui.add_sized([ui.available_width(), 36.0], egui::Button::new(
+                                RichText::new(format!("♫  {}  ·  {}", trim(&song.title, 23), trim(&song.artist, 16))).color(p.text).size(12.0)
+                            ).fill(p.raised).corner_radius(8)).clicked() {
+                                self.queue_index = index;
+                                self.play_path(path);
+                            }
+                        }
+                    }
+                });
+            });
+    }
+
+    fn toolbar(&mut self, ui: &mut Ui, p: Palette) {
+        ui.horizontal(|ui| {
+            ui.add_sized([ui.available_width() * 0.66, 34.0],
+                egui::TextEdit::singleline(&mut self.query)
+                    .hint_text("⌕   Search your library...       Ctrl K")
+                    .margin(egui::Margin::symmetric(12, 8))
+                    .background_color(p.raised)
+            );
+            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                if ui.add(egui::Button::new("📁").fill(p.raised)).on_hover_text("Import folder").clicked() { self.add_folder(); }
+                if ui.add(egui::Button::new("＋").fill(p.raised)).on_hover_text("Import tracks").clicked() { self.add_files(); }
+            });
+        });
+        ui.add_space(20.0);
+    }
+
+    fn library_view(&mut self, ui: &mut Ui, p: Palette) {
+        let title = match &self.screen {
+            Screen::Library => "Library".to_owned(),
+            Screen::Search => "Search".to_owned(),
+            Screen::Favorites => "Favorites".to_owned(),
+            Screen::History => "Recently Played".to_owned(),
+            Screen::Playlist(name) => name.clone(),
+            Screen::Settings => "Settings".to_owned(),
+        };
+        ui.label(RichText::new(title).size(36.0).strong().color(p.text));
+        ui.add_space(18.0);
+        ui.horizontal_wrapped(|ui| {
+            if pill(ui, "▶  Play All", p, false) { self.play_all(); }
+            if pill(ui, "⤨  Shuffle", p, self.library.shuffle) {
+                self.library.shuffle = !self.library.shuffle;
+                self.persist();
+            }
+            if let Screen::Playlist(name) = &self.screen {
+                let name = name.clone();
+                egui::ComboBox::from_id_salt("playlist_actions")
+                    .selected_text("＋ Add song")
+                    .show_ui(ui, |ui| {
+                        let all = self.library.songs.clone();
+                        for song in all {
+                            if ui.button(format!("{} — {}", trim(&song.title, 28), trim(&song.artist, 18))).clicked() {
+                                if let Some(list) = self.library.playlists.iter_mut().find(|p| p.name == name) {
+                                    if !list.songs.contains(&song.path) { list.songs.push(song.path); self.persist(); }
+                                }
+                                ui.close();
+                            }
+                        }
+                    });
+            }
+        });
+        ui.add_space(12.0);
+        egui::ComboBox::from_id_salt("sort")
+            .selected_text(self.sort.name())
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.sort, Sort::RecentlyAdded, "Recently added");
+                ui.selectable_value(&mut self.sort, Sort::Title, "Title");
+                ui.selectable_value(&mut self.sort, Sort::Artist, "Artist");
+            });
+        ui.add_space(18.0);
+        let paths = self.selected_paths();
+        ui.horizontal(|ui| {
+            ui.add_sized([26.0, 20.0], egui::Label::new(RichText::new("#").color(p.muted)));
+            ui.add_sized([ui.available_width() * 0.46, 20.0], egui::Label::new(RichText::new("TITLE").color(p.muted).size(11.0)));
+            ui.add_sized([ui.available_width() * 0.50, 20.0], egui::Label::new(RichText::new("ALBUM").color(p.muted).size(11.0)));
+            ui.label(RichText::new("♡").color(p.muted));
+        });
+        ui.separator();
+        egui::ScrollArea::vertical().id_salt("native_track_list").auto_shrink([false, false]).show(ui, |ui| {
+            if paths.is_empty() {
+                ui.add_space(60.0);
+                ui.vertical_centered(|ui| {
+                    ui.label(RichText::new("Your library is empty. Add audio files to get started.").size(15.0).color(p.muted));
+                    ui.add_space(10.0);
+                    if ui.button("＋  Upload Music").clicked() { self.add_files(); }
+                });
+            }
+            for (n, path) in paths.iter().enumerate() {
+                let Some(song) = self.song(path).cloned() else { continue; };
+                let active = self.current.as_ref() == Some(path);
+                let mut play_clicked = false;
+                let mut fav_clicked = false;
+                let row_fill = if active { p.selected } else if n % 2 == 1 { p.raised.gamma_multiply(0.35) } else { Color32::TRANSPARENT };
+                egui::Frame::new().fill(row_fill).corner_radius(6).inner_margin(egui::Margin::symmetric(6, 4)).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(format!("{:02}", n + 1)).size(11.0).color(p.muted));
+                        ui.add_space(8.0);
+                        let w = (ui.available_width() * 0.50).max(90.0);
+                        play_clicked = ui.add_sized([w, 37.0], egui::Button::new(
+                            RichText::new(format!("♫  {}\n     {}", trim(&song.title, 38), trim(&song.artist, 33))).color(if active { p.accent } else { p.text }).size(12.0)
+                        ).fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).clicked();
+                        let album_w = (ui.available_width() - 40.0).max(30.0);
+                        ui.add_sized([album_w, 28.0], egui::Label::new(RichText::new(trim(&song.album, 24)).size(12.0).color(p.muted)));
+                        let heart = if self.library.favorites.contains(path) { "♥" } else { "♡" };
+                        fav_clicked = ui.add(egui::Button::new(RichText::new(heart).size(19.0).color(if heart == "♥" { p.accent } else { p.muted })).frame(false)).clicked();
+                    });
+                });
+                if fav_clicked { self.library.toggle_favorite(path); self.persist(); }
+                if play_clicked { self.play_selection(path.clone(), &paths); }
+            }
+        });
+    }
+
+    fn settings_view(&mut self, ui: &mut Ui, p: Palette) {
+        ui.label(RichText::new("Settings").size(36.0).strong().color(p.text));
+        ui.add_space(25.0);
+        egui::ScrollArea::vertical().id_salt("settings_scroll").show(ui, |ui| {
+            ui.label(RichText::new("Appearance & Labs").strong().size(19.0).color(p.text));
+            ui.add_space(12.0);
+            ui.label(RichText::new("Theme").size(12.0).color(p.muted));
+            let before = self.library.theme;
+            egui::ComboBox::from_id_salt("theme_select")
+                .selected_text(self.library.theme.name())
+                .width(280.0)
+                .show_ui(ui, |ui| {
+                    for theme in Theme::ALL { ui.selectable_value(&mut self.library.theme, theme, theme.name()); }
+                });
+            if before != self.library.theme { self.persist(); }
+            ui.add_space(6.0);
+            ui.label(RichText::new("Winter Beta preserves the purple/icy color family; Forest matches the green theme.").size(12.0).color(p.muted));
+            ui.add_space(25.0);
+            ui.label(RichText::new("Discord Rich Presence").strong().size(19.0).color(p.text));
+            ui.add_space(5.0);
+            if ui.checkbox(&mut self.rpc_enabled, "Share listening activity on Discord").changed() {
+                self.rpc_last.clear();
+                self.update_presence(true);
+            }
+            ui.label(RichText::new("Off by default. Shows song, artist and progress to people allowed by your Discord settings.").size(12.0).color(p.muted));
+            ui.add_space(24.0);
+            ui.label(RichText::new("Playback").strong().size(19.0).color(p.text));
+            let mut volume = self.library.volume;
+            if ui.add(egui::Slider::new(&mut volume, 0.0..=1.0).text("Volume")).changed() {
+                self.library.volume = volume;
+                if let Some(a) = &mut self.audio { a.set_volume(volume); }
+                self.persist();
+            }
+            let shuffle_change = ui.checkbox(&mut self.library.shuffle, "Shuffle").changed();
+            let repeat_change = ui.checkbox(&mut self.library.repeat, "Repeat queue").changed();
+            if shuffle_change || repeat_change { self.persist(); }
+            ui.add_space(24.0);
+            ui.label(RichText::new("Playlists").strong().size(19.0).color(p.text));
+            ui.horizontal(|ui| {
+                ui.add_sized([230.0, 28.0], egui::TextEdit::singleline(&mut self.new_playlist).hint_text("Playlist name"));
+                if ui.button("＋ Create").clicked() {
+                    let name = self.new_playlist.trim().to_owned();
+                    if !name.is_empty() && !self.library.playlists.iter().any(|p| p.name.eq_ignore_ascii_case(&name)) {
+                        self.library.playlists.push(model::Playlist { name: name.clone(), songs: vec![] });
+                        self.new_playlist.clear();
+                        self.persist();
+                        self.screen = Screen::Playlist(name);
+                    }
+                }
+            });
+            let lists = self.library.playlists.iter().map(|l| l.name.clone()).collect::<Vec<_>>();
+            for name in lists {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&name).color(p.text));
+                    if ui.small_button("Remove playlist").clicked() {
+                        self.library.playlists.retain(|l| l.name != name);
+                        self.persist();
+                        if self.screen == Screen::Playlist(name.clone()) { self.screen = Screen::Library; }
+                    }
+                });
+            }
+            ui.add_space(24.0);
+            ui.label(RichText::new("Equalizer • coming to Native").strong().size(19.0).color(p.text));
+            ui.label(RichText::new("The 5-band EQ, synchronized lyrics, audio-reactive visualizer and cloud sync still live in the HTML edition. They're not wired to Rust playback in this preview.").size(12.0).color(p.muted));
+            ui.add_space(24.0);
+            ui.label(RichText::new("Storage").strong().size(19.0).color(p.text));
+            ui.label(RichText::new(format!("Catalog: {}", model::data_path().display())).color(p.muted).size(12.0));
+            ui.label(RichText::new("Tracks are referenced directly on disk; the player does not duplicate your music.").color(p.muted).size(12.0));
+        });
+    }
+
+    fn center(&mut self, ctx: &Context, p: Palette) {
+        egui::CentralPanel::default().frame(panel_frame(p.panel)).show(ctx, |ui| {
+            self.toolbar(ui, p);
+            if self.screen == Screen::Settings { self.settings_view(ui, p); }
+            else { self.library_view(ui, p); }
+        });
+    }
+
+    fn playback_bar(&mut self, ctx: &Context, p: Palette) {
+        egui::TopBottomPanel::bottom("native_player")
+            .exact_height(105.0).frame(panel_frame(p.panel))
+            .show(ctx, |ui| {
+                let total = ui.available_width();
+                let left = (total * 0.27).max(150.0);
+                let right = (total * 0.19).max(105.0);
+                let center = (total - left - right - 18.0).max(220.0);
+                ui.horizontal(|ui| {
+                    ui.allocate_ui_with_layout(Vec2::new(left, 82.0), egui::Layout::left_to_right(Align::Center), |ui| {
+                        if let Some(art) = &self.artwork {
+                            ui.add(egui::Image::new((art.id(), Vec2::splat(56.0))).corner_radius(6));
+                        } else {
+                            egui::Frame::new().fill(p.raised).corner_radius(6).show(ui, |ui| {
+                                ui.set_min_size(Vec2::splat(56.0));
+                                ui.centered_and_justified(|ui| { ui.label(RichText::new("♫").size(23.0).color(p.muted)); });
+                            });
+                        }
+                        ui.vertical(|ui| {
+                            if let Some(song) = self.current.as_ref().and_then(|path| self.song(path)) {
+                                ui.label(RichText::new(trim(&song.title, 24)).strong().size(13.0).color(p.text));
+                                ui.label(RichText::new(trim(&song.artist, 24)).size(11.0).color(p.muted));
+                            } else {
+                                ui.label(RichText::new("Local Box").strong().color(p.text));
+                                ui.label(RichText::new("Ready").color(p.muted));
+                            }
+                        });
+                    });
+                    ui.allocate_ui_with_layout(Vec2::new(center, 85.0), egui::Layout::top_down(Align::Center), |ui| {
+                        ui.horizontal_centered(|ui| {
+                            if ui.button(RichText::new("⤨").color(if self.library.shuffle { p.accent } else { p.muted })).clicked() {
+                                self.library.shuffle = !self.library.shuffle;
+                                self.persist();
+                            }
+                            if ui.button("⏮").clicked() { self.previous_track(); }
+                            let playing = self.audio.as_ref().is_some_and(|a| !a.paused() && !a.empty()) && !self.finished;
+                            if ui.add(egui::Button::new(RichText::new(if playing { "Ⅱ" } else { "▶" }).size(19.0).color(p.base))
+                                .fill(p.text).corner_radius(22).min_size(Vec2::new(39.0, 37.0))).clicked() { self.toggle_play(); }
+                            if ui.button("⏭").clicked() { self.next_track(); }
+                            if ui.button(RichText::new("↻").color(if self.library.repeat { p.accent } else { p.muted })).clicked() {
+                                self.library.repeat = !self.library.repeat;
+                                self.persist();
+                            }
+                        });
+                        let duration = self.current.as_ref().and_then(|p| self.song(p)).map(|s| s.duration_ms as f32 / 1000.0).unwrap_or(0.0);
+                        let mut pos = self.audio.as_ref().map(|a| a.position().as_secs_f32()).unwrap_or(0.0);
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(format_time(pos)).size(10.0).color(p.muted));
+                            if ui.add(egui::Slider::new(&mut pos, 0.0..=duration.max(1.0)).show_value(false)
+                                .trailing_fill(true)).changed() {
+                                if let Some(a) = &self.audio {
+                                    if let Err(e) = a.seek(pos) { self.status = format!("Seek unsupported: {e}"); }
+                                }
+                            }
+                            ui.label(RichText::new(format_time(duration)).size(10.0).color(p.muted));
+                        });
+                    });
+                    ui.allocate_ui_with_layout(Vec2::new(right, 82.0), egui::Layout::left_to_right(Align::Center), |ui| {
+                        ui.label(RichText::new("♪").color(p.muted));
+                        let mut volume = self.library.volume;
+                        if ui.add(egui::Slider::new(&mut volume, 0.0..=1.0).show_value(false)).changed() {
+                            self.library.volume = volume;
+                            if let Some(a) = &mut self.audio { a.set_volume(volume); }
+                            self.persist();
+                        }
+                    });
+                });
+            });
+    }
+
+    fn update_presence(&mut self, force: bool) {
+        let song = self.current.as_ref().and_then(|path| self.song(path)).cloned();
+        let playing = self.audio.as_ref().is_some_and(|a| !a.paused() && !a.empty()) && !self.finished;
+        let key = if self.rpc_enabled && playing {
+            song.as_ref().map(|s| format!("{}|{}|{}", s.title, s.artist, s.album)).unwrap_or_default()
+        } else { String::new() };
+        if !force && key == self.rpc_last && self.rpc_last_sent.elapsed() < Duration::from_secs(20) { return; }
+        self.rpc_last_sent = Instant::now();
+        self.rpc_last = key.clone();
+        if key.is_empty() {
+            if let Some(mut client) = self.rpc_client.take() { let _ = client.clear_activity(); let _ = client.close(); }
+            return;
+        }
+        let Some(song) = song else { return; };
+        if self.rpc_client.is_none() {
+            let mut client = DiscordIpcClient::new(DISCORD_APP_ID);
+            match client.connect() {
+                Ok(()) => self.rpc_client = Some(client),
+                Err(e) => { self.status = format!("Discord unavailable: {e}"); self.rpc_last.clear(); return; }
+            }
+        }
+        let truncate = |s: &str| s.chars().take(120).collect::<String>();
+        let title = truncate(&song.title);
+        let details = truncate(&format!("{} — {}", song.artist, song.album));
+        let current = self.audio.as_ref().map(|a| a.position().as_secs()).unwrap_or(0);
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
+        let activity = Activity::new().activity_type(ActivityType::Listening)
+            .details(&title).state(&details)
+            .assets(Assets::new().large_image(if self.library.theme == Theme::Winter { "winter" } else { "localbox" }).large_text("Local Box Music"))
+            .timestamps(Timestamps::new()
+                .start(now - current as i64)
+                .end(now + (song.duration_ms / 1000).saturating_sub(current) as i64));
+        if let Some(client) = &mut self.rpc_client {
+            if let Err(e) = client.set_activity(activity) {
+                self.status = format!("Discord update failed: {e}");
+                self.rpc_last.clear();
+                if let Some(mut bad) = self.rpc_client.take() { let _ = bad.close(); }
+            }
+        }
+    }
+}
+
+impl eframe::App for LocalBox {
+    fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        let p = Palette::for_theme(self.library.theme);
+        self.set_visuals(ctx, p);
+        self.refresh_artwork(ctx);
+        ctx.input(|i| {
+            // OS drag-and-drop paths, rather than browser file copies.
+            for file in &i.raw.dropped_files {
+                if let Some(path) = &file.path {
+                    if path.is_file() {
+                        if self.library.add_path(path.to_path_buf()) {
+                            self.status = format!("Imported {}", path.display());
+                        }
+                    } else if path.is_dir() {
+                        let count = self.library.add_folder(path);
+                        self.status = format!("Imported {count} tracks");
+                    }
+                }
+            }
+        });
+        if ctx.input(|i| !i.raw.dropped_files.is_empty()) { self.persist(); }
+        if !self.finished && self.current.is_some() && self.audio.as_ref().is_some_and(|a| a.empty()) {
+            self.next_track();
+        }
+        self.sidebar(ctx, p);
+        self.right_panel(ctx, p);
+        self.playback_bar(ctx, p);
+        self.center(ctx, p);
+        egui::TopBottomPanel::top("native_status").exact_height(27.0)
+            .frame(egui::Frame::new().fill(p.base).inner_margin(egui::Margin::symmetric(9, 3)))
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("LOCAL BOX  /  NATIVE").size(9.0).strong().color(p.accent));
+                    ui.separator();
+                    ui.label(RichText::new(trim(&self.status, 140)).size(10.0).color(p.muted));
+                });
+            });
+        if ctx.input(|i| i.key_pressed(egui::Key::Space) && !i.wants_keyboard_input()) {
+            self.toggle_play();
+        }
+        self.update_presence(false);
+        let playing = self.audio.as_ref().is_some_and(|a| !a.paused() && !a.empty());
+        if playing { ctx.request_repaint_after(Duration::from_millis(100)); }
+        else if self.rpc_enabled { ctx.request_repaint_after(Duration::from_secs(2)); }
+    }
+}
+
+impl Drop for LocalBox {
+    fn drop(&mut self) {
+        if let Some(mut client) = self.rpc_client.take() {
+            let _ = client.clear_activity();
+            let _ = client.close();
+        }
+    }
+}
+
+fn panel_frame(color: Color32) -> egui::Frame {
+    egui::Frame::new().fill(color).corner_radius(13).inner_margin(egui::Margin::same(12))
+}
+
+fn section_label(ui: &mut Ui, label: &str, p: Palette) {
+    ui.label(RichText::new(label).color(p.muted).size(11.0).strong());
+}
+
+fn nav_button(ui: &mut Ui, label: &str, selected: bool, p: Palette) -> bool {
+    ui.add_sized([ui.available_width(), 36.0],
+        egui::Button::new(RichText::new(label).size(14.0).color(if selected { p.text } else { p.muted }))
+            .fill(if selected { p.selected } else { Color32::TRANSPARENT })
+            .stroke(Stroke::NONE).corner_radius(8)
+    ).clicked()
+}
+
+fn pill(ui: &mut Ui, label: &str, p: Palette, selected: bool) -> bool {
+    ui.add(egui::Button::new(RichText::new(label).size(13.0).color(p.text))
+        .fill(if selected { p.selected } else { p.raised }).corner_radius(8)).clicked()
+}
+
+fn trim(s: &str, max: usize) -> String {
+    if s.chars().count() > max {
+        format!("{}…", s.chars().take(max.saturating_sub(1)).collect::<String>())
+    } else { s.to_owned() }
+}
+
+fn format_time(seconds: f32) -> String {
+    if !seconds.is_finite() { return "0:00".into(); }
+    let seconds = seconds.max(0.0) as u64;
+    format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
+fn shuffle_paths(paths: &mut [PathBuf]) {
+    // Simple Fisher-Yates without an additional RNG dependency.
+    let mut seed = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos() as u64;
+    for index in (1..paths.len()).rev() {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        paths.swap(index, (seed as usize) % (index + 1));
+    }
+}
+
+fn install_windows_font(ctx: &Context) {
+    #[cfg(windows)]
+    {
+        if let Ok(bytes) = std::fs::read(r"C:\Windows\Fonts\segoeui.ttf") {
+            let mut fonts = egui::FontDefinitions::default();
+            fonts.font_data.insert("Segoe UI".into(), egui::FontData::from_owned(bytes).into());
+            fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "Segoe UI".into());
+            ctx.set_fonts(fonts);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = ctx;
+}
+
+fn main() -> eframe::Result {
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title("Local Box Music — Native Rust Preview")
+            .with_inner_size([1400.0, 850.0])
+            .with_min_inner_size([980.0, 650.0]),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "Local Box Music — Native Rust Preview",
+        options,
+        Box::new(|ctx| Ok(Box::new(LocalBox::new(ctx)))),
+    )
+}
