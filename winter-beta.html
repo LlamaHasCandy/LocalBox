@@ -1403,7 +1403,7 @@ async function checkUpgradeBackup() {
     let previousVersion = null;
     try { previousVersion = localStorage.getItem('lb_app_version'); }
     catch (error) { showToast('Could not read the LocalBox version marker; library data was not changed.',true); return; }
-    const hasData = STATE.songs.length || Object.keys(STATE.playlists).length || STATE.history.length || STATE.favorites.size || STATE.queue.length;
+    const hasData = STATE.songs.length || Object.keys(STATE.playlists).length || STATE.history.length || STATE.favorites.size || STATE.queue.length || Boolean(localStorage.getItem('lb_settings'));
     if (hasData && previousVersion !== currentVersion) {
         const backupNow = await lbmConfirm('LocalBox Music 0.8.2 has been updated. Download a safety ZIP v2 backup before continuing?');
         if (backupNow) {
@@ -4726,7 +4726,7 @@ async function findZipEntries(file) {
     return entries;
 }
 
-async function readZipEntry(file, entry, asText = false, maxOutputBytes = Infinity) {
+async function readZipEntry(file, entry, asText = false, maxOutputBytes = 512*1024*1024) {
     if (entry.flags & 0x01) throw new Error('Encrypted ZIP archives are not supported');
     if (entry.method !== 0 && entry.method !== 8) throw new Error('Unsupported ZIP compression method: ' + entry.method);
     if (!Number.isFinite(maxOutputBytes) || entry.size > maxOutputBytes) throw new Error('ZIP entry exceeds the import size limit');
@@ -4790,7 +4790,7 @@ window.exportData = async function() {
 
 async function restoreBackup(file) {
     if (!file) return;
-    const hasLocalData = STATE.songs.length || Object.keys(STATE.playlists).length || STATE.history.length || STATE.favorites.size || STATE.queue.length;
+    const hasLocalData = STATE.songs.length || Object.keys(STATE.playlists).length || STATE.history.length || STATE.favorites.size || STATE.queue.length || Boolean(localStorage.getItem('lb_settings'));
     if (hasLocalData) {
         const backupFirst = await lbmConfirm('Download a safety ZIP backup of this device before replacing its library?');
         if (backupFirst) {
