@@ -5755,37 +5755,46 @@ window.promptYouTube = async function() {
 };
 
 window.deleteSong = async function(id) {
-    if(!await lbmConfirm("Delete track?")) return;
-    await dbTx('songs', 'readwrite', s => s.delete(id));
-    await dbTx('meta', 'readwrite', s => s.delete(id));
-    STATE.songs = STATE.songs.filter(x=>x.id!==id);
-    STATE.selectedSongs.delete(id);
-    STATE.history = STATE.history.filter(x=>x!==id);
-    STATE.playbackHistory = STATE.playbackHistory.filter(x=>x!==id);
-    if (STATE.historyIndex >= STATE.playbackHistory.length) STATE.historyIndex = STATE.playbackHistory.length - 1;
-    const wasPlaying = STATE.activeId === id;
-    const removedBeforeCurrent = STATE.queue.slice(0, Math.max(0, STATE.queueIndex)).filter(x=>x===id).length;
-    STATE.queue = STATE.queue.filter(x=>x!==id);
-    if(STATE.queueIndex >= 0) STATE.queueIndex -= removedBeforeCurrent;
-    Object.values(STATE.playlists).forEach(p => { const idx=p.indexOf(id); if(idx>-1) p.splice(idx,1); });
-    if(wasPlaying) {
-        document.getElementById('localAudio').pause();
-        const video = document.getElementById('localVideo');
-        video.pause(); video.removeAttribute('src'); video.load();
-        document.getElementById('videoWindow').classList.add('hidden');
-        if (currentObjectURL) { URL.revokeObjectURL(currentObjectURL); currentObjectURL = null; }
-        if(ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
-        STATE.activeId = null;
-        STATE.isPlaying = false;
-        STATE.playbackMode = 'none';
-        if(STATE.queueIndex >= STATE.queue.length) STATE.queueIndex = -1;
+    if (!safeTrackId(id)) return;
+    const song = STATE.songs.find(item=>item.id===id);
+    if (!song) return;
+    const title = getMeta(song).title || song.name || 'this track';
+    if (!await lbmConfirm(`Delete "${title}" from LocalBox Music? This removes the stored media copy from this device.`)) return;
+    try {
+        await new Promise((resolve,reject)=>{
+            const tx=db.transaction(['songs','meta'],'readwrite');
+            tx.objectStore('songs').delete(id);
+            tx.objectStore('meta').delete(id);
+            tx.oncomplete=resolve;
+            tx.onerror=tx.onabort=()=>reject(tx.error||new Error('Could not delete the track and its metadata'));
+        });
+    } catch (error) {
+        console.error(error); showToast(error.message || 'Track was not deleted.',true); return;
     }
-    persistState();
-    window.nav(STATE.currentView, STATE.currentFilter);
-    renderRightQueue();
-    if(wasPlaying && STATE.queueIndex >= 0) playActiveIndex();
-    else if(wasPlaying) updatePlayStateUI();
-    showToast("Track deleted");
+    STATE.songs=STATE.songs.filter(item=>item.id!==id);
+    STATE.selectedSongs.delete(id); STATE.favorites.delete(id);
+    STATE.history=STATE.history.filter(item=>item!==id);
+    STATE.playbackHistory=STATE.playbackHistory.filter(item=>item!==id);
+    if(STATE.historyIndex>=STATE.playbackHistory.length)STATE.historyIndex=STATE.playbackHistory.length-1;
+    const wasPlaying=STATE.activeId===id;
+    const removedBeforeCurrent=STATE.queue.slice(0,Math.max(0,STATE.queueIndex)).filter(item=>item===id).length;
+    STATE.queue=STATE.queue.filter(item=>item!==id);
+    if(STATE.queueIndex>=0)STATE.queueIndex-=removedBeforeCurrent;
+    Object.values(STATE.playlists).forEach(list=>{if(Array.isArray(list)){const index=list.indexOf(id);if(index>-1)list.splice(index,1);}});
+    if(wasPlaying){
+        playRequestId++;
+        document.getElementById('localAudio').pause();
+        const video=document.getElementById('localVideo');video.pause();video.removeAttribute('src');video.load();
+        document.getElementById('videoWindow').classList.add('hidden');
+        if(currentObjectURL){URL.revokeObjectURL(currentObjectURL);currentObjectURL=null;}
+        if(ytPlayer&&typeof ytPlayer.pauseVideo==='function')ytPlayer.pauseVideo();
+        STATE.activeId=null;STATE.isPlaying=false;STATE.playbackMode='none';
+        if(STATE.queueIndex>=STATE.queue.length)STATE.queueIndex=-1;
+    }
+    const saved=persistState();
+    window.nav(STATE.currentView,STATE.currentFilter);renderRightQueue();
+    if(wasPlaying&&STATE.queueIndex>=0)playActiveIndex();else if(wasPlaying)updatePlayStateUI();
+    showToast(saved?'Track deleted':'Track deleted, but some library references could not be saved. Check storage space.',!saved);
 };
 
 // --- 9. UTILS & SHORTCUTS ---
