@@ -4180,6 +4180,10 @@ let googleAccessToken = null;
 let googleUser = null;
 let googleDriveFileId = null;
 let googleDriveFolderId = null;
+let googleDriveModifiedTime = null;
+let googleDriveConflictTime = null;
+let googleDriveConflict = false;
+let googleDriveSaveBusy = false;
 
 function googleIsConfigured() {
     return GOOGLE_CLIENT_ID && !GOOGLE_CLIENT_ID.startsWith('YOUR_GOOGLE_');
@@ -4296,11 +4300,22 @@ async function findOrCreateGoogleDriveSave() {
         googleDriveFolderId = (await create.json()).id;
     }
     const qFile = encodeURIComponent(`name='cloud-save.json' and '${googleDriveFolderId}' in parents and trashed=false`);
-    const fileRes = await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${qFile}&spaces=drive&fields=files(id,name,modifiedTime)&pageSize=10`);
+    const fileRes = await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${qFile}&spaces=drive&fields=files(id,name,modifiedTime,version)&pageSize=10`);
     const fileData = await fileRes.json();
-    googleDriveFileId = fileData.files?.[0]?.id || null;
-    const modified = fileData.files?.[0]?.modifiedTime;
-    setGoogleSyncStatus(modified ? `Cloud save found · Last changed ${new Date(modified).toLocaleString()}` : 'Connected. No cloud save yet.');
+    const remoteFile = fileData.files?.[0] || null;
+    const nextId = remoteFile?.id || null;
+    const modified = remoteFile?.modifiedTime || null;
+    if (googleDriveFileId && nextId === googleDriveFileId && googleDriveModifiedTime && modified && modified !== googleDriveModifiedTime) {
+        googleDriveConflict = true;
+        googleDriveConflictTime = modified;
+    } else if (!googleDriveFileId || nextId !== googleDriveFileId) {
+        googleDriveModifiedTime = modified;
+        googleDriveConflict = false;
+        googleDriveConflictTime = null;
+    }
+    googleDriveFileId = nextId;
+    setGoogleSyncStatus(googleDriveConflict ? 'Cloud save changed on another device · Restore before syncing' :
+        modified ? `Cloud save found · Last changed ${new Date(modified).toLocaleString()}` : 'Connected. No cloud save yet.');
 }
 
 function buildCloudSave() {
@@ -4325,19 +4340,26 @@ function makeMultipartBody(metadata, json) {
 }
 
 async function saveToGoogleDrive() {
+    if (googleDriveSaveBusy) return showToast('A Google Drive operation is already running.',true);
+    googleDriveSaveBusy = true;
     try {
         if (!googleUser) return googleSignIn();
         await findOrCreateGoogleDriveSave();
+        if (googleDriveConflict) throw new Error('The cloud save changed on another device. Restore that version before syncing so neither device overwrites the other.');
         const payload = buildCloudSave();
-        const {boundary, body} = makeMultipartBody({name:'cloud-save.json',mimeType:'application/json',parents:googleDriveFileId ? undefined : [googleDriveFolderId]}, payload);
+        const {boundary,body} = makeMultipartBody({name:'cloud-save.json',mimeType:'application/json',parents:googleDriveFileId ? undefined : [googleDriveFolderId]},payload);
         const endpoint = googleDriveFileId
             ? `https://www.googleapis.com/upload/drive/v3/files/${googleDriveFileId}?uploadType=multipart&fields=id,modifiedTime`
             : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime';
-        const res = await driveRequest(endpoint, {method:googleDriveFileId ? 'PATCH' : 'POST', headers:{'Content-Type':`multipart/related; boundary=${boundary}`}, body});
-        const data = await res.json(); googleDriveFileId = data.id || googleDriveFileId;
-        const when = data.modifiedTime ? new Date(data.modifiedTime).toLocaleString() : new Date().toLocaleString();
-        setGoogleSyncStatus(`Saved to Google Drive · ${when}`); showToast('Cloud save uploaded');
-    } catch (e) { console.error(e); showToast(`Cloud save failed: ${e.message}`, true); }
+        const res = await driveRequest(endpoint,{method:googleDriveFileId?'PATCH':'POST',headers:{'Content-Type':`multipart/related; boundary=${boundary}`},body});
+        const data = await res.json();
+        googleDriveFileId = data.id || googleDriveFileId;
+        googleDriveModifiedTime = data.modifiedTime || new Date().toISOString();
+        googleDriveConflict = false; googleDriveConflictTime = null;
+        setGoogleSyncStatus(`Saved to Google Drive · ${new Date(googleDriveModifiedTime).toLocaleString()}`);
+        showToast('Cloud save uploaded');
+    } catch (error) { console.error(error); showToast(`Cloud save failed: ${error.message}`,true); }
+    finally { googleDriveSaveBusy = false; }
 }
 window.saveToGoogleDrive = saveToGoogleDrive;
 
@@ -4397,6 +4419,8 @@ async function restoreFromGoogleDrive() {
         STATE.queue=queue; STATE.youtubePlaylists=youtubePlaylists; STATE.settings=settings;
         if (!persistState()) throw new Error('Cloud library records were restored, but local preferences could not be synchronized. Check available storage before using Sync.');
         applySettingsStyle(); window.nav(STATE.currentView||'home'); renderRightQueue();
+        if (googleDriveConflictTime) googleDriveModifiedTime = googleDriveConflictTime;
+        googleDriveConflict = false; googleDriveConflictTime = null;
         setGoogleSyncStatus(`Restored from Google Drive · ${new Date().toLocaleString()}`);
         showToast('Cloud save restored');
     } catch (error) { console.error(error); showToast(`Cloud restore failed: ${error.message}`,true); }
