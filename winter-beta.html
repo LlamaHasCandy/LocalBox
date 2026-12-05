@@ -4176,11 +4176,14 @@ const GOOGLE_CLIENT_ID = '78359983159-8m6ireqi6vg8msb6t5pqvcb415ck9r9h.apps.goog
 const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const GOOGLE_PROFILE_SCOPE = 'openid email profile';
 let googleTokenClient = null;
+let googleIdentityLoadPromise = null;
 let googleAccessToken = null;
 let googleUser = null;
 let googleDriveFileId = null;
 let googleDriveFolderId = null;
 let googleDriveModifiedTime = null;
+let googleDriveLastKnownFileId = null;
+let googleDriveLookupBusy = false;
 let googleDriveConflictTime = null;
 let googleDriveConflict = false;
 let googleDriveSaveBusy = false;
@@ -4220,15 +4223,19 @@ async function waitForGoogleIdentity() {
     return false;
 }
 
-async function googleSignIn() {
-    if (!window.google?.accounts?.oauth2) {
-        await new Promise((resolve,reject) => {
+async function ensureGoogleIdentity() {
+    if (window.google?.accounts?.oauth2) return;
+    if (!googleIdentityLoadPromise) {
+        googleIdentityLoadPromise = new Promise((resolve,reject) => {
             const script=document.createElement('script');
-            script.src='https://accounts.google.com/gsi/client'; script.async=true; script.defer=true;
-            script.onload=resolve; script.onerror=()=>reject(new Error('Google sign-in could not be loaded.'));
+            script.src='https://accounts.google.com/gsi/client';script.async=true;script.defer=true;
+            script.onload=resolve;script.onerror=()=>{googleIdentityLoadPromise=null;reject(new Error('Google sign-in could not be loaded.'));};
             document.head.appendChild(script);
         });
     }
+    await googleIdentityLoadPromise;
+}
+async function googleSignIn() {
     if (window.location.protocol === 'file:') {
         showToast('Google Sign-In needs LocalBox served from http:// or https://, not a file:// URL.', true);
         return;
@@ -4237,6 +4244,8 @@ async function googleSignIn() {
         showToast('Add your Google OAuth client ID to GOOGLE_CLIENT_ID first.', true);
         return;
     }
+    try { await ensureGoogleIdentity(); }
+    catch (error) { showToast(error.message || 'Google Sign-In could not be loaded.',true); return; }
     if (!(await waitForGoogleIdentity())) {
         showToast('Google Sign-In is still loading. Try again in a moment.', true);
         return;
@@ -4289,6 +4298,9 @@ async function driveRequest(url, options = {}) {
 }
 
 async function findOrCreateGoogleDriveSave() {
+    if (googleDriveLookupBusy) throw new Error('A Google Drive lookup is already running.');
+    googleDriveLookupBusy = true;
+    try {
     const qFolder = encodeURIComponent("name='LocalBox' and mimeType='application/vnd.google-apps.folder' and trashed=false");
     const folderRes = await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${qFolder}&spaces=drive&fields=files(id,name)&pageSize=10`);
     const folderData = await folderRes.json();
@@ -4305,7 +4317,7 @@ async function findOrCreateGoogleDriveSave() {
     const remoteFile = fileData.files?.[0] || null;
     const nextId = remoteFile?.id || null;
     const modified = remoteFile?.modifiedTime || null;
-    if (googleDriveFileId && nextId === googleDriveFileId && googleDriveModifiedTime && modified && modified !== googleDriveModifiedTime) {
+    if ((googleDriveLastKnownFileId || googleDriveFileId) && nextId === (googleDriveLastKnownFileId || googleDriveFileId) && googleDriveModifiedTime && modified && modified !== googleDriveModifiedTime) {
         googleDriveConflict = true;
         googleDriveConflictTime = modified;
     } else if (!googleDriveFileId || nextId !== googleDriveFileId) {
@@ -4314,8 +4326,10 @@ async function findOrCreateGoogleDriveSave() {
         googleDriveConflictTime = null;
     }
     googleDriveFileId = nextId;
+    googleDriveLastKnownFileId = nextId;
     setGoogleSyncStatus(googleDriveConflict ? 'Cloud save changed on another device · Restore before syncing' :
         modified ? `Cloud save found · Last changed ${new Date(modified).toLocaleString()}` : 'Connected. No cloud save yet.');
+    } finally { googleDriveLookupBusy = false; }
 }
 
 function buildCloudSave() {
@@ -4354,6 +4368,7 @@ async function saveToGoogleDrive() {
         const res = await driveRequest(endpoint,{method:googleDriveFileId?'PATCH':'POST',headers:{'Content-Type':`multipart/related; boundary=${boundary}`},body});
         const data = await res.json();
         googleDriveFileId = data.id || googleDriveFileId;
+        googleDriveLastKnownFileId = googleDriveFileId;
         googleDriveModifiedTime = data.modifiedTime || new Date().toISOString();
         googleDriveConflict = false; googleDriveConflictTime = null;
         setGoogleSyncStatus(`Saved to Google Drive · ${new Date(googleDriveModifiedTime).toLocaleString()}`);
@@ -4439,6 +4454,7 @@ async function restoreFromGoogleDrive() {
         }
         applySettingsStyle(); window.nav(STATE.currentView||'home'); renderRightQueue();
         if (googleDriveConflictTime) googleDriveModifiedTime = googleDriveConflictTime;
+        googleDriveLastKnownFileId = googleDriveFileId;
         googleDriveConflict = false; googleDriveConflictTime = null;
         setGoogleSyncStatus(`Restored from Google Drive · ${new Date().toLocaleString()}`);
         showToast('Cloud save restored');
