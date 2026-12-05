@@ -1321,6 +1321,7 @@ function lbmConfirm(message) { return localBoxDialog('confirm', message); }
 function lbmAlert(message) { return localBoxDialog('alert', message); }
 
 const TRACK_ID_RE=/^[A-Za-z0-9_-]{1,64}$/;
+const legacyIdRemap = new Map();
 const YOUTUBE_ID_RE=/^[A-Za-z0-9_-]{11}$/;
 function safeTrackId(value){return typeof value==='string'&&TRACK_ID_RE.test(value);}
 function safeArtworkSource(value,limit=4*1024*1024){return typeof value==='string'&&value.length<=limit&&/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(value)?value:'';}
@@ -1426,7 +1427,7 @@ async function migrateLegacy() {
                         const store = newTx.objectStore('songs');
                         oldSongs.forEach(raw => {
                             const clean = sanitizeTrack(raw);
-                            if (clean) store.put(clean);
+                            if (clean) { if (typeof raw.id === 'string') legacyIdRemap.set(raw.id,clean.id); store.put(clean); }
                         });
                     } catch (error) {
                         oldDb.close(); showToast('Legacy migration failed; the original library was preserved.',true); return finish();
@@ -1496,7 +1497,7 @@ async function loadCoreData() {
         }
         s.dateAdded = s.dateAdded || Date.now();
     });
-    const loadedIdMap = new Map(), usedIds = new Set(), changedIds = [];
+    const loadedIdMap = new Map(legacyIdRemap), usedIds = new Set(), changedIds = [];
     STATE.songs = STATE.songs.map(raw => {
         const oldId = raw?.id;
         let id = safeTrackId(oldId) && !usedIds.has(oldId) ? oldId : createID();
@@ -4608,9 +4609,9 @@ async function findZipEntries(file) {
         if (pos + 46 + nameLen + extraLen + commentLen > central.length) throw new Error('Truncated ZIP directory');
         const nameBytes = central.subarray(pos + 46, pos + 46 + nameLen);
         const name = decoder.decode(nameBytes);
-        if (!name || name.startsWith('/') || name.includes('\\\\') || name.split('/').some(part => part === '..' || part === '.')) throw new Error('ZIP contains an unsafe entry path');
+        if (!name || name.startsWith('/') || name.includes(String.fromCharCode(92)) || name.split('/').some(part => part === '..' || part === '.')) throw new Error('ZIP contains an unsafe entry path');
         if (entries.has(name)) throw new Error('ZIP contains duplicate entry names');
-        entries.set(name, {name, flags, method, crc, size, compressedSize, localOffset});
+        entries.set(name, {name, flags, method, crc, size, compressedSize, localOffset, centralOffset});
         pos += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
@@ -4619,14 +4620,20 @@ async function findZipEntries(file) {
 async function readZipEntry(file, entry, asText = false, maxOutputBytes = Infinity) {
     if (entry.flags & 0x01) throw new Error('Encrypted ZIP archives are not supported');
     if (entry.method !== 0 && entry.method !== 8) throw new Error('Unsupported ZIP compression method: ' + entry.method);
-    if (entry.size > maxOutputBytes) throw new Error('ZIP entry exceeds the import size limit');
+    if (!Number.isFinite(maxOutputBytes) || entry.size > maxOutputBytes) throw new Error('ZIP entry exceeds the import size limit');
+    if (entry.compressedSize > maxOutputBytes + 1024*1024) throw new Error('ZIP compressed entry exceeds the import size limit');
+    if (entry.localOffset >= entry.centralOffset) throw new Error('ZIP local entry overlaps its central directory');
     const local = new Uint8Array(await file.slice(entry.localOffset, entry.localOffset + 30).arrayBuffer());
     if (local.length < 30 || new DataView(local.buffer).getUint32(0, true) !== ZIP_LOCAL_SIG) throw new Error('Invalid ZIP local header');
     const lv = new DataView(local.buffer);
+    const localFlags=lv.getUint16(6,true), localMethod=lv.getUint16(8,true);
+    if (localFlags !== entry.flags || localMethod !== entry.method) throw new Error('ZIP local and central headers do not match');
     const nameLen = lv.getUint16(26, true), extraLen = lv.getUint16(28, true);
+    const localName = new TextDecoder().decode(await file.slice(entry.localOffset+30,entry.localOffset+30+nameLen).arrayBuffer());
+    if (localName !== entry.name) throw new Error('ZIP local filename does not match its directory entry');
     const start = entry.localOffset + 30 + nameLen + extraLen;
     const compressedSize = entry.compressedSize ?? entry.size;
-    if (start < 0 || start + compressedSize > file.size) throw new Error('ZIP entry data is truncated');
+    if (start < 0 || start + compressedSize > entry.centralOffset) throw new Error('ZIP entry data is truncated or overlaps the central directory');
     const compressed = file.slice(start, start + compressedSize);
     if (entry.method === 0) {
         if (compressed.size !== entry.size) throw new Error('Invalid uncompressed ZIP entry size');
