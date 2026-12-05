@@ -617,6 +617,7 @@ impl LocalBox {
             }
             if let Screen::Playlist(name) = self.screen.clone() {
                 if pill(ui, "Edit playlist", p, false) {
+                    self.new_playlist = name.clone();
                     self.rename_from = Some(name);
                 }
                 egui::ComboBox::from_id_salt("playlist_actions")
@@ -850,11 +851,247 @@ impl LocalBox {
         });
     }
 
+    fn create_playlist(&mut self) {
+        let name = self.new_playlist.trim().to_owned();
+        if name.is_empty() { self.status = "Enter a playlist name".into(); return; }
+        if self.library.playlists.iter().any(|p| p.name.eq_ignore_ascii_case(&name)) {
+            self.status = "A playlist with this name already exists".into();
+            return;
+        }
+        self.library.playlists.push(model::Playlist { name: name.clone(), songs: vec![] });
+        self.new_playlist.clear();
+        self.create_playlist_open = false;
+        self.screen = Screen::Playlist(name);
+        self.persist();
+    }
+
+    fn export_backup(&mut self) {
+        if let Some(path) = rfd::FileDialog::new().set_file_name("localbox-native-backup.json")
+            .add_filter("JSON", &["json"]).save_file() {
+            match serde_json::to_vec_pretty(&self.library) {
+                Ok(bytes) => match std::fs::write(path, bytes) {
+                    Ok(()) => self.status = "Library backup exported".into(),
+                    Err(e) => self.status = format!("Backup failed: {e}"),
+                },
+                Err(e) => self.status = format!("Backup serialization failed: {e}"),
+            }
+        }
+    }
+
+    fn import_backup(&mut self) {
+        if let Some(path) = rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file() {
+            let imported: Result<Library, String> = std::fs::read(path).map_err(|e| e.to_string())
+                .and_then(|bytes| serde_json::from_slice(&bytes).map_err(|e| e.to_string()));
+            match imported {
+                Ok(new_library) => {
+                    if let Some(a) = &mut self.audio { a.stop(); }
+                    self.current = None; self.queue.clear(); self.queue_index = 0;
+                    self.library = new_library;
+                    self.cover_cache.clear(); self.artwork_path = None; self.lyric_for = None;
+                    if let Some(a) = &mut self.audio {
+                        a.set_volume(self.library.volume);
+                        a.set_eq(self.library.eq_bands, self.library.eq_bypass);
+                    }
+                    self.persist();
+                    self.status = "Native library backup imported. Check file paths.".into();
+                }
+                Err(e) => self.status = format!("Couldn't import backup: {e}"),
+            }
+        }
+    }
+
+    fn remove_selected(&mut self) {
+        let paths: Vec<_> = self.selected.drain().collect();
+        if paths.is_empty() { self.confirm_remove = None; return; }
+        if self.current.as_ref().is_some_and(|p| paths.contains(p)) {
+            if let Some(a) = &mut self.audio { a.stop(); }
+            self.current = None;
+            self.artwork_path = None;
+        }
+        self.library.songs.retain(|s| !paths.contains(&s.path));
+        self.library.favorites.retain(|p| !paths.contains(p));
+        self.library.history.retain(|p| !paths.contains(p));
+        for list in &mut self.library.playlists { list.songs.retain(|p| !paths.contains(p)); }
+        self.queue.retain(|p| !paths.contains(p));
+        self.queue_index = self.queue_index.min(self.queue.len().saturating_sub(1));
+        self.confirm_remove = None;
+        self.persist();
+        self.status = format!("Removed {} track reference(s); audio files were NOT deleted.", paths.len());
+    }
+
+    fn show_dialogs(&mut self, ctx: &Context, _p: Palette) {
+        if self.create_playlist_open {
+            let mut open = true;
+            egui::Window::new("Create playlist").collapsible(false).resizable(false)
+                .open(&mut open).show(ctx, |ui| {
+                    ui.label("Playlist name");
+                    ui.text_edit_singleline(&mut self.new_playlist);
+                    ui.horizontal(|ui| {
+                        if ui.button("Create playlist").clicked() { self.create_playlist(); }
+                        if ui.button("Cancel").clicked() { self.create_playlist_open = false; }
+                    });
+                });
+            if !open { self.create_playlist_open = false; }
+        }
+        if let Some(old) = self.rename_from.clone() {
+            let mut open = true;
+            egui::Window::new("Edit playlist").collapsible(false).resizable(false)
+                .open(&mut open).show(ctx, |ui| {
+                    ui.label("New playlist name");
+                    ui.text_edit_singleline(&mut self.new_playlist);
+                    ui.horizontal(|ui| {
+                        if ui.button("Save name").clicked() {
+                            let new = self.new_playlist.trim().to_owned();
+                            if !new.is_empty() && (new == old || !self.library.playlists.iter().any(|p| p.name.eq_ignore_ascii_case(&new))) {
+                                if let Some(list) = self.library.playlists.iter_mut().find(|p| p.name == old) { list.name = new.clone(); }
+                                if self.screen == Screen::Playlist(old.clone()) { self.screen = Screen::Playlist(new); }
+                                self.rename_from = None;
+                                self.new_playlist.clear();
+                                self.persist();
+                            }
+                        }
+                        if ui.button("Cancel").clicked() { self.rename_from = None; }
+                    });
+                });
+            if !open { self.rename_from = None; }
+        }
+        if let Some(path) = self.edit_metadata.clone() {
+            let mut open = true;
+            egui::Window::new("Edit track metadata").collapsible(false).resizable(false)
+                .default_width(410.0).open(&mut open).show(ctx, |ui| {
+                    ui.label("Title"); ui.text_edit_singleline(&mut self.edit_title);
+                    ui.label("Artist"); ui.text_edit_singleline(&mut self.edit_artist);
+                    ui.label("Album"); ui.text_edit_singleline(&mut self.edit_album);
+                    ui.label(RichText::new("Edits are stored in the Local Box catalog, not written to your audio file.").small());
+                    ui.horizontal(|ui| {
+                        if ui.button("Save changes").clicked() {
+                            if let Some(song) = self.library.songs.iter_mut().find(|s| s.path == path) {
+                                song.title = self.edit_title.trim().to_owned();
+                                song.artist = self.edit_artist.trim().to_owned();
+                                song.album = self.edit_album.trim().to_owned();
+                                self.persist();
+                            }
+                            self.edit_metadata = None;
+                        }
+                        if ui.button("Cancel").clicked() { self.edit_metadata = None; }
+                    });
+                });
+            if !open { self.edit_metadata = None; }
+        }
+        if self.confirm_remove.is_some() {
+            egui::Window::new("Remove tracks from library?").collapsible(false).resizable(false).show(ctx, |ui| {
+                ui.label(format!("Remove {} selected track(s)?", self.selected.len()));
+                ui.label("The original music files will stay on disk.");
+                ui.horizontal(|ui| {
+                    if ui.button("Remove references").clicked() { self.remove_selected(); }
+                    if ui.button("Cancel").clicked() { self.confirm_remove = None; }
+                });
+            });
+        }
+        if let Some(name) = self.confirm_playlist_remove.clone() {
+            egui::Window::new("Delete playlist?").collapsible(false).resizable(false).show(ctx, |ui| {
+                ui.label(format!("Delete {name}? Music files stay untouched."));
+                ui.horizontal(|ui| {
+                    if ui.button("Delete playlist").clicked() {
+                        self.library.playlists.retain(|p| p.name != name);
+                        if self.screen == Screen::Playlist(name.clone()) { self.screen = Screen::Library; }
+                        self.confirm_playlist_remove = None; self.persist();
+                    }
+                    if ui.button("Cancel").clicked() { self.confirm_playlist_remove = None; }
+                });
+            });
+        }
+    }
+
+    fn account_view(&mut self, ui: &mut Ui, p: Palette) {
+        ui.label(RichText::new("Account").size(36.0).strong().color(p.text));
+        ui.add_space(22.0);
+        ui.label(RichText::new("Local Box Music").size(22.0).strong().color(p.text));
+        ui.label(RichText::new("Offline-first library • no sign-in required").size(13.0).color(p.muted));
+        ui.add_space(25.0);
+        egui::Frame::new().fill(p.raised).corner_radius(12).inner_margin(egui::Margin::same(18)).show(ui, |ui| {
+            ui.label(RichText::new("Your music").size(18.0).strong().color(p.text));
+            ui.label(format!("{} tracks", self.library.songs.len()));
+            ui.label(format!("{} playlists", self.library.playlists.len()));
+            ui.label(format!("{} favorites", self.library.favorites.len()));
+        });
+        ui.add_space(20.0);
+        ui.label(RichText::new("Google Drive sync").strong().size(19.0).color(p.text));
+        ui.label(RichText::new("Cloud sign-in is not supported by this native preview. Local playback and backups work without an account.").size(13.0).color(p.muted));
+        ui.add_space(14.0);
+        if ui.button("Export local backup").clicked() { self.export_backup(); }
+    }
+
+    fn queue_view(&mut self, ui: &mut Ui, p: Palette) {
+        ui.label(RichText::new("Queue").size(36.0).strong().color(p.text));
+        ui.add_space(16.0);
+        ui.horizontal(|ui| {
+            if pill(ui, "Play All", p, false) && !self.queue.is_empty() {
+                self.queue_index = 0; self.play_path(self.queue[0].clone());
+            }
+            if pill(ui, "Clear upcoming", p, false) {
+                self.queue.truncate((self.queue_index+1).min(self.queue.len()));
+            }
+        });
+        ui.add_space(16.0);
+        egui::ScrollArea::vertical().id_salt("queue_full").show(ui, |ui| {
+            let queue = self.queue.clone();
+            if queue.is_empty() { ui.label(RichText::new("Your queue is empty").color(p.muted)); }
+            for (n, path) in queue.iter().enumerate() {
+                let song = self.song(path).cloned();
+                if let Some(song) = song {
+                    ui.horizontal(|ui| {
+                        if ui.add_sized([ui.available_width()*0.63, 38.0],
+                            egui::Button::new(RichText::new(format!("{}  {} — {}", if n==self.queue_index {"▶"} else {"  "}, song.title,song.artist)).color(p.text))
+                                .fill(if n==self.queue_index {p.selected} else {p.raised})).clicked() {
+                            self.queue_index=n; self.play_path(path.clone());
+                        }
+                        if n>self.queue_index && ui.button("↑").clicked() { self.queue.swap(n-1,n); }
+                        if n+1<self.queue.len() && ui.button("↓").clicked() { self.queue.swap(n,n+1); }
+                        if n>self.queue_index && visual::icon_button(ui,"trash","Remove upcoming",false,p.muted,p.raised) {
+                            self.queue.remove(n);
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    fn now_playing_view(&mut self, ui: &mut Ui, p: Palette) {
+        ui.label(RichText::new("Now Playing").size(36.0).strong().color(p.text));
+        ui.add_space(14.0);
+        ui.vertical_centered(|ui| {
+            let size = ui.available_width().min(ui.available_height()*0.68).min(440.0).max(150.0);
+            if let Some(art) = &self.artwork {
+                ui.add(egui::Image::new((art.id(), Vec2::splat(size))).corner_radius(14));
+            } else {
+                egui::Frame::new().fill(p.raised).corner_radius(14).show(ui, |ui| {
+                    ui.set_min_size(Vec2::splat(size));
+                    ui.centered_and_justified(|ui| { visual::icon(ui,"music",60.0,p.muted); });
+                });
+            }
+            ui.add_space(20.0);
+            if let Some(song) = self.current.as_ref().and_then(|path|self.song(path)) {
+                ui.label(RichText::new(&song.title).size(26.0).strong().color(p.text));
+                ui.label(RichText::new(format!("{}  •  {}", song.artist,song.album)).size(15.0).color(p.muted));
+            } else {
+                ui.label(RichText::new("Select a track").color(p.muted));
+            }
+            ui.add_space(12.0);
+            if ui.button("Show lyrics").clicked() { self.right_tab=RightTab::Lyrics; }
+        });
+    }
+
     fn center(&mut self, ctx: &Context, p: Palette) {
         egui::CentralPanel::default().frame(panel_frame(p.panel)).show(ctx, |ui| {
             self.toolbar(ui, p);
-            if self.screen == Screen::Settings { self.settings_view(ui, p); }
-            else { self.library_view(ui, p); }
+            match self.screen.clone() {
+                Screen::Settings => self.settings_view(ui, p),
+                Screen::Account => self.account_view(ui, p),
+                Screen::Queue => self.queue_view(ui, p),
+                Screen::NowPlaying => self.now_playing_view(ui, p),
+                _ => self.library_view(ui, p),
+            }
         });
     }
 
