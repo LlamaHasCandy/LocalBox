@@ -1381,11 +1381,35 @@ async function initDB() {
         req.onsuccess = async e => {
             db = e.target.result;
             db.onversionchange = () => db.close();
-            try { await migrateLegacy(); await loadCoreData(); resolve(); }
+            try { await migrateLegacy(); await loadCoreData(); await checkUpgradeBackup(); resolve(); }
             catch (error) { reject(error); }
         };
         req.onerror = () => reject(req.error || new Error('Database could not be opened'));
     });
+}
+
+async function checkUpgradeBackup() {
+    const currentVersion = '0.8.2';
+    let previousVersion = null;
+    try { previousVersion = localStorage.getItem('lb_app_version'); }
+    catch (error) { showToast('Could not read the LocalBox version marker; library data was not changed.',true); return; }
+    const hasData = STATE.songs.length || Object.keys(STATE.playlists).length || STATE.history.length || STATE.favorites.size || STATE.queue.length;
+    if (hasData && previousVersion !== currentVersion) {
+        const backupNow = await lbmConfirm('LocalBox Music 0.8.2 has been updated. Download a safety ZIP v2 backup before continuing?');
+        if (backupNow) {
+            try {
+                const blob = await createLibraryZip(), url = URL.createObjectURL(blob);
+                const link = document.createElement('a'); link.href=url; link.download='localbox_pre_0.8.2_upgrade.zip';
+                link.click(); setTimeout(()=>URL.revokeObjectURL(url),60000);
+                showToast('Upgrade safety backup prepared');
+            } catch (error) {
+                showToast('Upgrade backup failed; your existing library was left unchanged: '+error.message,true);
+                return;
+            }
+        }
+    }
+    try { localStorage.setItem('lb_app_version',currentVersion); }
+    catch (error) { showToast('Could not save the LocalBox version marker. Your library remains available.',true); }
 }
 
 async function migrateLegacy() {
