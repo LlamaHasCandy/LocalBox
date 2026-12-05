@@ -33,7 +33,7 @@ async fn discord_presence(state: State<'_, Presence>, enabled: bool, title: Stri
         let description = clean(if album.trim().is_empty() { artist } else { format!("{artist} — {album}") });
         let mut activity = Activity::new().activity_type(ActivityType::Listening)
             .details(title).state(description)
-            .assets(Assets::new().large_image(if winter { "winter" } else { "localbox" }).large_text("Local Box Music"));
+            .assets(Assets::new().large_image(if winter { "winter" } else { "localbox" }).large_text("LocalBox Music"));
         if let (Some(s), Some(e)) = (start, end) {
             if s > 0 && e > s { activity = activity.timestamps(Timestamps::new().start(s).end(e)); }
         }
@@ -50,5 +50,5 @@ fn main() {
         .manage(Presence::default())
         .invoke_handler(tauri::generate_handler![discord_presence])
         .run(tauri::generate_context!())
-        .expect("Local Box desktop failed to start");
+        .expect("LocalBox desktop failed to start");
 }
