@@ -4408,6 +4408,11 @@ async function restoreFromGoogleDrive() {
         const youtubePlaylists = new Set(Array.isArray(cloud.youtubePlaylists)
             ? cloud.youtubePlaylists.filter(name=>typeof name==='string'&&Object.prototype.hasOwnProperty.call(playlists,name)) : []);
         const settings = sanitizeSettings({...cloud.settings,bgImage:STATE.settings.bgImage},STATE.settings);
+        const previous = {
+            songs:STATE.songs, meta:await dbTx('meta','readonly',store=>store.getAll())||[],
+            playlists:STATE.playlists, history:STATE.history, favorites:STATE.favorites,
+            queue:STATE.queue, youtubePlaylists:STATE.youtubePlaylists, settings:STATE.settings
+        };
         await new Promise((resolve,reject)=>{
             const tx=db.transaction(['songs','meta'],'readwrite');
             const songsStore=tx.objectStore('songs'),metaStore=tx.objectStore('meta');
@@ -4417,7 +4422,21 @@ async function restoreFromGoogleDrive() {
         });
         STATE.songs=merged; STATE.playlists=playlists; STATE.history=history; STATE.favorites=favorites;
         STATE.queue=queue; STATE.youtubePlaylists=youtubePlaylists; STATE.settings=settings;
-        if (!persistState()) throw new Error('Cloud library records were restored, but local preferences could not be synchronized. Check available storage before using Sync.');
+        if (!persistState()) {
+            await new Promise((resolve,reject)=>{
+                const tx=db.transaction(['songs','meta'],'readwrite');
+                const songsStore=tx.objectStore('songs'),metaStore=tx.objectStore('meta');
+                songsStore.clear();metaStore.clear();
+                previous.songs.forEach(song=>songsStore.put(song));
+                previous.meta.forEach(meta=>metaStore.put(meta));
+                tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error||new Error('Could not roll back failed cloud restore'));
+            });
+            STATE.songs=previous.songs;STATE.playlists=previous.playlists;STATE.history=previous.history;
+            STATE.favorites=previous.favorites;STATE.queue=previous.queue;STATE.youtubePlaylists=previous.youtubePlaylists;
+            STATE.settings=previous.settings;
+            applySettingsStyle();window.nav(STATE.currentView||'home');renderRightQueue();
+            throw new Error('Cloud restore was rolled back because local preferences could not be saved. Your previous library was preserved.');
+        }
         applySettingsStyle(); window.nav(STATE.currentView||'home'); renderRightQueue();
         if (googleDriveConflictTime) googleDriveModifiedTime = googleDriveConflictTime;
         googleDriveConflict = false; googleDriveConflictTime = null;
