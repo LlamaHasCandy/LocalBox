@@ -42,9 +42,9 @@ impl Palette {
                 muted: rgb(162, 170, 165), accent: rgb(61, 220, 121), line: rgb(52, 73, 55),
             },
             Theme::Winter => Self {
-                base: rgb(23, 12, 80), panel: rgb(43, 39, 92), raised: rgb(54, 51, 107),
-                selected: rgb(70, 59, 133), text: rgb(249, 249, 255),
-                muted: rgb(190, 191, 221), accent: rgb(155, 220, 255), line: rgb(84, 78, 142),
+                base: rgb(1, 30, 111), panel: rgb(41, 38, 92), raised: rgb(41, 71, 141),
+                selected: rgb(40, 75, 157), text: rgb(248, 251, 255),
+                muted: rgb(213, 228, 255), accent: rgb(155, 220, 255), line: rgb(84, 78, 142),
             },
             Theme::Light => Self {
                 base: rgb(220, 226, 231), panel: rgb(252, 253, 255), raised: rgb(236, 240, 244),
@@ -1095,55 +1095,97 @@ impl LocalBox {
         });
     }
 
+    fn title_bar(&mut self, ctx: &Context, p: Palette) {
+        egui::TopBottomPanel::top("native_chrome").exact_height(39.0)
+            .frame(egui::Frame::new().fill(p.base).inner_margin(egui::Margin::symmetric(12, 4)))
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    let drag_width = (ui.available_width()-138.0).max(200.0);
+                    let (rect, response) = ui.allocate_exact_size(Vec2::new(drag_width, 29.0), egui::Sense::click_and_drag());
+                    ui.painter().text(rect.left_center(),egui::Align2::LEFT_CENTER,
+                        "♪   Local Box Music    ·    Native Preview",
+                        FontId::proportional(12.5),p.text);
+                    if response.drag_started() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                    }
+                    if response.double_clicked() {
+                        let maximized=ctx.input(|i|i.viewport().maximized.unwrap_or(false));
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        if visual::icon_button(ui,"close","Close",false,p.text,p.selected) {
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        }
+                        let maximized=ctx.input(|i|i.viewport().maximized.unwrap_or(false));
+                        if ui.add(egui::Button::new(if maximized {"❐"} else {"□"}).frame(false)).on_hover_text(if maximized {"Restore"} else {"Maximize"}).clicked() {
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
+                        }
+                        if ui.add(egui::Button::new("−").frame(false)).on_hover_text("Minimize").clicked() {
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                        }
+                    });
+                });
+            });
+    }
+
     fn playback_bar(&mut self, ctx: &Context, p: Palette) {
         egui::TopBottomPanel::bottom("native_player")
-            .exact_height(105.0).frame(panel_frame(p.panel))
+            .exact_height(93.0).frame(egui::Frame::new().fill(p.panel).inner_margin(egui::Margin::symmetric(14, 9)))
             .show(ctx, |ui| {
                 let total = ui.available_width();
-                let left = (total * 0.27).max(150.0);
-                let right = (total * 0.19).max(105.0);
-                let center = (total - left - right - 18.0).max(220.0);
+                let left = total * 0.29;
+                let right = total * 0.21;
+                let center = (total - left - right - 30.0).max(230.0);
                 ui.horizontal(|ui| {
-                    ui.allocate_ui_with_layout(Vec2::new(left, 82.0), egui::Layout::left_to_right(Align::Center), |ui| {
+                    ui.allocate_ui_with_layout(Vec2::new(left, 76.0), egui::Layout::left_to_right(Align::Center), |ui| {
                         if let Some(art) = &self.artwork {
-                            ui.add(egui::Image::new((art.id(), Vec2::splat(56.0))).corner_radius(6));
+                            ui.add(egui::Image::new((art.id(), Vec2::splat(57.0))).corner_radius(7));
                         } else {
-                            egui::Frame::new().fill(p.raised).corner_radius(6).show(ui, |ui| {
-                                ui.set_min_size(Vec2::splat(56.0));
-                                ui.centered_and_justified(|ui| { ui.label(RichText::new("♫").size(23.0).color(p.muted)); });
+                            egui::Frame::new().fill(p.raised).corner_radius(7).show(ui, |ui| {
+                                ui.set_min_size(Vec2::splat(57.0));
+                                ui.centered_and_justified(|ui| { visual::icon(ui, "music", 25.0, p.muted); });
                             });
                         }
                         ui.vertical(|ui| {
                             if let Some(song) = self.current.as_ref().and_then(|path| self.song(path)) {
-                                ui.label(RichText::new(trim(&song.title, 24)).strong().size(13.0).color(p.text));
-                                ui.label(RichText::new(trim(&song.artist, 24)).size(11.0).color(p.muted));
+                                ui.label(RichText::new(trim(&song.title, 29)).strong().size(13.0).color(p.text));
+                                ui.label(RichText::new(trim(&song.artist, 26)).size(11.0).color(p.muted));
                             } else {
                                 ui.label(RichText::new("Local Box").strong().color(p.text));
-                                ui.label(RichText::new("Ready").color(p.muted));
+                                ui.label(RichText::new("Ready").color(p.muted).size(11.0));
                             }
                         });
-                    });
-                    ui.allocate_ui_with_layout(Vec2::new(center, 85.0), egui::Layout::top_down(Align::Center), |ui| {
-                        ui.horizontal_centered(|ui| {
-                            if ui.button(RichText::new("⤨").color(if self.library.shuffle { p.accent } else { p.muted })).clicked() {
-                                self.library.shuffle = !self.library.shuffle;
-                                self.persist();
+                        if let Some(path) = self.current.clone() {
+                            let f = self.library.favorites.contains(&path);
+                            if visual::icon_button(ui, "heart", if f {"Unfavorite"} else {"Favorite"}, f, if f {p.accent} else {p.muted}, p.raised) {
+                                self.library.toggle_favorite(&path); self.persist();
                             }
-                            if ui.button("⏮").clicked() { self.previous_track(); }
+                        }
+                    });
+                    ui.allocate_ui_with_layout(Vec2::new(center, 76.0), egui::Layout::top_down(Align::Center), |ui| {
+                        ui.horizontal_centered(|ui| {
+                            if visual::icon_button(ui,"shuffle","Shuffle",self.library.shuffle,if self.library.shuffle {p.accent}else{p.muted},p.raised) {
+                                self.library.shuffle=!self.library.shuffle; self.persist();
+                            }
+                            if visual::icon_button(ui,"skip-back","Previous track",false,p.muted,p.raised) { self.previous_track(); }
                             let playing = self.audio.as_ref().is_some_and(|a| !a.paused() && !a.empty()) && !self.finished;
-                            if ui.add(egui::Button::new(RichText::new(if playing { "Ⅱ" } else { "▶" }).size(19.0).color(p.base))
-                                .fill(p.text).corner_radius(22).min_size(Vec2::new(39.0, 37.0))).clicked() { self.toggle_play(); }
-                            if ui.button("⏭").clicked() { self.next_track(); }
-                            if ui.button(RichText::new("↻").color(if self.library.repeat { p.accent } else { p.muted })).clicked() {
-                                self.library.repeat = !self.library.repeat;
-                                self.persist();
+                            let play = egui::Image::new(visual::icon_source(if playing {"pause"} else {"play"}))
+                                .fit_to_exact_size(Vec2::splat(21.0)).tint(p.base);
+                            if ui.add(egui::Button::image(play).fill(p.text).corner_radius(28)
+                                .min_size(Vec2::new(42.0,42.0))).on_hover_text(if playing {"Pause"} else {"Play"}).clicked() {
+                                self.toggle_play();
+                            }
+                            if visual::icon_button(ui,"skip-forward","Next track",false,p.muted,p.raised) { self.next_track(); }
+                            if visual::icon_button(ui,"repeat","Repeat queue",self.library.repeat,if self.library.repeat {p.accent}else{p.muted},p.raised) {
+                                self.library.repeat=!self.library.repeat; self.persist();
                             }
                         });
                         let duration = self.current.as_ref().and_then(|p| self.song(p)).map(|s| s.duration_ms as f32 / 1000.0).unwrap_or(0.0);
                         let mut pos = self.audio.as_ref().map(|a| a.position().as_secs_f32()).unwrap_or(0.0);
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(format_time(pos)).size(10.0).color(p.muted));
-                            if ui.add(egui::Slider::new(&mut pos, 0.0..=duration.max(1.0)).show_value(false)
+                            let bar_width = (ui.available_width()-72.0).max(60.0);
+                            if ui.add_sized([bar_width, 14.0], egui::Slider::new(&mut pos, 0.0..=duration.max(1.0)).show_value(false)
                                 .trailing_fill(true)).changed() {
                                 if let Some(a) = &self.audio {
                                     if let Err(e) = a.seek(pos) { self.status = format!("Seek unsupported: {e}"); }
@@ -1152,12 +1194,18 @@ impl LocalBox {
                             ui.label(RichText::new(format_time(duration)).size(10.0).color(p.muted));
                         });
                     });
-                    ui.allocate_ui_with_layout(Vec2::new(right, 82.0), egui::Layout::left_to_right(Align::Center), |ui| {
-                        ui.label(RichText::new("♪").color(p.muted));
-                        let mut volume = self.library.volume;
-                        if ui.add(egui::Slider::new(&mut volume, 0.0..=1.0).show_value(false)).changed() {
-                            self.library.volume = volume;
-                            if let Some(a) = &mut self.audio { a.set_volume(volume); }
+                    ui.allocate_ui_with_layout(Vec2::new(right, 75.0), egui::Layout::left_to_right(Align::Center), |ui| {
+                        if visual::icon_button(ui,"list","Show queue",false,p.muted,p.raised) {
+                            self.screen=Screen::Queue;
+                        }
+                        if visual::icon_button(ui,"lyrics","Lyrics",self.right_tab==RightTab::Lyrics,p.muted,p.raised) {
+                            self.right_tab=RightTab::Lyrics;
+                        }
+                        visual::icon(ui,"volume",18.0,p.muted);
+                        let mut volume=self.library.volume;
+                        if ui.add_sized([ui.available_width().max(50.0), 20.0], egui::Slider::new(&mut volume, 0.0..=1.0).show_value(false)).changed() {
+                            self.library.volume=volume;
+                            if let Some(a)=&mut self.audio {a.set_volume(volume);}
                             self.persist();
                         }
                     });
@@ -1212,6 +1260,7 @@ impl eframe::App for LocalBox {
         let p = Palette::for_theme(self.library.theme);
         self.set_visuals(ctx, p);
         self.refresh_artwork(ctx);
+        self.ensure_lyrics();
         ctx.input(|i| {
             // OS drag-and-drop paths, rather than browser file copies.
             for file in &i.raw.dropped_files {
@@ -1228,22 +1277,21 @@ impl eframe::App for LocalBox {
             }
         });
         if ctx.input(|i| !i.raw.dropped_files.is_empty()) { self.persist(); }
+        if self.sleep_deadline.is_some_and(|t|Instant::now()>=t) {
+            if let Some(a)=&self.audio {if !a.paused(){a.toggle();}}
+            self.sleep_deadline=None;
+            self.status="Sleep timer finished".into();
+        }
         if !self.finished && self.current.is_some() && self.audio.as_ref().is_some_and(|a| a.empty()) {
             self.next_track();
         }
-        egui::TopBottomPanel::top("native_status").exact_height(27.0)
-            .frame(egui::Frame::new().fill(p.base).inner_margin(egui::Margin::symmetric(9, 3)))
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("LOCAL BOX  /  NATIVE").size(9.0).strong().color(p.accent));
-                    ui.separator();
-                    ui.label(RichText::new(trim(&self.status, 140)).size(10.0).color(p.muted));
-                });
-            });
+
+        self.title_bar(ctx, p);
+        self.playback_bar(ctx, p);
         self.sidebar(ctx, p);
         self.right_panel(ctx, p);
-        self.playback_bar(ctx, p);
         self.center(ctx, p);
+        self.show_dialogs(ctx,p);
         if ctx.input(|i| i.key_pressed(egui::Key::Space)) && !ctx.wants_keyboard_input() {
             self.toggle_play();
         }
@@ -1264,7 +1312,9 @@ impl Drop for LocalBox {
 }
 
 fn panel_frame(color: Color32) -> egui::Frame {
-    egui::Frame::new().fill(color).corner_radius(13).inner_margin(egui::Margin::same(12))
+    egui::Frame::new().fill(color).corner_radius(12)
+        .inner_margin(egui::Margin::same(15))
+        .outer_margin(egui::Margin::same(4))
 }
 
 fn section_label(ui: &mut Ui, label: &str, p: Palette) {
@@ -1326,7 +1376,9 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_title("Local Box Music — Native Rust Preview")
             .with_inner_size([1400.0, 850.0])
-            .with_min_inner_size([980.0, 650.0]),
+            .with_min_inner_size([1020.0, 675.0])
+            .with_decorations(false)
+            .with_resizable(true),
         ..Default::default()
     };
     eframe::run_native(
