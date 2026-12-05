@@ -1425,7 +1425,7 @@ function dbTx(storeName, mode, callback) {
 async function loadCoreData() {
     STATE.songs = await dbTx('songs', 'readonly', s => s.getAll()) || [];
     const metaList = await dbTx('meta', 'readonly', s => s.getAll()) || [];
-    const metaMap = Object.create(null); metaList.forEach(m => { if (m && safeTrackId(m.id)) metaMap[m.id] = m; });
+    const metaMap = Object.create(null); metaList.forEach(m => { if (m && typeof m.id === 'string') metaMap[m.id] = m; });
     const normalizedSongs = [];
     const normalizedMetadata = [];
     STATE.songs.forEach(s => {
@@ -4343,7 +4343,7 @@ function zipCrc32(bytes) {
 function zipLocalHeader(nameBytes, crc, size, dt) {
     const out = new Uint8Array(30 + nameBytes.length);
     const v = new DataView(out.buffer);
-    zipU32(v, 0, ZIP_LOCAL_SIG); zipU16(v, 4, 20); zipU16(v, 6, 0);
+    zipU32(v, 0, ZIP_LOCAL_SIG); zipU16(v, 4, 20); zipU16(v, 6, 0x0800);
     zipU16(v, 8, 0); zipU16(v, 10, dt.time); zipU16(v, 12, dt.date);
     zipU32(v, 14, crc); zipU32(v, 18, size); zipU32(v, 22, size);
     zipU16(v, 26, nameBytes.length); zipU16(v, 28, 0);
@@ -4354,7 +4354,7 @@ function zipLocalHeader(nameBytes, crc, size, dt) {
 function zipCentralHeader(nameBytes, crc, size, offset, dt) {
     const out = new Uint8Array(46 + nameBytes.length);
     const v = new DataView(out.buffer);
-    zipU32(v, 0, ZIP_CDIR_SIG); zipU16(v, 4, 20); zipU16(v, 6, 20); zipU16(v, 8, 0);
+    zipU32(v, 0, ZIP_CDIR_SIG); zipU16(v, 4, 20); zipU16(v, 6, 20); zipU16(v, 8, 0x0800);
     zipU16(v, 10, 0); zipU16(v, 12, dt.time); zipU16(v, 14, dt.date);
     zipU32(v, 16, crc); zipU32(v, 20, size); zipU32(v, 24, size);
     zipU16(v, 28, nameBytes.length); zipU16(v, 30, 0); zipU16(v, 32, 0);
@@ -4393,6 +4393,7 @@ async function createLibraryZip() {
     };
 
     const addBytes = async (name, bytes, type = 'application/octet-stream') => {
+        if (entryCount >= 65000 || offset + bytes.length + 128 > 0xffffffff) throw new Error('Library exceeds the ZIP v2 format limits; ZIP64 is not supported.');
         const nameBytes = encoder.encode(name);
         const crc = zipCrc32(bytes);
         const dt = zipDosDateTime(now);
@@ -4405,6 +4406,7 @@ async function createLibraryZip() {
     };
 
     const addBlob = async (name, blob) => {
+        if (entryCount >= 65000 || offset + blob.size + 128 > 0xffffffff) throw new Error('Library exceeds the ZIP v2 format limits; ZIP64 is not supported.');
         const nameBytes = encoder.encode(name);
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const crc = zipCrc32(bytes);
@@ -4460,7 +4462,9 @@ async function createLibraryZip() {
     await addBytes('library.json', encoder.encode(JSON.stringify(library)), 'application/json');
     const centralOffset = offset;
     const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+    if (entryCount >= 0xffff || centralOffset + centralSize + 22 > 0xffffffff) throw new Error('Library exceeds the ZIP v2 format limits; ZIP64 is not supported.');
     const blob = new Blob([...parts, ...centralParts, zipEndRecord(entryCount, centralSize, centralOffset)], {type: 'application/zip'});
+    if (blob.size > 0xffffffff) throw new Error('Completed ZIP exceeds the ZIP v2 format limit.');
     return blob;
 }
 
@@ -4475,6 +4479,7 @@ async function findZipEntries(file) {
     if (eocd < 0) throw new Error('Not a valid ZIP archive');
     const ev = new DataView(tail.buffer, tail.byteOffset + eocd);
     const count = ev.getUint16(10, true);
+    if (!count || count >= 0xffff || count > 65000) throw new Error('ZIP entry count is invalid or exceeds the import limit');
     const centralSize = ev.getUint32(12, true);
     const centralOffset = ev.getUint32(16, true);
     if (centralOffset + centralSize > file.size) throw new Error('ZIP directory is invalid');
@@ -4493,6 +4498,8 @@ async function findZipEntries(file) {
         if (pos + 46 + nameLen + extraLen + commentLen > central.length) throw new Error('Truncated ZIP directory');
         const nameBytes = central.subarray(pos + 46, pos + 46 + nameLen);
         const name = decoder.decode(nameBytes);
+        if (!name || name.startsWith('/') || name.includes('\\\\') || name.split('/').some(part => part === '..' || part === '.')) throw new Error('ZIP contains an unsafe entry path');
+        if (entries.has(name)) throw new Error('ZIP contains duplicate entry names');
         entries.set(name, {name, flags, method, crc, size, compressedSize, localOffset});
         pos += 46 + nameLen + extraLen + commentLen;
     }
@@ -4531,6 +4538,12 @@ async function readZipEntry(file, entry, asText = false, maxOutputBytes = Infini
     if (output.size !== entry.size) throw new Error('ZIP entry size mismatch');
     return asText ? await output.text() : output;
 }
+async function readVerifiedZipEntry(file,entry,asText=false,maxBytes=512*1024*1024) {
+    const value=await readZipEntry(file,entry,asText,maxBytes);
+    const blob=value instanceof Blob?value:new Blob([value]);
+    await verifyMusicZipCRC(blob,entry.crc);
+    return value;
+}
 
 window.exportData = async function() {
     try {
@@ -4551,42 +4564,66 @@ window.exportData = async function() {
 
 async function restoreBackup(file) {
     if (!file) return;
+    if (STATE.songs.length) {
+        const backupFirst = await lbmConfirm('Download a safety ZIP backup of this device before replacing its library?');
+        if (backupFirst) {
+            const safetyBlob = await createLibraryZip(), safetyUrl = URL.createObjectURL(safetyBlob);
+            const safetyLink = document.createElement('a'); safetyLink.href=safetyUrl;
+            safetyLink.download='localbox_pre_restore_safety.zip'; safetyLink.click();
+            setTimeout(()=>URL.revokeObjectURL(safetyUrl),60000);
+        } else if (!await lbmConfirm('Continue without a safety backup? The current library will be replaced.')) return;
+    }
     if (!await lbmConfirm('Restore this ZIP backup and replace the current library, playlists, favorites, and settings?')) return;
     try {
         const entries = await findZipEntries(file);
         if (!entries.has('manifest.json') || !entries.has('library.json')) throw new Error('Invalid LocalBox ZIP backup');
-        const manifest = JSON.parse(await readZipEntry(file, entries.get('manifest.json'), true));
-        const library = JSON.parse(await readZipEntry(file, entries.get('library.json'), true));
+        const manifest = JSON.parse(await readVerifiedZipEntry(file, entries.get('manifest.json'), true, 64*1024*1024));
+        const library = JSON.parse(await readVerifiedZipEntry(file, entries.get('library.json'), true, 64*1024*1024));
         if (!manifest || manifest.format !== 'localbox-zip-backup' || manifest.version !== 2) throw new Error('Unsupported LocalBox ZIP backup version');
-        if (!library || !Array.isArray(library.songs)) throw new Error('Invalid library data');
-        if (!library.songs.every(song => song && typeof song === 'object' && typeof song.id === 'string' && song.id)) throw new Error('Invalid track data');
-        const songIds = new Set(library.songs.map(song => song.id));
-        if (songIds.size !== library.songs.length) throw new Error('Duplicate track IDs');
+        if (!library || !Array.isArray(library.songs) || library.songs.length > 100000) throw new Error('Invalid or oversized library data');
+        const seenIds = new Set(), idRemap = new Map(), usedIds = new Set();
+        const preparedSongs = library.songs.map(entry => {
+            if (!entry || typeof entry !== 'object' || Array.isArray(entry) || typeof entry.id !== 'string' || !entry.id || seenIds.has(entry.id)) throw new Error('Invalid or duplicate track IDs');
+            seenIds.add(entry.id);
+            let safeId = safeTrackId(entry.id) && !usedIds.has(entry.id) ? entry.id : createID();
+            while (usedIds.has(safeId)) safeId = createID();
+            usedIds.add(safeId); idRemap.set(entry.id,safeId);
+            return {entry,id:safeId};
+        });
         const mediaById = new Map((Array.isArray(manifest.media) ? manifest.media : []).map(item => [item.id, item]));
-        const songs = [];
-        for (let i = 0; i < library.songs.length; i++) {
-            const entry = library.songs[i];
-            const song = {...entry, file: null};
+        const songs = [], verifiedPaths = new Set(['manifest.json','library.json']);
+        let totalMediaBytes = 0;
+        for (let i = 0; i < preparedSongs.length; i++) {
+            const {entry,id} = preparedSongs[i];
+            const song = sanitizeTrack(entry,id);
+            if (!song) throw new Error('Backup contains an invalid track or YouTube video ID');
             const media = mediaById.get(entry.id);
             if (entry.mediaPath) {
                 const zipEntry = entries.get(entry.mediaPath);
                 if (!zipEntry || !media) throw new Error(`Missing media for track ${entry.id}`);
-                const blob = await readZipEntry(file, zipEntry, false);
+                if (!zipEntry.name.startsWith('media/') || zipEntry.size > 512*1024*1024) throw new Error('Invalid or oversized media entry');
+                totalMediaBytes += zipEntry.size; if (totalMediaBytes > 2*1024*1024*1024) throw new Error('Backup media exceeds the 2 GB restore limit');
+                const blob = await readVerifiedZipEntry(file, zipEntry, false, 512*1024*1024);
+                verifiedPaths.add(entry.mediaPath);
                 song.file = typeof File === 'function'
                     ? new File([blob], media.name || entry.filename || 'audio', {type: media.type || entry.type || blob.type})
                     : blob;
-                song.filename = media.name || entry.filename || song.filename;
-                song.type = media.type || entry.type || blob.type;
+                song.filename = typeof media.name === 'string' ? media.name.slice(0,512) : song.filename;
+                song.type = typeof media.type === 'string' ? media.type.slice(0,128) : blob.type || song.type;
+                song.size = blob.size;
             }
             delete song.mediaPath;
+            if (song.customMeta) song.customMeta.id = id;
             songs.push(song);
-            showToast(`Restoring backup… ${i + 1}/${library.songs.length}`);
+            showToast(`Restoring backup… ${i + 1}/${preparedSongs.length}`);
         }
         const validIds = new Set(songs.map(song => song.id));
+        const remapId = id => idRemap.get(id) || id;
         const restoredPlaylists = {};
         if (library.playlists && typeof library.playlists === 'object' && !Array.isArray(library.playlists)) {
-            Object.entries(library.playlists).forEach(([name, ids]) => {
-                if (name && !['__proto__', 'constructor', 'prototype'].includes(name) && Array.isArray(ids)) restoredPlaylists[name] = ids.filter(id => validIds.has(id));
+            Object.entries(library.playlists).forEach(([name,ids]) => {
+                if(name && name.length<=128 && !['__proto__','constructor','prototype'].includes(name) && Array.isArray(ids))
+                    restoredPlaylists[name]=ids.map(remapId).filter(id=>validIds.has(id));
             });
         }
         const restoredPlaylistArtwork = {};
@@ -4597,11 +4634,15 @@ async function restoreBackup(file) {
             if (typeof artwork.path !== 'string' || !artwork.path.startsWith('artwork/playlists/') || artwork.path.split('/').includes('..')) continue;
             const zipEntry = entries.get(artwork.path);
             if (!zipEntry) throw new Error(`Missing artwork for playlist ${artwork.name}`);
-            const blob = await readZipEntry(file, zipEntry, false);
+            if (zipEntry.size > 12*1024*1024) throw new Error('Playlist artwork exceeds the import limit');
+            const blob = await readVerifiedZipEntry(file, zipEntry, false, 12*1024*1024);
+            verifiedPaths.add(artwork.path);
             if (artwork.size && blob.size !== artwork.size) throw new Error(`Playlist artwork size mismatch: ${artwork.name}`);
             restoredPlaylistArtwork[artwork.name] = blob;
         }
 
+        if (verifiedPaths.size !== entries.size || [...entries.keys()].some(name=>!verifiedPaths.has(name))) throw new Error('Backup contains unreferenced or unsupported ZIP entries');
+        const restoredSettings = sanitizeSettings(library.settings,STATE.settings);
         await new Promise((resolve, reject) => {
             const tx = db.transaction(['songs', 'meta', 'playlistArtwork'], 'readwrite');
             const songStore = tx.objectStore('songs');
@@ -4626,18 +4667,16 @@ async function restoreBackup(file) {
         STATE.songs = songs;
         STATE.playlists = restoredPlaylists;
         STATE.youtubePlaylists = new Set(Array.isArray(library.youtubePlaylists) ? library.youtubePlaylists.filter(name => typeof name === 'string' && restoredPlaylists[name]) : []);
-        STATE.history = Array.isArray(library.history) ? library.history.filter(id => validIds.has(id)) : [];
-        STATE.favorites = new Set(Array.isArray(library.favorites) ? library.favorites.filter(id => validIds.has(id)) : []);
-        STATE.queue = Array.isArray(library.queue) ? library.queue.filter(id => validIds.has(id)) : [];
+        STATE.history = Array.isArray(library.history) ? library.history.map(remapId).filter(id => validIds.has(id)) : [];
+        STATE.favorites = new Set(Array.isArray(library.favorites) ? library.favorites.map(remapId).filter(id => validIds.has(id)) : []);
+        STATE.queue = Array.isArray(library.queue) ? library.queue.map(remapId).filter(id => validIds.has(id)) : [];
         STATE.queueIndex = -1; STATE.activeId = null; STATE.isPlaying = false; STATE.playbackMode = 'none';
         STATE.playbackHistory = []; STATE.historyIndex = -1;
         document.body.dataset.mode = 'local'; document.getElementById('ytEngine').classList.remove('visible');
         document.getElementById('pbTitle').textContent = 'LocalBox'; document.getElementById('pbArtist').textContent = 'Ready';
         document.getElementById('rpTitle').textContent = 'LocalBox'; document.getElementById('rpArtist').textContent = 'Select a track';
         fetchArtworkAsync(null, document.getElementById('rpArt')); fetchArtworkAsync(null, document.getElementById('nowPlayingArt'));
-        if (library.settings && typeof library.settings === 'object' && !Array.isArray(library.settings)) {
-            STATE.settings = {...STATE.settings, ...library.settings, labs: {...STATE.settings.labs, ...(library.settings.labs || {})}, eq: {...STATE.settings.eq, ...(library.settings.eq || {})}};
-        }
+        STATE.settings = restoredSettings;
         const restoredVolume = Number(STATE.settings.volume);
         document.getElementById('volSlider').value = Number.isFinite(restoredVolume) ? Math.max(0, Math.min(1, restoredVolume)) : 1;
         document.getElementById('localAudio').volume = Number(document.getElementById('volSlider').value);
