@@ -297,7 +297,7 @@ impl LocalBox {
     }
 
     fn start_edit_metadata(&mut self, path: PathBuf) {
-        if let Some(song) = self.song(&path) {
+        if let Some(song) = self.song(&path).cloned() {
             self.edit_title = song.title.clone();
             self.edit_artist = song.artist.clone();
             self.edit_album = song.album.clone();
@@ -481,7 +481,7 @@ impl LocalBox {
                         let height = 4.0 + level * (tick * 8.0 + i as f32 * 1.8).sin().abs() * 18.0;
                         ui.painter().line_segment(
                             [egui::pos2(x, center.y - height * 0.5), egui::pos2(x, center.y + height * 0.5)],
-                            Stroke::new(2.0, if playing { p.accent } else { p.muted }),
+                            Stroke::new(2.0_f32, if playing { p.accent } else { p.muted }),
                         );
                     }
                 });
@@ -618,7 +618,7 @@ impl LocalBox {
             if let Screen::Playlist(name) = self.screen.clone() {
                 if pill(ui, "Edit playlist", p, false) {
                     self.new_playlist = name.clone();
-                    self.rename_from = Some(name);
+                    self.rename_from = Some(name.clone());
                 }
                 egui::ComboBox::from_id_salt("playlist_actions")
                     .selected_text("Add song")
@@ -676,7 +676,7 @@ impl LocalBox {
                         ui.horizontal(|ui| {
                             let is_sel = self.selected.contains(path);
                             if ui.add_sized([20.0, 32.0], egui::Button::new(
-                                RichText::new(if is_sel { "✓" } else { &format!("{}", n + 1) }).size(11.0).color(p.muted)
+                                RichText::new(if is_sel { "✓".to_owned() } else { format!("{}", n + 1) }).size(11.0).color(p.muted)
                             ).frame(false)).clicked() { select_clicked = true; }
                             if let Some(thumb) = thumb.clone() {
                                 ui.add(egui::Image::new((thumb.id(), Vec2::splat(43.0))).corner_radius(5));
@@ -762,7 +762,7 @@ impl LocalBox {
             let (graph, _) = ui.allocate_exact_size(Vec2::new(ui.available_width().min(615.0), graph_height), egui::Sense::hover());
             ui.painter().rect_filled(graph, 8.0, p.raised);
             let mids = graph.center().y;
-            ui.painter().line_segment([egui::pos2(graph.left()+12.0, mids), egui::pos2(graph.right()-12.0, mids)], Stroke::new(1.0, p.line));
+            ui.painter().line_segment([egui::pos2(graph.left()+12.0, mids), egui::pos2(graph.right()-12.0, mids)], Stroke::new(1.0_f32, p.line));
             let step = (graph.width()-40.0) / 4.0;
             let mut points = Vec::new();
             for (i, val) in self.library.eq_bands.iter().enumerate() {
@@ -770,7 +770,7 @@ impl LocalBox {
                 points.push(point);
                 ui.painter().circle_filled(point, 4.0, p.accent);
             }
-            ui.painter().add(egui::Shape::line(points, Stroke::new(2.0, p.accent)));
+            ui.painter().add(egui::Shape::line(points, Stroke::new(2.0_f32, p.accent)));
             ui.add_space(12.0);
             for (n, label) in eq::EQ_LABEL.iter().enumerate() {
                 ui.horizontal(|ui| {
