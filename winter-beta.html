@@ -586,6 +586,82 @@ body.winter-mode { --lbm-artwork: url("data:image/svg+xml;base64,PD94bWwgdmVyc2l
 .track-row.playlist-dragging {opacity:.45}
 @media(prefers-reduced-motion:reduce){.lbm-dialog{animation:none}}
 
+
+
+/* Local Box Music 0.8.2 — responsive artwork-first listening experience */
+.now-playing-screen,.now-playing-screen:fullscreen {display:flex;flex-direction:column;gap:clamp(10px,1.6vh,19px);padding:clamp(14px,2.1vw,30px);padding-top:clamp(52px,5.5vh,68px);background:linear-gradient(140deg,rgba(16,29,24,.88),rgba(5,8,8,.97));}
+.now-playing-stage {position:relative;isolation:isolate;display:flex;align-items:stretch;justify-content:center;gap:0;min-height:0;flex:1;overflow:hidden;}
+.np-backdrop-art {display:block;position:absolute;z-index:-2;inset:-16%;width:132%;height:132%;object-fit:cover;filter:blur(85px) saturate(1.3);opacity:.20;pointer-events:none;}
+.np-backdrop-art[hidden]{display:none!important}
+.now-playing-stage::before {content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(120deg,rgba(5,8,8,.32),rgba(7,9,9,.75));pointer-events:none}
+.now-playing-art-panel {flex:1;min-height:0;border:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;gap:clamp(12px,2.4vh,25px);padding:clamp(10px,2.5vw,26px);}
+body.light-mode .now-playing-art-panel {background:transparent}
+.now-playing-art {width:min(100%,min(62vh,690px));max-height:min(62vh,calc(100% - 96px));box-shadow:0 30px 80px rgba(0,0,0,.48);border-radius:15px;}
+.now-playing-info h2 {font-size:clamp(22px,3.2vw,40px);}
+.now-playing-queue-panel {flex:0 0 var(--np-queue-width,320px);width:var(--np-queue-width,320px);max-width:43%;padding:20px 16px 20px 20px;overflow:auto;border-radius:16px;background:rgba(12,14,15,.68);box-shadow:none;}
+.now-playing-screen:not(.np-queue-open) .now-playing-queue-panel,.now-playing-screen:not(.np-queue-open) .np-queue-resizer {display:none;}
+.np-queue-resizer {align-self:stretch;width:12px;flex:0 0 12px;cursor:col-resize;touch-action:none;position:relative;z-index:3;}
+.np-queue-resizer::after {content:"";position:absolute;inset:38% 4px;border-radius:4px;background:rgba(255,255,255,.3);}
+.np-queue-resizer:hover::after,.np-queue-resizer:focus-visible::after {background:var(--accent);}
+.np-queue-header {display:flex;align-items:start;gap:10px;justify-content:space-between;margin-bottom:17px;}
+.np-queue-header h2 {font-size:20px;margin:0 0 4px;}
+.np-queue-header span {font-size:12px;color:var(--text-sub);}
+.np-queue-header-actions {display:flex;gap:3px;}
+.np-queue-header-actions button {width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:var(--text-sub);}
+.np-queue-header-actions button:hover {background:var(--bg-hover);color:var(--text-main);}
+.np-queue-header-actions svg {width:18px;height:18px;}
+.now-playing-queue-item {gap:10px;padding:9px;cursor:grab;position:relative;}
+.now-playing-queue-item:active {cursor:grabbing;}
+.now-playing-queue-item.np-drag-over {border:1px solid var(--accent);background:var(--bg-hover)}
+.np-queue-more {display:grid;place-items:center;flex:0 0 26px;width:26px;height:30px;color:var(--text-sub);font-size:23px;border-radius:8px;}
+.np-queue-more:hover {color:var(--text-main);background:var(--bg-hover);}
+.np-queue-menu {grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:4px;width:100%;padding-top:6px;}
+.np-queue-menu[hidden]{display:none!important}
+.np-queue-menu button {padding:7px 9px;color:var(--text-main);border:1px solid var(--divider);background:var(--bg-panel);border-radius:7px;font-size:11px;}
+.np-queue-menu button:hover {background:var(--bg-hover);}
+.now-playing-controls {flex:0 0 auto;width:min(100%,1100px);border-radius:16px;padding:12px clamp(15px,3vw,40px);gap:5px;}
+.now-playing-controls .timeline {width:100%;max-width:780px;}
+.np-footer-tools {display:flex;align-items:center;justify-content:space-between;width:100%;gap:12px;margin-top:0;}
+.np-view-label {font-size:10px;font-weight:800;letter-spacing:.18em;color:var(--text-sub);}
+.np-view-buttons {display:flex;align-items:center;gap:4px;}
+.np-view-button {width:37px;height:35px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--text-sub);border:1px solid transparent;transition:background .16s,color .16s,transform .16s;}
+.np-view-button svg {width:20px;height:20px;}
+.np-view-button:hover {background:var(--bg-hover);color:var(--text-main);}
+.np-view-button.active {background:var(--bg-elevated);color:var(--accent);border-color:var(--divider);}
+.np-view-separator {height:21px;width:1px;background:var(--divider);margin:0 5px;}
+.now-playing-lyrics-panel {flex:1;min-height:0;min-width:0;display:none;flex-direction:column;gap:8px;padding:clamp(10px,2vw,32px) clamp(14px,4vw,52px);}
+.now-playing-screen[data-view="lyrics"] .now-playing-art-panel {display:none;}
+.now-playing-screen[data-view="lyrics"] .now-playing-lyrics-panel {display:flex;}
+.np-lyrics-label {display:flex;align-items:center;gap:7px;font-size:11px;font-weight:800;letter-spacing:.15em;color:rgba(255,255,255,.55);}
+.np-lyrics-dot {width:7px;height:7px;border-radius:50%;background:var(--accent);}
+.np-lyrics-label button {font-size:11px;letter-spacing:0;margin-left:auto;background:var(--bg-elevated);border-radius:8px;padding:8px 10px;color:var(--text-sub);}
+.np-lyrics-label button:hover {color:var(--text-main);}
+.np-lyrics-content {flex:1;min-height:0;max-width:1040px;width:100%;overflow-y:auto;overscroll-behavior:contain;scroll-behavior:smooth;scrollbar-width:thin;padding:12vh 0 16vh;}
+.np-lyrics-content .lyrics-line,.np-lyrics-content .lyrics-plain-line {display:block;text-align:left;width:100%;padding:9px 0;margin:0;font-size:clamp(22px,3vw,42px);font-weight:760;line-height:1.38;color:rgba(255,255,255,.42);transform:none;transition:color .3s,opacity .3s,transform .3s;opacity:.72;}
+.np-lyrics-content .lyrics-line.active {color:#fff;opacity:1;transform:translateX(8px);text-shadow:0 3px 25px rgba(255,255,255,.18);}
+.np-lyrics-content .lyrics-plain-line {font-size:clamp(19px,2.1vw,28px);opacity:.88;color:#fff;}
+.np-lyrics-content .lyrics-empty {font-size:19px;text-align:left;color:rgba(255,255,255,.75)}
+/* Standalone lyric search also gets the 0.8.2 listening-focused typography. */
+.lyrics-overlay {background:rgba(2,6,5,.81);}
+.lyrics-dialog {border-radius:22px;background:linear-gradient(140deg,rgba(23,45,34,.95),var(--bg-panel) 65%);}
+.lyrics-content {scroll-behavior:smooth;text-align:left;padding:8vh clamp(22px,8vw,95px) 20vh;}
+.lyrics-content .lyrics-line {text-align:left;font-size:clamp(20px,3.1vw,38px);line-height:1.35;padding:10px 4px;opacity:.46;transition:opacity .24s,color .24s,transform .24s;}
+.lyrics-content .lyrics-line.active {opacity:1;color:var(--text-main);transform:translateX(6px);}
+.lyrics-content .lyrics-plain-line {text-align:left;font-size:clamp(18px,2vw,26px);}
+@media(max-width:750px) {
+  .now-playing-screen,.now-playing-screen:fullscreen {gap:7px;padding:50px 9px 10px;}
+  .now-playing-stage {min-height:0;}
+  .now-playing-art-panel {padding:8px;}
+  .now-playing-art {width:min(100%,44vh);max-height:44vh;}
+  .now-playing-controls {padding:10px 12px;gap:8px;}
+  .now-playing-queue-panel {max-width:none;position:absolute;z-index:2;right:0;top:0;bottom:0;width:min(340px,90vw);flex-basis:auto;background:var(--bg-panel);}
+  .np-queue-resizer {display:none!important}
+  .now-playing-lyrics-panel {padding:6px 18px;}
+  .np-lyrics-content {padding-top:8vh;}
+  .np-lyrics-content .lyrics-line {font-size:clamp(23px,5vw,34px);}
+}
+@media(prefers-reduced-motion:reduce){.np-lyrics-content,.lyrics-content{scroll-behavior:auto}.np-view-button,.np-lyrics-content .lyrics-line,.lyrics-content .lyrics-line{transition:none}}
+
 </style>
 </head>
 <body data-mode="local">
@@ -978,16 +1054,29 @@ body.winter-mode { --lbm-artwork: url("data:image/svg+xml;base64,PD94bWwgdmVyc2l
     </div>
 </div>
 
-<div id="nowPlayingScreen" class="now-playing-screen hidden" aria-label="Now playing">
-    <button class="now-playing-close" type="button" onclick="toggleNowPlaying(false)" aria-label="Close full-screen player">×</button>
-    <section class="now-playing-art-panel">
-        <div id="nowPlayingArt" class="now-playing-art"><span class="lbm-art-fallback" role="img" aria-label="LocalBox Music logo"></span></div>
-        <div class="now-playing-info"><h2 id="nowPlayingTitle">Local Box</h2><p id="nowPlayingArtist">Select a track</p></div>
-    </section>
-    <section class="now-playing-queue-panel">
-        <h2>Up Next</h2>
-        <div id="nowPlayingQueue" class="now-playing-queue-list"></div>
-    </section>
+<div id="nowPlayingScreen" class="now-playing-screen hidden" data-view="artwork" aria-label="Now playing">
+    <button class="now-playing-close" type="button" onclick="toggleNowPlaying(false)" aria-label="Close full-screen player" title="Close full screen">×</button>
+    <div class="now-playing-stage">
+        <img id="npBackdropArt" class="np-backdrop-art" alt="" aria-hidden="true" hidden>
+        <section class="now-playing-art-panel" aria-label="Album artwork">
+            <div id="nowPlayingArt" class="now-playing-art"><span class="lbm-art-fallback" role="img" aria-label="LocalBox Music logo"></span></div>
+            <div class="now-playing-info"><h2 id="nowPlayingTitle">Local Box</h2><p id="nowPlayingArtist">Select a track</p></div>
+        </section>
+        <section id="nowPlayingLyricsPanel" class="now-playing-lyrics-panel" aria-label="Synchronized song lyrics">
+            <div class="np-lyrics-label"><span class="np-lyrics-dot"></span> LYRICS <button type="button" onclick="openLyrics()" title="Search or correct lyrics" aria-label="Search or correct lyrics">Search lyrics</button></div>
+            <div id="nowPlayingLyricsContent" class="np-lyrics-content"><div class="lyrics-empty">Play a song to see lyrics.</div></div>
+        </section>
+        <div id="nowPlayingQueueResize" class="np-queue-resizer" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize queue drawer" aria-valuemin="240" aria-valuemax="520" aria-valuenow="320"></div>
+        <section class="now-playing-queue-panel" aria-label="Up Next queue">
+            <div class="np-queue-header"><div><h2>Up Next</h2><span id="npQueueCount">Upcoming tracks</span></div>
+              <div class="np-queue-header-actions">
+                <button type="button" onclick="saveQueueAsPlaylist()" title="Save queue as playlist" aria-label="Save queue as playlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h13M4 11h13M4 16h8M17 15v7m-3.5-3.5h7"/></svg></button>
+                <button type="button" onclick="clearQueue()" title="Clear upcoming queue" aria-label="Clear upcoming queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M6 11h12M9 16h6M10 21h4"/></svg></button>
+              </div>
+            </div>
+            <div id="nowPlayingQueue" class="now-playing-queue-list"></div>
+        </section>
+    </div>
     <div class="now-playing-controls">
         <div class="pb-controls">
             <button class="icon-btn" onclick="toggleShuffle()" title="Shuffle">🔀</button>
@@ -997,6 +1086,15 @@ body.winter-mode { --lbm-artwork: url("data:image/svg+xml;base64,PD94bWwgdmVyc2l
             <button class="icon-btn" onclick="toggleRepeat()" title="Repeat">🔁</button>
         </div>
         <div class="timeline"><span id="fullTimeCurrent">0:00</span><input type="range" id="fullProgressSlider" min="0" max="100" value="0" aria-label="Playback position"><span id="fullTimeTotal">0:00</span></div>
+        <div class="np-footer-tools">
+          <span class="np-view-label">NOW PLAYING</span>
+          <div class="np-view-buttons" role="group" aria-label="Now Playing views">
+            <button type="button" class="np-view-button active" data-np-target="artwork" onclick="setNowPlayingView('artwork')" aria-label="Artwork view" title="Artwork" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.2" cy="8.4" r="1.6"/><path d="m4.5 18 5.5-5 3.3 3 3.2-4 4 6"/></svg></button>
+            <button type="button" class="np-view-button" data-np-target="lyrics" onclick="setNowPlayingView('lyrics')" aria-label="Lyrics view" title="Lyrics" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="3" width="7" height="11" rx="3.5"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4m-4 0h8"/></svg></button>
+            <span class="np-view-separator"></span>
+            <button type="button" class="np-view-button" id="npQueueToggle" onclick="toggleNowPlayingQueue()" aria-label="Toggle queue drawer" title="Queue" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h12M4 16h8"/><path d="M17 16v5m-2.5-2.5h5"/></svg></button>
+          </div>
+        </div>
     </div>
 </div>
 
@@ -2003,6 +2101,8 @@ function renderNowPlayingQueue() {
     container.innerHTML = '';
     const start = Math.max(0, STATE.queueIndex + 1);
     const upcoming = STATE.queue.slice(start);
+    const count = document.getElementById('npQueueCount');
+    if (count) count.textContent = upcoming.length + (upcoming.length === 1 ? ' track' : ' tracks');
     if (!upcoming.length) {
         const empty = document.createElement('div');
         empty.style.cssText = 'color:var(--text-sub); padding:12px 4px;';
@@ -2026,7 +2126,56 @@ function renderNowPlayingQueue() {
         const artist = document.createElement('small'); artist.textContent = meta.artist;
         copy.append(title, artist);
         item.append(art, copy);
-        item.addEventListener('click', () => { STATE.queueIndex = index; playActiveIndex(); });
+        item.draggable = true;
+        item.dataset.queueIndex = String(index);
+        const more = document.createElement('button');
+        more.type = 'button'; more.className = 'np-queue-more';
+        more.textContent = '⋯'; more.title = 'Queue options';
+        more.setAttribute('aria-label', 'Queue options for ' + meta.title);
+        more.setAttribute('aria-expanded', 'false');
+        const options = document.createElement('div');
+        options.className = 'np-queue-menu'; options.hidden = true;
+        [['Play next','next'],['Move to end','end'],['Remove','remove']].forEach(([text, action]) => {
+            const button = document.createElement('button'); button.type = 'button'; button.textContent = text;
+            button.addEventListener('click', event => {
+                event.stopPropagation();
+                if (action === 'remove') STATE.queue.splice(index, 1);
+                else {
+                    const [moved] = STATE.queue.splice(index, 1);
+                    STATE.queue.splice(action === 'next' ? Math.max(0, STATE.queueIndex + 1) : STATE.queue.length, 0, moved);
+                }
+                persistState(); renderRightQueue();
+            });
+            options.appendChild(button);
+        });
+        more.addEventListener('click', event => {event.stopPropagation(); options.hidden = !options.hidden; more.setAttribute('aria-expanded', String(!options.hidden));});
+        item.append(more, options);
+        item.addEventListener('click', event => { if (event.target.closest('button')) return; STATE.queueIndex = index; playActiveIndex(); });
+        item.addEventListener('dragstart', event => {
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('application/x-localbox-queue', String(index));
+            item.style.opacity = '.5';
+        });
+        item.addEventListener('dragend', () => {
+            item.style.opacity = '';
+            document.querySelectorAll('.np-drag-over').forEach(node => node.classList.remove('np-drag-over'));
+        });
+        item.addEventListener('dragover', event => {
+            if (!Array.from(event.dataTransfer.types).includes('application/x-localbox-queue')) return;
+            event.preventDefault(); item.classList.add('np-drag-over');
+        });
+        item.addEventListener('dragleave', () => item.classList.remove('np-drag-over'));
+        item.addEventListener('drop', event => {
+            event.preventDefault(); item.classList.remove('np-drag-over');
+            const from = Number(event.dataTransfer.getData('application/x-localbox-queue'));
+            const after = event.clientY > item.getBoundingClientRect().top + item.getBoundingClientRect().height / 2;
+            let destination = index + (after ? 1 : 0);
+            if (!Number.isInteger(from) || from < Math.max(0,STATE.queueIndex+1) || from >= STATE.queue.length) return;
+            const [moved] = STATE.queue.splice(from, 1);
+            if (from < destination) destination--;
+            STATE.queue.splice(destination, 0, moved);
+            persistState(); renderRightQueue();
+        });
         container.appendChild(item);
         fetchArtworkAsync(song, art);
     });
@@ -2090,8 +2239,10 @@ function renderRightQueue() {
             const fromIdx = parseInt(e.dataTransfer.getData('text/plain'));
             const toIdx = parseInt(item.dataset.index);
             if(isNaN(fromIdx) || isNaN(toIdx) || fromIdx === toIdx) return;
+            const after = e.clientY > item.getBoundingClientRect().top + item.getBoundingClientRect().height / 2;
+            let insertAt = toIdx + (after ? 1 : 0);
             const moved = STATE.queue.splice(fromIdx, 1)[0];
-            const insertAt = fromIdx < toIdx ? toIdx - 1 : toIdx;
+            if (fromIdx < insertAt) insertAt--;
             STATE.queue.splice(insertAt, 0, moved);
             persistState(); renderRightQueue();
         });
@@ -2652,11 +2803,83 @@ function updatePlayStateUI() {
     if (fullPlay) fullPlay.textContent = STATE.isPlaying ? '⏸' : '▶';
 }
 
+
+/* v0.8.2 fullscreen modes: artwork first; queue is an independent drawer. */
+window.setNowPlayingView = function(view) {
+    const screen = document.getElementById('nowPlayingScreen');
+    if (!screen) return;
+    const selected = view === 'lyrics' ? 'lyrics' : 'artwork';
+    screen.dataset.view = selected;
+    screen.querySelectorAll('[data-np-target]').forEach(button => {
+        const active = button.dataset.npTarget === selected;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+    });
+    if (selected === 'lyrics') {
+        const song = activeLyricsSong();
+        if (song && lyricsCurrentSongId !== song.id) loadLyricsForActiveSong(song);
+        else if (song && !lyricsCurrentRecord) loadLyricsForActiveSong(song);
+        else if (!song) lyricsContentMessage('Choose a track to view synchronized lyrics.');
+        syncFullscreenLyricsFromModal();
+    }
+};
+window.toggleNowPlayingQueue = function(force) {
+    const screen = document.getElementById('nowPlayingScreen');
+    if (!screen) return;
+    const next = typeof force === 'boolean' ? force : !screen.classList.contains('np-queue-open');
+    screen.classList.toggle('np-queue-open', next);
+    const button = document.getElementById('npQueueToggle');
+    if (button) { button.classList.toggle('active', next); button.setAttribute('aria-pressed', String(next)); }
+    if (next) renderNowPlayingQueue();
+};
+(function setupQueueDrawerResize() {
+    const divider = document.getElementById('nowPlayingQueueResize');
+    const screen = document.getElementById('nowPlayingScreen');
+    if (!divider || !screen) return;
+    const clamp = value => Math.max(240, Math.min(520, value));
+    let saved = null;
+    try { saved = Number(localStorage.getItem('localbox-queue-drawer-width')); } catch (error) {}
+    const setSize = width => {
+        const value = clamp(width);
+        screen.style.setProperty('--np-queue-width', value + 'px');
+        divider.setAttribute('aria-valuenow', String(value));
+        return value;
+    };
+    setSize(saved > 0 ? saved : 320);
+    let active = null;
+    divider.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        active = {x:e.clientX,width:divider.getBoundingClientRect().right ? document.querySelector('.now-playing-queue-panel').getBoundingClientRect().width : 320};
+        divider.setPointerCapture(e.pointerId);
+    });
+    divider.addEventListener('pointermove', e => {
+        if (!active) return;
+        setSize(active.width + active.x - e.clientX);
+    });
+    const finish = () => {
+        if (!active) return;
+        active = null;
+        try { localStorage.setItem('localbox-queue-drawer-width', divider.getAttribute('aria-valuenow')); } catch (error) {}
+    };
+    divider.addEventListener('pointerup', finish);
+    divider.addEventListener('pointercancel', finish);
+    divider.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        const value = Number(divider.getAttribute('aria-valuenow'));
+        const newValue = setSize(value + (e.key === 'ArrowLeft' ? 20 : -20));
+        try { localStorage.setItem('localbox-queue-drawer-width', String(newValue)); } catch (error) {}
+    });
+})();
+
 window.toggleNowPlaying = function(forceOpen) {
     const screen = document.getElementById('nowPlayingScreen');
     const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : screen.classList.contains('hidden');
     screen.classList.toggle('hidden', !shouldOpen);
     if (shouldOpen) {
+        window.setNowPlayingView('artwork');
+        window.toggleNowPlayingQueue(false);
         syncNowPlayingBackground();
         renderNowPlayingQueue();
         if (STATE.activeId) {
@@ -3096,8 +3319,27 @@ function currentLyricsTime() {
     if (STATE.playbackMode === 'youtube' && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') return ytPlayer.getCurrentTime() || 0;
     return 0;
 }
+
+let fullscreenLyricsLineNodes = [];
+function syncFullscreenLyricsFromModal() {
+    const source = document.getElementById('lyricsContent');
+    const target = document.getElementById('nowPlayingLyricsContent');
+    if (!source || !target) return;
+    target.replaceChildren(...Array.from(source.childNodes).map(node => node.cloneNode(true)));
+    fullscreenLyricsLineNodes = Array.from(target.querySelectorAll('.lyrics-line'));
+    fullscreenLyricsLineNodes.forEach((button, index) => {
+        if (!lyricsActiveLines[index]) return;
+        button.disabled = !lyricsCanSeek();
+        button.addEventListener('click', () => seekToLyricsTime(lyricsActiveLines[index].time));
+    });
+    if (lyricsActiveLineIndex >= 0 && fullscreenLyricsLineNodes[lyricsActiveLineIndex]) {
+        fullscreenLyricsLineNodes[lyricsActiveLineIndex].classList.add('active');
+    }
+}
+
 let sidebarLyricsLineNodes = [];
 function syncSidebarLyricsFromModal() {
+    syncFullscreenLyricsFromModal();
     const source = document.getElementById('lyricsContent');
     const target = document.getElementById('rpLyricsContent');
     if (!source || !target) return;
@@ -3129,7 +3371,9 @@ function updateLyricsHighlight(currentTime) {
     const modalVisible = !!(modal && modal.classList.contains('show'));
     const preview = document.getElementById('rpLyricsView');
     const previewVisible = !!(preview && !preview.classList.contains('hidden'));
-    if ((!modalVisible && !previewVisible) || !lyricsActiveLines.length || !lyricsRecordMatchesActiveSong(lyricsCurrentRecord)) return;
+    const fullscreenPlayer = document.getElementById('nowPlayingScreen');
+    const fullscreenLyricsVisible = !!(fullscreenPlayer && !fullscreenPlayer.classList.contains('hidden') && fullscreenPlayer.dataset.view === 'lyrics');
+    if ((!modalVisible && !previewVisible && !fullscreenLyricsVisible) || !lyricsActiveLines.length || !lyricsRecordMatchesActiveSong(lyricsCurrentRecord)) return;
     let nextIndex = -1;
     for (let i = 0; i < lyricsActiveLines.length; i++) {
         if (lyricsActiveLines[i].time <= currentTime) nextIndex = i;
@@ -3139,6 +3383,7 @@ function updateLyricsHighlight(currentTime) {
     if (lyricsActiveLineIndex >= 0) {
         if (lyricsLineNodes[lyricsActiveLineIndex]) lyricsLineNodes[lyricsActiveLineIndex].classList.remove('active');
         if (sidebarLyricsLineNodes[lyricsActiveLineIndex]) sidebarLyricsLineNodes[lyricsActiveLineIndex].classList.remove('active');
+        if (fullscreenLyricsLineNodes[lyricsActiveLineIndex]) fullscreenLyricsLineNodes[lyricsActiveLineIndex].classList.remove('active');
     }
     lyricsActiveLineIndex = nextIndex;
     if (nextIndex >= 0) {
@@ -3149,6 +3394,10 @@ function updateLyricsHighlight(currentTime) {
         if (sidebarLyricsLineNodes[nextIndex]) {
             sidebarLyricsLineNodes[nextIndex].classList.add('active');
             if (previewVisible) sidebarLyricsLineNodes[nextIndex].scrollIntoView({ block: 'nearest' });
+        }
+        if (fullscreenLyricsLineNodes[nextIndex]) {
+            fullscreenLyricsLineNodes[nextIndex].classList.add('active');
+            if (fullscreenLyricsVisible) fullscreenLyricsLineNodes[nextIndex].scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
         }
     }
 }
@@ -3204,7 +3453,9 @@ function refreshLyricsForActiveTrack() {
     const preview = document.getElementById('rpLyricsView');
     const previewVisible = !!(preview && !preview.classList.contains('hidden'));
     const song = activeLyricsSong();
-    if (((modal && modal.classList.contains('show')) || previewVisible) && song) loadLyricsForActiveSong(song);
+    const full = document.getElementById('nowPlayingScreen');
+    const fullLyrics = full && !full.classList.contains('hidden') && full.dataset.view === 'lyrics';
+    if (((modal && modal.classList.contains('show')) || previewVisible || fullLyrics) && song) loadLyricsForActiveSong(song);
 }
 window.setRightPanelTab = function(tab) {
     const showLyrics = tab === 'lyrics';
@@ -4467,7 +4718,7 @@ async function extractID3Async(file) {
 async function fetchArtworkAsync(song, el, triggerGlow = false) {
     if(!el) return;
     const fallback = ['rpArt', 'nowPlayingArt'].includes(el.id) ? `<span class="lbm-art-fallback" role="img" aria-label="LocalBox Music logo"></span>` : `<span style="font-size:inherit;">♪</span>`;
-    if(!song) { el.dataset.songId = ''; el.innerHTML = fallback; return; }
+    if(!song) { el.dataset.songId = ''; el.innerHTML = fallback; if(el.id === 'nowPlayingArt') document.getElementById('npBackdropArt')?.setAttribute('hidden',''); return; }
     const requestedId = song.id;
     el.dataset.songId = requestedId;
     
@@ -4479,6 +4730,7 @@ async function fetchArtworkAsync(song, el, triggerGlow = false) {
     }
     if (el.dataset.songId !== requestedId) return;
     
+    if (el.id === 'nowPlayingArt') { const backdrop = document.getElementById('npBackdropArt'); if (backdrop) { if (url) { backdrop.src = url; backdrop.hidden = false; } else { backdrop.removeAttribute('src'); backdrop.hidden = true; } } }
     if(url) {
         const img = document.createElement('img');
         img.alt = `${getMeta(song).album || getMeta(song).title} cover art`;
@@ -4487,6 +4739,7 @@ async function fetchArtworkAsync(song, el, triggerGlow = false) {
         img.onerror = () => {
             if (el.dataset.songId !== requestedId) return;
             el.innerHTML = fallback;
+            if (el.id === 'nowPlayingArt') document.getElementById('npBackdropArt')?.setAttribute('hidden','');
             if(triggerGlow) document.documentElement.style.setProperty('--dynamic-color', '#1ed760');
         };
         el.replaceChildren(img);
@@ -5267,7 +5520,7 @@ initDB().then(() => {
     document.getElementById('localAudio').volume = Number(document.getElementById('volSlider').value);
     document.getElementById('localVideo').volume = Number(document.getElementById('volSlider').value);
     applySettingsStyle(); window.nav('home'); renderRightQueue();
-}).catch(e => { console.error(e); await lbmAlert('Could not open library storage. Check browser storage permissions or available space.'); });
+}).catch(async e => { console.error(e); await lbmAlert('Could not open library storage. Check browser storage permissions or available space.'); });
 
 });
 </script>
