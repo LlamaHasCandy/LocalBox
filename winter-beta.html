@@ -4404,6 +4404,8 @@ async function saveToGoogleDrive() {
 window.saveToGoogleDrive = saveToGoogleDrive;
 
 async function restoreFromGoogleDrive() {
+    if (googleDriveSaveBusy) return showToast('Another Google Drive operation is already running.',true);
+    googleDriveSaveBusy = true;
     try {
         if (!googleUser) return googleSignIn();
         await findOrCreateGoogleDriveSave();
@@ -4484,6 +4486,7 @@ async function restoreFromGoogleDrive() {
         setGoogleSyncStatus(`Restored from Google Drive · ${new Date().toLocaleString()}`);
         showToast('Cloud save restored');
     } catch (error) { console.error(error); showToast(`Cloud restore failed: ${error.message}`,true); }
+    finally { googleDriveSaveBusy = false; }
 }
 window.restoreFromGoogleDrive = restoreFromGoogleDrive;
 
