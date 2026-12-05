@@ -1335,7 +1335,7 @@ function sanitizeTrack(raw,idOverride){
 }
 function sanitizeSettings(raw,base=STATE.settings){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return {...base};
- const next={...base},ranges={volume:[0,1],bgHue:[0,360],bgLight:[0,100],bgGradientHue:[0,360],bgGradientStrength:[0,100],eqBassBoost:[0,10],eqClarity:[0,10],eqDynamics:[0,10],eqPreampDb:[-24,0]};
+ const next={...base},ranges={volume:[0,1],bgHue:[0,360],bgLight:[0,100],bgGradientHue:[0,360],bgGradientStrength:[0,100],eqBassBoost:[0,10],eqClarity:[0,10],eqDynamics:[0,10],eqPreampDb:[-24,0],visHue:[0,360]};
  for(const key of Object.keys(base)){if(['labs','eq','eqSavedPresets'].includes(key)||!Object.prototype.hasOwnProperty.call(raw,key))continue;const v=raw[key];
   if(key==='bgImage')next.bgImage=safeArtworkSource(v,10*1024*1024);
   else if(key==='theme')next.theme=['dark','light','winter'].includes(v)?v:base.theme;
@@ -1350,6 +1350,20 @@ function sanitizeSettings(raw,base=STATE.settings){
  next.labs={...base.labs,dynamicGlow:labs.dynamicGlow===true,smartShuffle:labs.smartShuffle===true};
  const eq=raw.eq&&typeof raw.eq==='object'&&!Array.isArray(raw.eq)?raw.eq:{};
  next.eq={...base.eq};Object.keys(next.eq).forEach(k=>{const n=Number(eq[k]);if(Number.isFinite(n))next.eq[k]=Math.max(-15,Math.min(15,n));});
+ const presets=raw.eqSavedPresets&&typeof raw.eqSavedPresets==='object'&&!Array.isArray(raw.eqSavedPresets)?raw.eqSavedPresets:{};
+ next.eqSavedPresets={};
+ Object.entries(presets).slice(0,50).forEach(([name,p])=>{
+  if(!name.trim()||name.length>32||['__proto__','constructor','prototype'].includes(name)||!p||typeof p!=='object'||Array.isArray(p))return;
+  const clean={};
+  Object.keys(next.eq).forEach(k=>{const n=Number(p[k]);if(Number.isFinite(n))clean[k]=Math.max(-15,Math.min(15,n));});
+  clean.bassBoost=Math.max(0,Math.min(10,Number(p.bassBoost??p.eqBassBoost)||0));
+  clean.eqClarity=Math.max(0,Math.min(10,Number(p.eqClarity)||0));
+  clean.eqDynamics=Math.max(0,Math.min(10,Number(p.eqDynamics)||0));
+  clean.preampDb=Math.max(-24,Math.min(0,Number(p.preampDb)||0));
+  clean.autoHeadroom=p.autoHeadroom!==false;
+  next.eqSavedPresets[name]=clean;
+ });
+ if(typeof raw.eqPreset==='string'&&(['custom',...Object.keys(EQ_PRESETS)].includes(raw.eqPreset)||(raw.eqPreset.startsWith('saved:')&&Object.prototype.hasOwnProperty.call(next.eqSavedPresets,raw.eqPreset.slice(6)))))next.eqPreset=raw.eqPreset;
  return next;
 }
 
@@ -4097,9 +4111,26 @@ document.getElementById('settingsImport').addEventListener('change', async event
 });
 
 window.hardResetDB = async function() {
-    if(!await lbmConfirm("WARNING: This will wipe all data. Are you sure?")) return;
-    indexedDB.deleteDatabase(DB_NAME); localStorage.clear(); location.reload();
-}
+    if (!await lbmConfirm("WARNING: This will wipe LocalBox Music data. Download a backup first?")) return;
+    try {
+        const backup = await createLibraryZip();
+        const url = URL.createObjectURL(backup), link = document.createElement('a');
+        link.href=url; link.download='localbox_before_reset.zip'; link.click();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+    } catch (error) { return showToast('Safety backup failed; reset was cancelled: '+error.message,true); }
+    if (!await lbmConfirm("Delete the LocalBox Music library and settings after the safety backup?")) return;
+    const request = indexedDB.deleteDatabase(DB_NAME);
+    await new Promise((resolve,reject)=>{
+        request.onsuccess=resolve;
+        request.onerror=()=>reject(request.error||new Error('Could not delete LocalBox database'));
+        request.onblocked=()=>reject(new Error('Database is still in use. Close other LocalBox tabs and try again.'));
+    });
+    for (let i=localStorage.length-1;i>=0;i--) {
+        const key=localStorage.key(i);
+        if (key && key.startsWith('lb_')) localStorage.removeItem(key);
+    }
+    location.reload();
+};
 
 // --- Google Drive cloud saves ---
 const GOOGLE_CLIENT_ID = '78359983159-8m6ireqi6vg8msb6t5pqvcb415ck9r9h.apps.googleusercontent.com';
@@ -4902,7 +4933,7 @@ async function fetchArtworkAsync(song, el, triggerGlow = false) {
     el.dataset.songId = requestedId;
     
     let url = safeArtworkSource(song.customMeta?.artwork) || null;
-    if (!url && song.isYouTube && song.videoId) url = `https://img.youtube.com/vi/${song.videoId}/mqdefault.jpg`;
+    if (!url && song.isYouTube && YOUTUBE_ID_RE.test(song.videoId || '')) url = `https://img.youtube.com/vi/${song.videoId}/mqdefault.jpg`;
     else if (!url && song.file && !song.isVideo && song.type !== 'video/mp4') {
         if(artworkCache.has(song.id)) url = artworkCache.get(song.id);
         else { url = await extractID3Async(song.file); artworkCache.set(song.id, url); }
@@ -5474,6 +5505,7 @@ async function getYouTubePlaylistVideoIds(playlistId) {
 }
 
 async function addYouTubeTrack(videoId) {
+    if (typeof videoId !== 'string' || !YOUTUBE_ID_RE.test(videoId)) throw new Error('Invalid YouTube video ID');
     const song = {
         id: createID(), name: 'YouTube Track', filename: 'yt_' + videoId,
         type: 'video/youtube', isYouTube: true, videoId, size: 0, file: null, dateAdded: Date.now()
@@ -5569,6 +5601,8 @@ window.deleteSong = async function(id) {
     STATE.songs = STATE.songs.filter(x=>x.id!==id);
     STATE.selectedSongs.delete(id);
     STATE.history = STATE.history.filter(x=>x!==id);
+    STATE.playbackHistory = STATE.playbackHistory.filter(x=>x!==id);
+    if (STATE.historyIndex >= STATE.playbackHistory.length) STATE.historyIndex = STATE.playbackHistory.length - 1;
     const wasPlaying = STATE.activeId === id;
     const removedBeforeCurrent = STATE.queue.slice(0, Math.max(0, STATE.queueIndex)).filter(x=>x===id).length;
     STATE.queue = STATE.queue.filter(x=>x!==id);
