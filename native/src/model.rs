@@ -1,7 +1,7 @@
 use lofty::prelude::{Accessor, AudioFile, TaggedFileExt};
 use lofty::probe::read_from_path;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -54,6 +54,11 @@ pub struct Library {
     pub volume: f32,
     pub shuffle: bool,
     pub repeat: bool,
+    pub eq_bands: [f32;5],
+    pub eq_bypass: bool,
+    pub lyric_files: HashMap<PathBuf, PathBuf>,
+    pub bg_hue: f32,
+    pub sort_mode: String,
 }
 
 impl Default for Library {
@@ -67,6 +72,9 @@ impl Default for Library {
             volume: 0.8,
             shuffle: false,
             repeat: false,
+            eq_bands: [0.0;5], eq_bypass: false,
+            lyric_files: HashMap::new(), bg_hue: 0.0,
+            sort_mode: "recent".into(),
         }
     }
 }
