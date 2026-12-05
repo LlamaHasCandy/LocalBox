@@ -1,0 +1,22 @@
+name: Native UI Windows build
+on:
+  push:
+    branches: [feat/native-ui]
+    paths:
+      - "native/**"
+      - ".github/workflows/native-ui-windows.yml"
+  workflow_dispatch:
+jobs:
+  windows-check:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+      - name: Check native app
+        run: cargo check --manifest-path native/Cargo.toml
+      - name: Build release
+        run: cargo build --release --manifest-path native/Cargo.toml
