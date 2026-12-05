@@ -20,6 +20,9 @@ fn main() {
     let page = page.replacen("</head>", "<link rel=\"stylesheet\" href=\"desktop-shell.css\">\n</head>", 1)
         .replacen("<body data-mode=\"local\">", &format!("<body data-mode=\"local\" class=\"lb-desktop\">\n{}", include_str!("desktop-shell.html")), 1)
         .replacen("</body>", "<script src=\"desktop-shell.js\"></script>\n</body>", 1);
+    println!("cargo:rerun-if-changed=discord-presence.js");
+    assert!(page.contains("// BOOT"), "Missing playback integration anchor");
+    let page = page.replacen("// BOOT", &format!("{}\n// BOOT", include_str!("discord-presence.js")), 1);
     fs::write(dist.join("index.html"), page).expect("Write desktop frontend");
     fs::write(dist.join("desktop-shell.css"), include_str!("desktop-shell.css")).unwrap();
     fs::write(dist.join("desktop-shell.js"), include_str!("desktop-shell.js")).unwrap();

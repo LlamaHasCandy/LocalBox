@@ -1,6 +1,6 @@
 [package]
 name = "localbox-desktop"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Local Box Music Winter desktop preview"
 
@@ -12,3 +12,5 @@ resvg = "0.47"
 
 [dependencies]
 tauri = { version = "2", features = [] }
+
+discord-rich-presence = "=1.1.0"
