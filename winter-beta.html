@@ -4673,6 +4673,7 @@ async function createLibraryZip() {
 }
 
 async function findZipEntries(file) {
+    if (file.size > 2*1024*1024*1024 + 128*1024*1024) throw new Error('ZIP archive exceeds the 2 GB media safety limit.');
     const tailSize = Math.min(file.size, 22 + 0xffff);
     const tailStart = file.size - tailSize;
     const tail = new Uint8Array(await file.slice(tailStart).arrayBuffer());
@@ -4686,7 +4687,7 @@ async function findZipEntries(file) {
     if (!count || count >= 0xffff || count > 65000) throw new Error('ZIP entry count is invalid or exceeds the import limit');
     const centralSize = ev.getUint32(12, true);
     const centralOffset = ev.getUint32(16, true);
-    if (centralOffset + centralSize > file.size) throw new Error('ZIP directory is invalid');
+    if (centralSize > 32*1024*1024 || centralOffset + centralSize > file.size) throw new Error('ZIP directory is invalid or exceeds the 32 MB directory limit');
     const central = new Uint8Array(await file.slice(centralOffset, centralOffset + centralSize).arrayBuffer());
     const decoder = new TextDecoder();
     const entries = new Map();
@@ -4698,6 +4699,7 @@ async function findZipEntries(file) {
         const crc = v.getUint32(16, true), compressedSize = v.getUint32(20, true), size = v.getUint32(24, true);
         if (compressedSize === 0xffffffff || size === 0xffffffff) throw new Error('ZIP64 archives are not supported');
         const nameLen = v.getUint16(28, true), extraLen = v.getUint16(30, true), commentLen = v.getUint16(32, true);
+        if (!nameLen || nameLen > 1024) throw new Error('ZIP entry filename is invalid or too long');
         const localOffset = v.getUint32(42, true);
         if (pos + 46 + nameLen + extraLen + commentLen > central.length) throw new Error('Truncated ZIP directory');
         const nameBytes = central.subarray(pos + 46, pos + 46 + nameLen);
@@ -4801,7 +4803,14 @@ async function restoreBackup(file) {
             usedIds.add(safeId); idRemap.set(entry.id,safeId);
             return {entry,id:safeId};
         });
-        const mediaById = new Map((Array.isArray(manifest.media) ? manifest.media : []).map(item => [item.id, item]));
+        const mediaById = new Map();
+        if (Array.isArray(manifest.media)) {
+            if (manifest.media.length > 100000) throw new Error('Backup media manifest is oversized');
+            manifest.media.forEach(item => {
+                if (!item || typeof item.id !== 'string' || typeof item.path !== 'string' || mediaById.has(item.id)) throw new Error('Backup media manifest contains invalid or duplicate records');
+                mediaById.set(item.id,item);
+            });
+        }
         const songs = [], verifiedPaths = new Set(['manifest.json','library.json']);
         let totalMediaBytes = 0;
         for (let i = 0; i < preparedSongs.length; i++) {
@@ -4811,10 +4820,11 @@ async function restoreBackup(file) {
             const media = mediaById.get(entry.id);
             if (entry.mediaPath) {
                 const zipEntry = entries.get(entry.mediaPath);
-                if (!zipEntry || !media) throw new Error(`Missing media for track ${entry.id}`);
+                if (!zipEntry || !media || media.path !== entry.mediaPath || media.id !== entry.id) throw new Error(`Missing or mismatched media manifest record for track ${entry.id}`);
                 if (!zipEntry.name.startsWith('media/') || zipEntry.size > 512*1024*1024) throw new Error('Invalid or oversized media entry');
                 totalMediaBytes += zipEntry.size; if (totalMediaBytes > 2*1024*1024*1024) throw new Error('Backup media exceeds the 2 GB restore limit');
                 const blob = await readVerifiedZipEntry(file, zipEntry, false, 512*1024*1024);
+                if (Number.isFinite(Number(media.size)) && Number(media.size) !== blob.size) throw new Error(`Media manifest size mismatch for track ${entry.id}`);
                 verifiedPaths.add(entry.mediaPath);
                 song.file = typeof File === 'function'
                     ? new File([blob], media.name || entry.filename || 'audio', {type: media.type || entry.type || blob.type})
