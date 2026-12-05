@@ -1,5 +1,8 @@
 mod audio;
+mod eq;
+mod lyrics;
 mod model;
+mod visual;
 
 use audio::AudioEngine;
 use discord_rich_presence::{
@@ -9,6 +12,7 @@ use discord_rich_presence::{
 use eframe::egui::{self, Align, Color32, Context, FontFamily, FontId, RichText, Stroke, TextureHandle, Ui, Vec2};
 use model::{cover_data, Library, Song, Theme};
 use std::{
+    collections::HashMap,
     path::PathBuf,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -64,6 +68,9 @@ enum Screen {
     History,
     Playlist(String),
     Settings,
+    Account,
+    Queue,
+    NowPlaying,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -83,6 +90,9 @@ impl Sort {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RightTab { Queue, Lyrics }
+
 struct LocalBox {
     library: Library,
     audio: Option<AudioEngine>,
@@ -101,23 +111,41 @@ struct LocalBox {
     rpc_client: Option<DiscordIpcClient>,
     rpc_last: String,
     rpc_last_sent: Instant,
+    right_tab: RightTab,
+    collapsed: bool,
+    cover_cache: HashMap<PathBuf, Option<TextureHandle>>,
+    lyric_for: Option<PathBuf>,
+    lyric_lines: Vec<lyrics::LyricLine>,
+    create_playlist_open: bool,
+    confirm_remove: Option<PathBuf>,
+    rename_from: Option<String>,
+    edit_metadata: Option<PathBuf>,
+    edit_title: String,
+    edit_artist: String,
+    edit_album: String,
 }
 
 impl LocalBox {
     fn new(ctx: &eframe::CreationContext<'_>) -> Self {
         install_windows_font(&ctx.egui_ctx);
+        egui_extras::install_image_loaders(&ctx.egui_ctx);
         let library = Library::load();
         let volume = library.volume;
-        let (audio, status) = match AudioEngine::new(volume) {
+        let (mut audio, status) = match AudioEngine::new(volume) {
             Ok(player) => (Some(player), "Ready • Native Rust audio".to_owned()),
             Err(e) => (None, format!("No audio device detected: {e}")),
         };
+        if let Some(a) = &mut audio { a.set_eq(library.eq_bands, library.eq_bypass); }
         Self {
             library, audio, current: None, queue: Vec::new(), queue_index: 0,
             finished: false, screen: Screen::Library, sort: Sort::RecentlyAdded,
             query: String::new(), new_playlist: String::new(), artwork_path: None,
             artwork: None, status, rpc_enabled: false, rpc_client: None,
             rpc_last: String::new(), rpc_last_sent: Instant::now() - Duration::from_secs(60),
+            right_tab: RightTab::Queue, collapsed: false,
+            cover_cache: HashMap::new(), lyric_for: None, lyric_lines: Vec::new(),
+            create_playlist_open: false, confirm_remove: None, rename_from: None,
+            edit_metadata: None, edit_title: String::new(), edit_artist: String::new(), edit_album: String::new(),
         }
     }
 
@@ -149,7 +177,7 @@ impl LocalBox {
     fn selected_paths(&self) -> Vec<PathBuf> {
         let mut songs: Vec<&Song> = self.library.songs.iter().filter(|s| {
             let in_screen = match &self.screen {
-                Screen::Library | Screen::Search | Screen::Settings => true,
+                Screen::Library | Screen::Search | Screen::Settings | Screen::Account | Screen::NowPlaying | Screen::Queue => true,
                 Screen::Favorites => self.library.favorites.contains(&s.path),
                 Screen::History => self.library.history.contains(&s.path),
                 Screen::Playlist(name) => self.library.playlists.iter()
@@ -184,7 +212,7 @@ impl LocalBox {
     fn play_path(&mut self, path: PathBuf) {
         if self.audio.is_none() {
             match AudioEngine::new(self.library.volume) {
-                Ok(player) => self.audio = Some(player),
+                Ok(mut player) => { player.set_eq(self.library.eq_bands, self.library.eq_bypass); self.audio = Some(player); },
                 Err(e) => { self.status = format!("Audio device unavailable: {e}"); return; }
             }
         }
@@ -196,6 +224,7 @@ impl LocalBox {
         }
         self.library.mark_played(&path);
         self.current = Some(path);
+        self.lyric_for = None;
         self.finished = false;
         self.persist();
     }
@@ -424,6 +453,9 @@ impl LocalBox {
             Screen::History => "Recently Played".to_owned(),
             Screen::Playlist(name) => name.clone(),
             Screen::Settings => "Settings".to_owned(),
+            Screen::Account => "Account".to_owned(),
+            Screen::Queue => "Queue".to_owned(),
+            Screen::NowPlaying => "Now Playing".to_owned(),
         };
         ui.label(RichText::new(title).size(36.0).strong().color(p.text));
         ui.add_space(18.0);
