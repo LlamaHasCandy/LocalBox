@@ -42,8 +42,8 @@ impl Default for NativeVisualizer {
     }
 }
 #[tauri::command]
-pub async fn native_visualizer(window: tauri::WebviewWindow, state: tauri::State<'_, NativeVisualizer>, active: bool) -> VisualFrame {
-    if window.label() != "main" { return VisualFrame::empty("unavailable"); }
+pub async fn native_visualizer(window: tauri::WebviewWindow, state: tauri::State<'_, NativeVisualizer>, active: bool) -> Result<VisualFrame, String> {
+    if window.label() != "main" { return Ok(VisualFrame::empty("unavailable")); }
     #[cfg(target_os="windows")]
     let target_pid = {
         let need_pid=state.0.lock().map(|inner|active && !inner.running && Instant::now()>=inner.retry).unwrap_or(false);
@@ -53,16 +53,16 @@ pub async fn native_visualizer(window: tauri::WebviewWindow, state: tauri::State
                 Err(e)=>{
                     eprintln!("[Visualizer] Cannot resolve LocalBox WebView2 PID: {e}");
                     if let Ok(mut inner)=state.0.lock(){inner.retry=Instant::now()+Duration::from_secs(5);inner.frame=VisualFrame::empty("unavailable");}
-                    return VisualFrame::empty("unavailable");
+                    return Ok(VisualFrame::empty("unavailable"));
                 }
             }
         } else {None}
     };
-    let mut inner = match state.0.lock() { Ok(v)=>v, Err(_)=>return VisualFrame::empty("unavailable") };
+    let mut inner = match state.0.lock() { Ok(v)=>v, Err(_)=>return Ok(VisualFrame::empty("unavailable")) };
     if !active {
         inner.deadline=Instant::now();
         inner.frame=VisualFrame::empty("idle");
-        return inner.frame.clone();
+        return Ok(inner.frame.clone());
     }
     inner.deadline=Instant::now()+Duration::from_millis(900);
     #[cfg(target_os="windows")]
@@ -86,7 +86,7 @@ pub async fn native_visualizer(window: tauri::WebviewWindow, state: tauri::State
     }
     #[cfg(not(target_os="windows"))]
     { inner.frame=VisualFrame::empty("unavailable"); }
-    inner.frame.clone()
+    Ok(inner.frame.clone())
 }
 
 #[cfg(target_os="windows")]
