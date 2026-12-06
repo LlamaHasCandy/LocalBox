@@ -45,7 +45,8 @@
     async function sync(force=false) {
         if (busy) { pending=true; pendingForce=pendingForce||force; return; }
         const snap=snapshot(), p=snap.payload, now=Date.now();
-        if (now<retryAt && enabled) return;
+        if (now<retryAt && enabled && p.enabled) return;
+        if (p.enabled && now<seekUntil && !force) return;
         if (!force && same(snap,last) && (!p.enabled || now-lastSent<30000)) return;
         if (p.enabled && !force && now-lastSent<1000) return;
         busy=true;
@@ -64,7 +65,8 @@
     function schedule(force=false, delay=100) {
         if(!enabled) return;
         clearTimeout(eventTimer);
-        eventTimer=setTimeout(()=>{eventTimer=null;void sync(force);},delay);
+        const wait = Math.max(delay, seekUntil-Date.now());
+        eventTimer=setTimeout(()=>{eventTimer=null;void sync(force);},wait);
     }
     function configureTimer() {
         if(timer!==null)clearInterval(timer);
