@@ -19,13 +19,45 @@ struct Inner {
     retry: Instant,
 }
 pub struct NativeVisualizer(Arc<Mutex<Inner>>);
+
+#[cfg(target_os="windows")]
+async fn browser_pid(window: &tauri::WebviewWindow) -> Result<u32,String> {
+    let (tx,rx)=tauri::async_runtime::channel(1);
+    window.with_webview(move |view| {
+        let result=unsafe {
+            view.controller().CoreWebView2().and_then(|core| {
+                let mut pid=0u32;
+                core.BrowserProcessId(&mut pid)?;
+                Ok(pid)
+            })
+        }.map_err(|e|e.to_string()).and_then(|pid|if pid==0 {Err("WebView2 browser PID unavailable".into())}else{Ok(pid)});
+        let _=tx.try_send(result);
+    }).map_err(|e|e.to_string())?;
+    let mut rx=rx;
+    rx.recv().await.ok_or_else(||"WebView2 callback dropped".to_string())?
+}
 impl Default for NativeVisualizer {
     fn default() -> Self {
         Self(Arc::new(Mutex::new(Inner { deadline: Instant::now(), running:false, frame:VisualFrame::empty("idle"), retry:Instant::now() })))
     }
 }
 #[tauri::command]
-pub fn native_visualizer(state: tauri::State<'_, NativeVisualizer>, active: bool) -> VisualFrame {
+pub async fn native_visualizer(window: tauri::WebviewWindow, state: tauri::State<'_, NativeVisualizer>, active: bool) -> VisualFrame {
+    if window.label() != "main" { return VisualFrame::empty("unavailable"); }
+    #[cfg(target_os="windows")]
+    let target_pid = {
+        let need_pid=state.0.lock().map(|inner|active && !inner.running && Instant::now()>=inner.retry).unwrap_or(false);
+        if need_pid {
+            match browser_pid(&window).await {
+                Ok(pid)=>Some(pid),
+                Err(e)=>{
+                    eprintln!("[Visualizer] Cannot resolve LocalBox WebView2 PID: {e}");
+                    if let Ok(mut inner)=state.0.lock(){inner.retry=Instant::now()+Duration::from_secs(5);inner.frame=VisualFrame::empty("unavailable");}
+                    return VisualFrame::empty("unavailable");
+                }
+            }
+        } else {None}
+    };
     let mut inner = match state.0.lock() { Ok(v)=>v, Err(_)=>return VisualFrame::empty("unavailable") };
     if !active {
         inner.deadline=Instant::now();
@@ -34,12 +66,12 @@ pub fn native_visualizer(state: tauri::State<'_, NativeVisualizer>, active: bool
     }
     inner.deadline=Instant::now()+Duration::from_millis(900);
     #[cfg(target_os="windows")]
-    if !inner.running && Instant::now()>=inner.retry {
+    if let Some(pid)=target_pid.filter(|_| !inner.running && Instant::now()>=inner.retry) {
         inner.running=true;
         inner.frame=VisualFrame::empty("starting");
         let shared=state.0.clone();
         if std::thread::Builder::new().name("localbox-spectrum".into()).spawn(move || {
-            let result=capture(&shared);
+            let result=capture(&shared,pid);
             if let Ok(mut inner)=shared.lock() {
                 inner.running=false;
                 inner.retry=Instant::now()+if result.is_ok(){Duration::ZERO}else{Duration::from_secs(5)};
@@ -58,12 +90,12 @@ pub fn native_visualizer(state: tauri::State<'_, NativeVisualizer>, active: bool
 }
 
 #[cfg(target_os="windows")]
-fn capture(shared: &Arc<Mutex<Inner>>) -> Result<(), Box<dyn std::error::Error>> {
+fn capture(shared: &Arc<Mutex<Inner>>, target_pid:u32) -> Result<(), Box<dyn std::error::Error>> {
     use wasapi::{AudioClient,Direction,SampleType,StreamMode,WaveFormat};
     use rustfft::{FftPlanner,num_complex::Complex};
-    eprintln!("[Visualizer] Starting capture: target_pid={} include_children=true", std::process::id());
+    eprintln!("[Visualizer] Starting capture: host_pid={} webview_browser_pid={} include_children=true", std::process::id(),target_pid);
     wasapi::initialize_mta().ok()?;
-    let mut client=AudioClient::new_application_loopback_client(std::process::id(),true)?;
+    let mut client=AudioClient::new_application_loopback_client(target_pid,true)?;
     let format=WaveFormat::new(32,32,SampleType::Float,48000,2,None);
     client.initialize_client(&format,Direction::Capture,StreamMode::EventsShared { autoconvert:true,buffer_duration_hns:200000 },None)?;
     let event=client.set_get_eventhandle()?;
