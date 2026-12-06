@@ -37,7 +37,8 @@
             "core:window:allow-close",
             "core:window:allow-start-dragging",
             "core:window:allow-is-maximized",
-            "allow-discord-presence"
+            "allow-discord-presence",
+            "allow-lookup-cover-art"
           ]
         }
       ]
