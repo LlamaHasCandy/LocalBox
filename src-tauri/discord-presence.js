@@ -4,14 +4,14 @@
     const invoke = window.__TAURI__?.core?.invoke;
     const settings = document.getElementById("settingsView");
     if (!invoke || !settings) return;
-    const consentKey = "localbox.desktop.rpc.consent.v2";
+    const consentKey = "localbox.desktop.rpc.consent.v3";
     const previousConsent = getLegacyConsent();
-    function getLegacyConsent() { try { return localStorage.getItem("localbox.desktop.rpc.consent.v1") === "enabled"; } catch (_) { return false; } }
+    function getLegacyConsent() { try { return ["v1","v2"].some(v=>localStorage.getItem("localbox.desktop.rpc.consent."+v)==="enabled"); } catch (_) { return false; } }
     const artKey = "localbox.desktop.rpc.artwork.v1";
     const getPreference = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
     const setPreference = (key,value) => { try { localStorage.setItem(key,value); } catch (_) {} };
     const section = document.createElement("section");
-    section.innerHTML = '<h3>Discord Rich Presence</h3><div class="form-group" style="flex-direction:row;align-items:center;gap:12px"><input type="checkbox" id="lbDiscordRPC"><label for="lbDiscordRPC">Share listening activity on Discord</label></div><small style="color:var(--text-sub)">Optional. Shares your current listening information with Discord according to your Discord privacy settings.</small><details style="margin-top:12px"><summary>Advanced Settings</summary><div class="form-group" style="flex-direction:row;align-items:center;gap:12px;margin-top:10px"><input type="checkbox" id="lbDiscordArtwork"><label for="lbDiscordArtwork">Share cover artwork</label></div><small style="color:var(--text-sub)">Uses public YouTube thumbnails or searches MusicBrainz and Cover Art Archive using artist and album tags. No local artwork or audio is uploaded.</small></details><p id="lbDiscordStatus" role="status" style="color:var(--text-sub)">Disabled</p>';
+    section.innerHTML = '<h3>Discord Rich Presence</h3><div class="form-group" style="flex-direction:row;align-items:center;gap:12px"><input type="checkbox" id="lbDiscordRPC"><label for="lbDiscordRPC">Share listening activity on Discord</label></div><small style="color:var(--text-sub)">Optional. Shares your current listening information with Discord according to your Discord privacy settings.</small><details style="margin-top:12px"><summary>Advanced Settings</summary><div class="form-group" style="flex-direction:row;align-items:center;gap:12px;margin-top:10px"><input type="checkbox" id="lbDiscordArtwork"><label for="lbDiscordArtwork">Share cover artwork</label></div><small style="color:var(--text-sub)">Uses public YouTube thumbnails or searches Deezer, then MusicBrainz and Cover Art Archive using artist and album tags. No local artwork or audio is uploaded.</small></details><p id="lbDiscordStatus" role="status" style="color:var(--text-sub)">Disabled</p>';
     settings.prepend(section);
     const toggle = section.querySelector("#lbDiscordRPC");
     const artwork = section.querySelector("#lbDiscordArtwork");
@@ -37,6 +37,7 @@
         void invoke("lookup_cover_art",{artist:meta.artist,album:meta.album}).then(url=>{
             covers.set(key,{url:typeof url==="string"?url:null,expires:Date.now()+(url?86400000:3600000)});
         }).catch(()=>{
+            console.warn("[RPC artwork] Lookup unavailable; using LocalBox logo");
             covers.set(key,{url:null,expires:Date.now()+60000});
         }).finally(()=>{
             while(covers.size>256)covers.delete(covers.keys().next().value);
@@ -104,7 +105,7 @@
             toggle.disabled=true;
             let accepted=false;
             try {
-                accepted=await localBoxDialog("confirm","LocalBox Music shares your current song title, artist, album, playback progress and public cover artwork with Discord. For local tracks, artist and album names are sent to MusicBrainz to find matching public artwork. Your audio files, embedded cover images and music library will not be uploaded. You can disable cover artwork sharing and online artwork lookups in Advanced Settings without disabling Rich Presence.","",{title:"Enable Discord Rich Presence?",submit:"Enable",safeFocus:true});
+                accepted=await localBoxDialog("confirm","LocalBox Music shares your current song title, artist, album, playback progress and public cover artwork with Discord. For local tracks, artist and album names are sent to Deezer and, if necessary, MusicBrainz to find matching public artwork. Your audio files, embedded cover images and music library will not be uploaded. You can disable cover artwork sharing and online artwork lookups in Advanced Settings without disabling Rich Presence.","",{title:"Enable Discord Rich Presence?",submit:"Enable",safeFocus:true});
             } finally { toggle.disabled=false; }
             if(!accepted){toggle.checked=false;return;}
         }
