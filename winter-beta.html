@@ -1270,7 +1270,51 @@ let audioCtx = null, sourceNode = null, videoSourceNode = null, analyser = null,
 let eqBandNodes = [], eqBassEnhancer = null, eqClarityEnhancer = null;
 let filterBass, filterLowMid, filterMid, filterHighMid, filterTreble;
 let sleepTimerId = null;
+// Cache bounded Blob data, not immortal object URLs. Per-image URLs are released after loading.
 const artworkCache = new Map();
+const artworkPending = new WeakMap();
+const artworkRequest = new WeakMap();
+const ARTWORK_CACHE_LIMIT = 128;
+let artworkCacheBytes = 0;
+const ARTWORK_CACHE_BYTES = 24 * 1024 * 1024;
+let artworkWorkers = 0;
+const artworkJobs = [];
+function pumpArtworkJobs() {
+    while (artworkWorkers < 4 && artworkJobs.length) {
+        const job = artworkJobs.shift(); artworkWorkers++;
+        Promise.resolve().then(job.run).then(job.resolve, () => job.resolve(null)).finally(() => {
+            artworkWorkers--; pumpArtworkJobs();
+        });
+    }
+}
+function artworkBlobFor(file) {
+    if (artworkCache.has(file)) {
+        const blob = artworkCache.get(file); artworkCache.delete(file); artworkCache.set(file, blob);
+        return Promise.resolve(blob);
+    }
+    if (artworkPending.has(file)) return artworkPending.get(file);
+    const promise = new Promise(resolve => {
+        artworkJobs.push({run: () => extractID3Async(file), resolve}); pumpArtworkJobs();
+    }).then(blob => {
+        artworkPending.delete(file);
+        artworkCache.set(file, blob); artworkCacheBytes += blob?.size || 0;
+        while (artworkCache.size > ARTWORK_CACHE_LIMIT || artworkCacheBytes > ARTWORK_CACHE_BYTES) {
+            const key = artworkCache.keys().next().value;
+            artworkCacheBytes -= artworkCache.get(key)?.size || 0; artworkCache.delete(key);
+        }
+        return blob;
+    });
+    artworkPending.set(file, promise);
+    return promise;
+}
+const artworkLazyObserver = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) {
+        artworkLazyObserver.unobserve(entry.target);
+        const job = artworkLazyJobs.get(entry.target); artworkLazyJobs.delete(entry.target);
+        if (job && entry.target.isConnected) void fetchArtworkAsync(job.song, entry.target, job.glow, true);
+    }
+}, {rootMargin:'160px'}) : null;
+const artworkLazyJobs = new WeakMap();
 const playlistArtworkURLs = new Map();
 
 if (!YT_AVAILABLE) {
@@ -5243,12 +5287,14 @@ async function readEmbeddedAudioTags(file) {
 async function extractID3Async(file) {
     return new Promise(res => {
         const r = new FileReader();
+        r.onerror = r.onabort = () => res(null);
         r.onload = e => {
+            try {
             const b = e.target.result; const v = new DataView(b);
             if(b.byteLength < 10 || v.getUint8(0)!==0x49) return res(null);
             const ver = v.getUint8(3); const size = (v.getUint8(6)<<21)|(v.getUint8(7)<<14)|(v.getUint8(8)<<7)|v.getUint8(9);
             let off = 10, end = Math.min(off+size, b.byteLength);
-            while(off < end) {
+            while(off + 10 <= end) {
                 let id = ""; for(let i=0; i<4; i++) { const c=v.getUint8(off+i); if(c===0)break; id+=String.fromCharCode(c); }
                 let fs; if(ver===3) fs=v.getUint32(off+4); else if(ver===4) fs=(v.getUint8(off+4)<<21)|(v.getUint8(off+5)<<14)|(v.getUint8(off+6)<<7)|v.getUint8(off+7); else return res(null);
                 if(fs===0||off+10+fs>end) break;
@@ -5257,43 +5303,52 @@ async function extractID3Async(file) {
                     while(v.getUint8(fo)!==0) mime+=String.fromCharCode(v.getUint8(fo++)); fo+=2;
                     while(v.getUint8(fo)!==0) fo++; fo++; if(enc===1||enc===2) fo++;
                     const is = fs-(fo-(off+10));
-                    if(is>0) return res(URL.createObjectURL(new Blob([new Uint8Array(b, fo, is)], {type:mime||"image/jpeg"})));
+                    if(is>0) return res(new Blob([new Uint8Array(b, fo, is)], {type:mime||"image/jpeg"}));
                 }
                 off += 10+fs;
             }
             res(null);
+            } catch (_) { res(null); }
         };
         r.readAsArrayBuffer(file.slice(0, 256*1024)); 
     });
 }
 
-async function fetchArtworkAsync(song, el, triggerGlow = false) {
+async function fetchArtworkAsync(song, el, triggerGlow = false, visible = false) {
     if(!el) return;
+    const token = {}; artworkRequest.set(el, token);
+    artworkLazyObserver?.unobserve(el); artworkLazyJobs.delete(el);
+    const primary = ['pbArt','rpArt','nowPlayingArt'].includes(el.id);
+    if (song && !primary && !visible && artworkLazyObserver) {
+        el.dataset.songId = song.id;
+        artworkLazyJobs.set(el, {song, glow:triggerGlow});
+        artworkLazyObserver.observe(el); return;
+    }
     const fallback = ['rpArt', 'nowPlayingArt'].includes(el.id) ? `<span class="lbm-art-fallback" role="img" aria-label="LocalBox Music logo"></span>` : `<span style="font-size:inherit;">♪</span>`;
     if(!song) { el.dataset.songId = ''; el.innerHTML = fallback; if(el.id === 'nowPlayingArt') document.getElementById('npBackdropArt')?.setAttribute('hidden',''); return; }
     const requestedId = song.id;
     el.dataset.songId = requestedId;
     
-    let url = safeArtworkSource(song.customMeta?.artwork) || null;
+    let url = safeArtworkSource(song.customMeta?.artwork) || null, blob = null;
     if (!url && song.isYouTube && YOUTUBE_ID_RE.test(song.videoId || '')) url = `https://img.youtube.com/vi/${song.videoId}/mqdefault.jpg`;
     else if (!url && song.file && !song.isVideo && song.type !== 'video/mp4') {
-        if(artworkCache.has(song.id)) url = artworkCache.get(song.id);
-        else { url = await extractID3Async(song.file); artworkCache.set(song.id, url); }
+        blob = await artworkBlobFor(song.file);
     }
-    if (el.dataset.songId !== requestedId) return;
-    
-    if (el.id === 'nowPlayingArt') { const backdrop = document.getElementById('npBackdropArt'); if (backdrop) { if (url) { backdrop.src = url; backdrop.hidden = false; } else { backdrop.removeAttribute('src'); backdrop.hidden = true; } } }
+    if (artworkRequest.get(el) !== token || !el.isConnected) return;
+    if (blob) url = URL.createObjectURL(blob);
+    // Backdrop needs its own URL because the foreground image releases its URL on load.
+    if (el.id === 'nowPlayingArt') { const backdrop = document.getElementById('npBackdropArt'); if (backdrop) { if (url) { setArtworkImageSource(backdrop, blob ? URL.createObjectURL(blob) : url, !!blob); backdrop.hidden = false; } else { backdrop.removeAttribute('src'); backdrop.hidden = true; } } }
     if(url) {
         const img = document.createElement('img');
         img.alt = `${getMeta(song).album || getMeta(song).title} cover art`;
-        img.src = url;
-        img.onload = () => { if (triggerGlow && el.dataset.songId === requestedId) window.extractColor(img); };
+        img.onload = () => { if (triggerGlow && artworkRequest.get(el) === token) window.extractColor(img); };
         img.onerror = () => {
-            if (el.dataset.songId !== requestedId) return;
+            if (artworkRequest.get(el) !== token) return;
             el.innerHTML = fallback;
             if (el.id === 'nowPlayingArt') document.getElementById('npBackdropArt')?.setAttribute('hidden','');
             if(triggerGlow) document.documentElement.style.setProperty('--dynamic-color', '#1ed760');
         };
+        setArtworkImageSource(img, url, !!blob);
         el.replaceChildren(img);
     } else {
         el.innerHTML = fallback;
@@ -5301,6 +5356,21 @@ async function fetchArtworkAsync(song, el, triggerGlow = false) {
     }
 }
 
+const pendingArtworkURLs = new WeakMap();
+function setArtworkImageSource(img, url, owned) {
+    pendingArtworkURLs.get(img)?.();
+    if (owned) {
+        const release = () => {
+            clearTimeout(timeout); URL.revokeObjectURL(url);
+            img.removeEventListener('load', release); img.removeEventListener('error', release);
+            if (pendingArtworkURLs.get(img) === release) pendingArtworkURLs.delete(img);
+        };
+        const timeout = setTimeout(release, 60000);
+        pendingArtworkURLs.set(img, release);
+        img.addEventListener('load', release); img.addEventListener('error', release);
+    }
+    img.src = url;
+}
 window.extractColor = function(imgEl) {
     if(!STATE.settings.labs.dynamicGlow) { document.documentElement.style.setProperty('--dynamic-color', '#1ed760'); return; }
     try {
