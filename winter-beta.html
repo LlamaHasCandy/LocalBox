@@ -3444,6 +3444,7 @@ function updateTimeline(curr, dur) {
 
 
     updateLyricsHighlight(curr);
+    syncSystemMediaPosition();
 }
 
 
@@ -6177,7 +6178,105 @@ window.shuffleAll = function() {
     STATE.queue = q; STATE.queueIndex = 0; STATE.shuffleMode = 1; document.getElementById('btnShuffle').classList.add('active'); shuffleUpcomingQueue(); playActiveIndex();
 };
 
+// --- SYSTEM MEDIA SESSION (browser / desktop) ---
+// The OS integration is provided by the browser or WebView; unsupported actions are optional.
+let mediaSessionKey = '', mediaSessionGeneration = 0, mediaSessionArtURL = null;
+let mediaSessionLastPosition = -Infinity, mediaSessionLastDuration = 0;
+function releaseMediaSessionArt() {
+    if (mediaSessionArtURL) URL.revokeObjectURL(mediaSessionArtURL);
+    mediaSessionArtURL = null;
+}
+function syncSystemMediaPosition(force = false) {
+    const session = navigator.mediaSession;
+    if (!session || typeof session.setPositionState !== 'function') return;
+    const {current,duration} = readPlaybackClock();
+    if (!STATE.activeId || STATE.playbackMode === 'none' || !(duration > 0)) {
+        if (mediaSessionLastDuration || force) {
+            try { session.setPositionState(); } catch (_) {}
+            mediaSessionLastDuration = 0;
+        }
+        return;
+    }
+    const now = performance.now();
+    if (!force && duration === mediaSessionLastDuration && now-mediaSessionLastPosition < 1000) return;
+    try {
+        const media = STATE.playbackMode === 'video' ? document.getElementById('localVideo') : document.getElementById('localAudio');
+        const rate = STATE.playbackMode === 'youtube' ? Number(ytPlayer?.getPlaybackRate?.() || 1) : Number(media.playbackRate || 1);
+        session.setPositionState({duration,position:Math.min(duration,Math.max(0,current)),playbackRate:Number.isFinite(rate)&&rate>0?rate:1});
+        mediaSessionLastPosition=now; mediaSessionLastDuration=duration;
+    } catch (_) {}
+}
+function syncSystemMediaSession() {
+    const session=navigator.mediaSession;
+    if (!session || typeof MediaMetadata === 'undefined') return;
+    const song=STATE.playbackMode !== 'none' && STATE.songs.find(s=>s.id===STATE.activeId);
+    try { session.playbackState=song ? (STATE.isPlaying?'playing':'paused') : 'none'; } catch (_) {}
+    const meta=song ? getMeta(song) : null;
+    const key=song ? JSON.stringify([song.id,meta.title,meta.artist,meta.album,song.customMeta?.artwork||'']) : '';
+    if(key!==mediaSessionKey){
+        mediaSessionKey=key;
+        const generation=++mediaSessionGeneration;
+        releaseMediaSessionArt();
+        if(!song){try{session.metadata=null;}catch(_){}}
+        else {
+            const fields={title:meta.title,artist:meta.artist,album:meta.album};
+            let art=safeArtworkSource(song.customMeta?.artwork)||'';
+            if(!art && song.isYouTube && YOUTUBE_ID_RE.test(song.videoId||'')) art='https://img.youtube.com/vi/'+song.videoId+'/hqdefault.jpg';
+            const publish=(url,type)=>{
+                if(generation!==mediaSessionGeneration || STATE.activeId!==song.id)return;
+                try{session.metadata=new MediaMetadata({...fields,artwork:url?[{src:url,...(type?{type}: {})}]:[]});}catch(_){}
+            };
+            publish(art);
+            if(!art && song.file instanceof Blob && !song.isVideo && !song.isYouTube){
+                artworkBlobFor(song.file).then(blob=>{
+                    if(!blob || generation!==mediaSessionGeneration || STATE.activeId!==song.id)return;
+                    releaseMediaSessionArt();
+                    mediaSessionArtURL=URL.createObjectURL(blob);
+                    publish(mediaSessionArtURL,blob.type);
+                }).catch(()=>{});
+            }
+        }
+    }
+    syncSystemMediaPosition(true);
+}
+function systemMediaSeek(seconds) {
+    const {duration}=readPlaybackClock();
+    if(!STATE.activeId || playbackPending || !(duration>0) || !Number.isFinite(seconds))return;
+    const position=Math.max(0,Math.min(duration,seconds));
+    try {
+        if(STATE.playbackMode==='youtube' && ytPlayer)ytPlayer.seekTo(position,true);
+        else if(STATE.playbackMode==='local'||STATE.playbackMode==='video'){
+            const media=document.getElementById(STATE.playbackMode==='video'?'localVideo':'localAudio');
+            if(media.src!==currentObjectURL)return;
+            media.currentTime=position;
+        }else return;
+        document.dispatchEvent(new Event('lbm-playback-seek'));
+    }catch(_){}
+}
+function initSystemMediaSession(){
+    const session=navigator.mediaSession;
+    if(!session || typeof session.setActionHandler!=='function')return;
+    const handlers={
+        play:()=>{if(!STATE.isPlaying&&!playbackPending)void window.togglePlay();},
+        pause:()=>{if(STATE.isPlaying&&!playbackPending)void window.togglePlay();},
+        nexttrack:()=>window.nextSong(true),
+        previoustrack:()=>window.prevSong(),
+        seekto:details=>systemMediaSeek(details.seekTime),
+        seekbackward:details=>systemMediaSeek(readPlaybackClock().current-(details.seekOffset||10)),
+        seekforward:details=>systemMediaSeek(readPlaybackClock().current+(details.seekOffset||10))
+    };
+    for(const [action,handler] of Object.entries(handlers)){
+        try{session.setActionHandler(action,handler);}catch(_){}
+    }
+    document.addEventListener('lbm-playback-state',syncSystemMediaSession);
+    document.addEventListener('lbm-playback-seek',()=>syncSystemMediaPosition(true));
+    window.addEventListener('pagehide',()=>{++mediaSessionGeneration;releaseMediaSessionArt();mediaSessionKey='';try{session.metadata=null;session.playbackState='none';session.setPositionState();}catch(_){}});
+    window.addEventListener('pageshow',syncSystemMediaSession);
+    syncSystemMediaSession();
+}
+
 // BOOT
+initSystemMediaSession();
 resizeVisualizer();
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeVisualizer).observe(visualizerCanvas);
 else window.addEventListener('resize', resizeVisualizer);
