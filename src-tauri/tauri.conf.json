@@ -38,7 +38,8 @@
             "core:window:allow-start-dragging",
             "core:window:allow-is-maximized",
             "allow-discord-presence",
-            "allow-lookup-cover-art"
+            "allow-lookup-cover-art",
+            "allow-native-visualizer"
           ]
         }
       ],
