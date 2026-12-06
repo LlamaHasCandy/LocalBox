@@ -17,7 +17,7 @@
         if (!enabled || !song || !media || media.paused || media.ended || !media.src || !STATE.isPlaying) return {enabled:false,title:"",artist:"",album:"",winter:false,start:null,end:null};
         const m = getMeta(song);
         const now = Math.floor(Date.now()/1000);
-        const position = media.currentTime, duration = media.duration;
+        const {current: position, duration} = readPlaybackClock();
         const valid = Number.isFinite(position) && Number.isFinite(duration) && duration > position;
         return {enabled:true,title:m.title,artist:m.artist,album:m.album,winter:STATE.settings.theme==="winter",start:valid ? now-Math.floor(position) : null,end:valid ? now+Math.ceil(duration-position) : null};
     }
