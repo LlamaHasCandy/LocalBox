@@ -23,6 +23,8 @@ fn main() {
     println!("cargo:rerun-if-changed=discord-presence.js");
     assert!(page.contains("// BOOT"), "Missing playback integration anchor");
     let page = page.replacen("// BOOT", &format!("{}\n// BOOT", include_str!("discord-presence.js")), 1);
+    println!("cargo:rerun-if-changed=native-visualizer.js");
+    let page = page.replacen("// BOOT", &format!("{}\n// BOOT", include_str!("native-visualizer.js")), 1);
     fs::write(dist.join("index.html"), page).expect("Write desktop frontend");
     fs::write(dist.join("desktop-shell.css"), include_str!("desktop-shell.css")).unwrap();
     fs::write(dist.join("desktop-shell.js"), include_str!("desktop-shell.js")).unwrap();
@@ -45,6 +47,6 @@ fn main() {
     icon.save(icons.join("icon.ico")).expect("Write Windows icon");
     fs::copy(icons.join("icon.png"), dist.join("app-icon.png")).unwrap();
     tauri_build::try_build(tauri_build::Attributes::new()
-        .app_manifest(tauri_build::AppManifest::new().commands(&["discord_presence", "lookup_cover_art"])))
+        .app_manifest(tauri_build::AppManifest::new().commands(&["discord_presence", "lookup_cover_art", "native_visualizer"])))
         .expect("Failed to configure LocalBox Tauri command permissions");
 }
