@@ -29,6 +29,57 @@ fn quoted_query(value: &str) -> String {
     format!("\"{escaped}\"")
 }
 
+
+fn valid_deezer_cover(url: &str) -> bool {
+    let Some(tail) = url.strip_prefix("https://cdn-images.dzcdn.net/images/cover/") else { return false; };
+    let Some((hash, file)) = tail.split_once('/') else { return false; };
+    hash.len() == 32 && hash.bytes().all(|b| b.is_ascii_hexdigit())
+        && file == "500x500-000000-80-0-0.jpg"
+}
+
+fn deezer_cover(client: &reqwest::blocking::Client, artist: &str, album: &str) -> Result<Option<String>, String> {
+    let query = format!("{artist} {album}");
+    let response = client.get("https://api.deezer.com/search/album")
+        .query(&[("q", query.as_str()), ("limit", "25")])
+        .send().map_err(|_| "Deezer request failed".to_string())?;
+    if !response.status().is_success() { return Err("Deezer unavailable".into()); }
+    let data: serde_json::Value = response.json().map_err(|_| "Invalid Deezer response".to_string())?;
+    if data.get("error").is_some() { return Err("Deezer API error".into()); }
+    let Some(albums) = data["data"].as_array() else { return Err("Invalid Deezer album list".into()); };
+    for item in albums {
+        if normalized(item["title"].as_str().unwrap_or("")) != normalized(album)
+            || normalized(item["artist"]["name"].as_str().unwrap_or("")) != normalized(artist) { continue; }
+        if let Some(url) = item["cover_big"].as_str().filter(|url| valid_deezer_cover(url)) {
+            return Ok(Some(url.to_owned()));
+        }
+        // Some search responses omit cover_big; fetch the matched album itself.
+        if let Some(id) = item["id"].as_u64() {
+            let response = client.get(format!("https://api.deezer.com/album/{id}"))
+                .send().map_err(|_| "Deezer album request failed".to_string())?;
+            if !response.status().is_success() { continue; }
+            let detail: serde_json::Value = response.json().map_err(|_| "Invalid Deezer album response".to_string())?;
+            if normalized(detail["title"].as_str().unwrap_or("")) == normalized(album)
+                && normalized(detail["artist"]["name"].as_str().unwrap_or("")) == normalized(artist) {
+                if let Some(url) = detail["cover_big"].as_str().filter(|url| valid_deezer_cover(url)) {
+                    return Ok(Some(url.to_owned()));
+                }
+            }
+        }
+    }
+    Ok(None)
+}
+
+#[cfg(test)]
+mod artwork_tests {
+    use super::*;
+    #[test]
+    fn deezer_allowlist() {
+        assert!(valid_deezer_cover("https://cdn-images.dzcdn.net/images/cover/7ce6b8452fae425557067db6e6a1cad5/500x500-000000-80-0-0.jpg"));
+        assert!(!valid_deezer_cover("https://cdn-images.dzcdn.net/images/artist/7ce6b8452fae425557067db6e6a1cad5/500x500-000000-80-0-0.jpg"));
+        assert!(!valid_deezer_cover("https://cdn-images.dzcdn.net.evil.example/images/cover/7ce6b8452fae425557067db6e6a1cad5/500x500-000000-80-0-0.jpg"));
+    }
+}
+
 #[tauri::command]
 async fn lookup_cover_art(state: State<'_, Arc<ArtworkLookup>>, artist: String, album: String) -> Result<Option<String>, String> {
     if artist.trim().is_empty() || album.trim().is_empty() || artist.chars().count() > 256 || album.chars().count() > 256 {
@@ -50,6 +101,11 @@ async fn lookup_cover_art(state: State<'_, Arc<ArtworkLookup>>, artist: String, 
                 if let Some(wait) = std::time::Duration::from_millis(1100).checked_sub(previous.elapsed()) { std::thread::sleep(wait); }
             }
             *last = Some(std::time::Instant::now());
+        }
+        match deezer_cover(&client, &artist, &album) {
+            Ok(Some(url)) => return Ok(Some(url)),
+            Ok(None) => eprintln!("[RPC artwork] Deezer: no exact cover match; trying MusicBrainz"),
+            Err(_) => eprintln!("[RPC artwork] Deezer unavailable; trying MusicBrainz"),
         }
         let query = format!("artist:{} AND release:{}", quoted_query(&artist), quoted_query(&album));
         let response = client.get("https://musicbrainz.org/ws/2/release/")
@@ -108,9 +164,9 @@ async fn discord_presence(state: State<'_, Presence>, enabled: bool, keep_connec
         }
         let title = clean(title);
         let description = clean(if album.trim().is_empty() { artist } else { format!("{artist} — {album}") });
-        // Only accept fixed public YouTube and Cover Art Archive URL shapes.
+        // Only accept fixed public YouTube, Deezer and Cover Art Archive URL shapes.
         let public_artwork = artwork_url.as_deref().filter(|url| {
-            url.strip_prefix("https://coverartarchive.org/release/").and_then(|tail| tail.strip_suffix("/front-250")).is_some_and(valid_mbid) || url.strip_prefix("https://img.youtube.com/vi/")
+            valid_deezer_cover(url) || url.strip_prefix("https://coverartarchive.org/release/").and_then(|tail| tail.strip_suffix("/front-250")).is_some_and(valid_mbid) || url.strip_prefix("https://img.youtube.com/vi/")
                 .and_then(|tail| tail.strip_suffix("/hqdefault.jpg"))
                 .is_some_and(|id| id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'))
         });
