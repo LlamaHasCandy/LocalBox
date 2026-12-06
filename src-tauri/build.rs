@@ -45,6 +45,6 @@ fn main() {
     icon.save(icons.join("icon.ico")).expect("Write Windows icon");
     fs::copy(icons.join("icon.png"), dist.join("app-icon.png")).unwrap();
     tauri_build::try_build(tauri_build::Attributes::new()
-        .app_manifest(tauri_build::AppManifest::new().commands(&["discord_presence"])))
+        .app_manifest(tauri_build::AppManifest::new().commands(&["discord_presence", "lookup_cover_art"])))
         .expect("Failed to configure LocalBox Tauri command permissions");
 }

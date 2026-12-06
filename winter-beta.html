@@ -1324,7 +1324,7 @@ if (!YT_AVAILABLE) {
 
 
 /* v0.8.2 dialogs: asynchronous replacements for blocking browser dialogs. */
-function localBoxDialog(kind, message, defaultValue = '') {
+function localBoxDialog(kind, message, defaultValue = '', options = {}) {
     return new Promise(resolve => {
         const overlay = document.getElementById('lbmDialogOverlay');
         const heading = document.getElementById('lbmDialogHeading');
@@ -1336,13 +1336,13 @@ function localBoxDialog(kind, message, defaultValue = '') {
         const priorFocus = document.activeElement;
         const destructive = kind === 'confirm' && /delete|wipe|reset|remove|replace|restore/i.test(message);
         const isPrompt = kind === 'prompt';
-        heading.textContent = isPrompt ? 'Enter details' : destructive ? 'Confirm change' : kind === 'alert' ? 'LocalBox notice' : 'Are you sure?';
+        heading.textContent = options.title || (isPrompt ? 'Enter details' : destructive ? 'Confirm change' : kind === 'alert' ? 'LocalBox notice' : 'Are you sure?');
         description.textContent = String(message || '');
         input.hidden = !isPrompt;
         input.value = isPrompt ? String(defaultValue ?? '') : '';
         cancel.hidden = kind === 'alert';
         submit.classList.toggle('destructive', destructive);
-        submit.textContent = isPrompt ? 'Save' : kind === 'alert' ? 'OK' : destructive ? 'Confirm' : 'Continue';
+        submit.textContent = options.submit || (isPrompt ? 'Save' : kind === 'alert' ? 'OK' : destructive ? 'Confirm' : 'Continue');
         let settled = false;
         const previousParent = overlay.parentNode;
         // Native fullscreen promotes only the fullscreen element to the top layer.
@@ -1380,7 +1380,7 @@ function localBoxDialog(kind, message, defaultValue = '') {
         submit.addEventListener('click', accept);
         cancel.addEventListener('click', decline);
         closeButton.addEventListener('click', decline);
-        (isPrompt ? input : submit).focus();
+        (isPrompt ? input : options.safeFocus && !cancel.hidden ? cancel : submit).focus();
         if (isPrompt) input.select();
     });
 }
@@ -3072,6 +3072,7 @@ window.togglePlay = async function() {
 };
 
 function updatePlayStateUI() {
+    document.dispatchEvent(new Event('lbm-playback-state'));
     syncVisualizer();
     syncAudioIdle();
     document.getElementById('btnPlay').innerHTML = STATE.isPlaying ? '<svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14" stroke-width="4"/></svg>' : '<svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 12 7-12 7z" fill="currentColor" stroke="none"/></svg>';
@@ -3588,6 +3589,7 @@ function seekToLyricsTime(seconds) {
     if (STATE.playbackMode === 'local') document.getElementById('localAudio').currentTime = seconds;
     else if (STATE.playbackMode === 'video') document.getElementById('localVideo').currentTime = seconds;
     else if (STATE.playbackMode === 'youtube' && ytPlayer) ytPlayer.seekTo(seconds, true);
+    document.dispatchEvent(new Event('lbm-playback-seek'));
 }
 function renderLyricsRecord(record) {
     lyricsCurrentRecord = record;
@@ -3902,7 +3904,8 @@ document.getElementById('progressSlider').addEventListener('input', e => {
     const f = e.target.value / 100;
     if(STATE.playbackMode === 'local' && document.getElementById('localAudio').duration) document.getElementById('localAudio').currentTime = f * document.getElementById('localAudio').duration;
     if(STATE.playbackMode === 'video' && document.getElementById('localVideo').duration) document.getElementById('localVideo').currentTime = f * document.getElementById('localVideo').duration;
-    if(STATE.playbackMode === 'youtube' && ytPlayer) ytPlayer.seekTo(f * ytPlayer.getDuration());
+    if(STATE.playbackMode === 'youtube' && ytPlayer) ytPlayer.seekTo(f * ytPlayer.getDuration(), true);
+    document.dispatchEvent(new Event('lbm-playback-seek'));
 });
 document.getElementById('volSlider').addEventListener('input', e => {
     const v = Number(e.target.value);
