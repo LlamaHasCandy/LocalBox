@@ -3989,6 +3989,10 @@ function drawVisualizer(now) {
     if (isLocalPlaying) {
         analyser.getByteFrequencyData(frequencyData);
         analyser.getByteTimeDomainData(waveformData);
+    } else if (typeof window.localboxNativeSpectrum === 'function' && window.localboxNativeSpectrum()) {
+        const frame = window.localboxNativeSpectrum();
+        frequencyData.set(frame.frequency);
+        waveformData.set(frame.waveform);
     } else {
         // YouTube audio is cross-origin, so animate in sync with playback rather than reading its audio.
         const time = (ytPlayer && typeof ytPlayer.getCurrentTime === 'function')
