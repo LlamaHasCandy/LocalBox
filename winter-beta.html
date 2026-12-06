@@ -707,6 +707,7 @@ body.light-mode .now-playing-art-panel {background:transparent}
         </div>
         <input type="file" id="fileUpload" accept="audio/*,.mp3,.wav,.ogg,.oga,.flac,.m4a,.aac,.opus,video/mp4,.mp4,.zip,application/zip" multiple class="hidden">
         <input type="file" id="folderUpload" webkitdirectory directory multiple class="hidden">
+        <input type="file" id="playlistZipUpload" accept=".zip,application/zip" class="hidden">
     </aside>
 
     <!-- MAIN VIEW -->
@@ -1192,14 +1193,7 @@ body.light-mode .now-playing-art-panel {background:transparent}
 <div id="mediaImportMenu" role="dialog" aria-modal="false" aria-labelledby="mediaImportMenuTitle" aria-describedby="mediaImportMenuSubtitle" hidden>
     <div id="mediaImportMenuTitle">Upload music</div>
     <p id="mediaImportMenuSubtitle">Add to All Songs</p>
-    <button type="button" class="media-import-choice" onclick="chooseMediaImport('files')">
-        <span class="media-import-choice-icon" aria-hidden="true">♫</span>
-        <span><strong>Files or ZIP archive</strong><small>Audio files, MP4 videos or music ZIPs</small></span>
-    </button>
-    <button type="button" class="media-import-choice" onclick="chooseMediaImport('folder')">
-        <span class="media-import-choice-icon" aria-hidden="true">📁</span>
-        <span><strong>Entire folder</strong><small>Include supported music in subfolders</small></span>
-    </button>
+    <div id="mediaImportChoices"></div>
 </div>
 
 
@@ -5677,6 +5671,43 @@ const MAX_MUSIC_ZIP_TOTAL_BYTES = 2 * 1024 * 1024 * 1024;
 let mediaImportBusy = false;
 let mediaImportMenuTarget = null;
 let mediaImportMenuTrigger = null;
+let mediaImportMenuPage = 'main';
+function renderMediaImportChoices(page) {
+    mediaImportMenuPage=page;
+    const host=document.getElementById('mediaImportChoices');
+    const menu=document.getElementById('mediaImportMenu');
+    const target=mediaImportMenuTarget;
+    host.replaceChildren();
+    document.getElementById('mediaImportMenuTitle').textContent=page==='main'?'Upload music':page==='playlist'?'Upload playlist':'Upload songs';
+    document.getElementById('mediaImportMenuSubtitle').textContent=page==='main'?'Choose what to import':page==='playlist'?'Create a playlist from a ZIP or folder':target===null?'Add to All Songs':'Add to playlist: '+target;
+    const icons={music:'<path d="M9 18V5l12-2v13M9 18a3 2 0 1 1-6 0 3 2 0 1 1 6 0M21 16a3 2 0 1 1-6 0 3 2 0 1 1 6 0"/>',playlist:'<path d="M3 5h14M3 10h14M3 15h8M17 14v7M13.5 17.5h7"/>',folder:'<path d="M3 7V5h6l2 2h10v13H3z"/>',zip:'<path d="M5 3h10l4 4v14H5zM12 3v3m0 2v2m0 2v2m0 2v2"/>',back:'<path d="m14 6-6 6 6 6M8 12h13"/>'};
+    function choice(icon,title,subtitle,action){
+        const b=document.createElement('button');b.type='button';b.className='media-import-choice';
+        const glyph=document.createElement('span');glyph.className='media-import-choice-icon';glyph.setAttribute('aria-hidden','true');
+        glyph.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[icon]+'</svg>';
+        const labels=document.createElement('span'),strong=document.createElement('strong'),small=document.createElement('small');
+        strong.textContent=title;small.textContent=subtitle;labels.append(strong,small);b.append(glyph,labels);b.addEventListener('click',action);host.append(b);
+    }
+    if(page==='main'){
+        choice('music','Upload songs','Audio, MP4, ZIP archives and folders',()=>renderMediaImportChoices('songs'));
+        choice('playlist','Upload playlist','Create a playlist from a ZIP or folder',()=>renderMediaImportChoices('playlist'));
+    }else{
+        if(target===null)choice('back','Back','Choose another import type',()=>renderMediaImportChoices('main'));
+        if(page==='playlist'){
+            choice('zip','Playlist ZIP archive','Import one music archive',()=>window.chooseMediaImport('playlistZip'));
+            choice('folder','Entire folder','Use the folder as a playlist',()=>window.chooseMediaImport('playlistFolder'));
+        }else{
+            choice('music','Files or ZIP archive','Audio files, MP4 videos or music ZIPs',()=>window.chooseMediaImport('files'));
+            choice('folder','Entire folder','Include supported music in subfolders',()=>window.chooseMediaImport('folder'));
+        }
+    }
+    const rect=mediaImportMenuTrigger?.getBoundingClientRect();
+    if(rect){
+        menu.style.left=Math.max(12,Math.min(rect.left,window.innerWidth-menu.offsetWidth-12))+'px';
+        menu.style.top=(rect.bottom+8+menu.offsetHeight<window.innerHeight-8?rect.bottom+8:Math.max(12,rect.top-menu.offsetHeight-8))+'px';
+    }
+    host.querySelector('button')?.focus();
+}
 window.closeMediaImportDialog = function(restoreFocus = true) {
     const menu = document.getElementById('mediaImportMenu');
     if (menu.hidden) return;
@@ -5695,15 +5726,7 @@ window.openMediaImportDialog = function(event, playlistName = null) {
     menu.hidden = false;
     mediaImportMenuTarget = playlistName;
     mediaImportMenuTrigger = trigger;
-    document.getElementById('mediaImportMenuSubtitle').textContent = playlistName === null ? 'Add to All Songs' : 'Add to playlist: ' + playlistName;
-    const rect = trigger.getBoundingClientRect();
-    const menuWidth = menu.offsetWidth, menuHeight = menu.offsetHeight;
-    const left = Math.max(12,Math.min(rect.left,window.innerWidth-menuWidth-12));
-    const below = rect.bottom + 8;
-    const top = below + menuHeight < window.innerHeight - 8 ? below : Math.max(12,rect.top-menuHeight-8);
-    menu.style.left = left+'px';
-    menu.style.top = top+'px';
-    menu.querySelector('.media-import-choice')?.focus();
+    renderMediaImportChoices(playlistName===null?'main':'songs');
 };
 window.chooseMediaImport = function(kind) {
     const target = mediaImportMenuTarget;
@@ -5734,9 +5757,10 @@ window.openMediaImport = function(kind = 'files', playlistName = null) {
         return showToast('That playlist no longer exists', true);
     }
     if (mediaImportBusy) return showToast('An import is already running', true);
-    const input = document.getElementById(({files:'fileUpload',folder:'folderUpload',zip:'fileUpload'})[kind]);
+    const input = document.getElementById(({files:'fileUpload',folder:'folderUpload',zip:'fileUpload',playlistZip:'playlistZipUpload',playlistFolder:'folderUpload'})[kind]);
     if (!input) return showToast('Unknown import type', true);
     input.dataset.targetPlaylist = playlistName ?? '';
+    input.dataset.createPlaylist = kind==='playlistZip'||kind==='playlistFolder'?'1':'';
     input.click();
 };
 function findImportedSong(file) {
@@ -5854,14 +5878,53 @@ async function importAudioFiles(fileList, targetPlaylist = null) {
     }
     if (addedSongs.length) void enrichImportedMetadata(addedSongs);
 }
-for (const id of ['fileUpload','folderUpload']) {
+let playlistImportNaming=false;
+async function importNewPlaylist(chosen,fromFolder){
+    if(mediaImportBusy||playlistImportNaming)return showToast('An import is already running',true);
+    if(!chosen.length)return;
+    if(!fromFolder && (chosen.length!==1 || !ZIP_EXT_RE.test(chosen[0].name)))return showToast('Choose one music ZIP archive',true);
+    if(fromFolder && !chosen.some(f=>MEDIA_EXT_RE.test(f.name)||ZIP_EXT_RE.test(f.name)))return showToast('No supported music found in that folder',true);
+    if(!fromFolder){
+        try{
+            if(chosen[0].size>MAX_MUSIC_ZIP_TOTAL_BYTES)throw new Error('ZIP exceeds the 2 GB import limit');
+            playlistImportNaming=true;
+            const entries=await findZipEntries(chosen[0]);
+            if(entries.has('manifest.json')&&entries.has('library.json'))throw new Error('This is a LocalBox backup. Use Restore ZIP Backup instead.');
+            if(![...entries.values()].some(e=>MEDIA_EXT_RE.test(e.name)&&!e.name.endsWith('/')&&!e.name.startsWith('__MACOSX/')))throw new Error('No supported music found in that ZIP');
+        }catch(error){playlistImportNaming=false;return showToast(error.message,true);}
+    }
+    playlistImportNaming=true;
+    try{
+        const suggested=(fromFolder?(chosen[0].webkitRelativePath||'').split('/')[0]:chosen[0].name.replace(/\.zip$/i,''))||'Imported playlist';
+        const answer=await lbmPrompt('Name your imported playlist:',suggested.slice(0,128));
+        if(typeof answer!=='string'||!answer.trim())return;
+        const name=answer.trim();
+        if(name.length>128||['__proto__','constructor','prototype'].includes(name)||Object.prototype.hasOwnProperty.call(Object.prototype,name))return showToast('Choose a valid playlist name (up to 128 characters)',true);
+        if(Object.prototype.hasOwnProperty.call(STATE.playlists,name))return showToast('A playlist with that name already exists',true);
+        if(mediaImportBusy)return showToast('Another import is running',true);
+        STATE.playlists[name]=[];
+        if(!persistState()){delete STATE.playlists[name];return;}
+        await importAudioFiles(chosen,name);
+        if(Array.isArray(STATE.playlists[name])&&!STATE.playlists[name].length){
+            delete STATE.playlists[name];persistState();renderPlaylistsSidebar();window.renderLibraryCards();
+        }else if(Object.prototype.hasOwnProperty.call(STATE.playlists,name)){
+            window.nav('playlist',name);
+        }
+    }finally{playlistImportNaming=false;}
+}
+for (const id of ['fileUpload','folderUpload','playlistZipUpload']) {
     document.getElementById(id).addEventListener('change', event => {
         const input = event.target;
         const target = input.dataset.targetPlaylist || null;
         const chosen = Array.from(input.files || []);
+        const createPlaylist=input.dataset.createPlaylist==='1';
         input.value = '';
         input.dataset.targetPlaylist = '';
-        if (chosen.length) void importAudioFiles(chosen,target);
+        input.dataset.createPlaylist = '';
+        if (chosen.length) {
+            if(createPlaylist)void importNewPlaylist(chosen,id==='folderUpload');
+            else void importAudioFiles(chosen,target);
+        }
     });
 }
 async function filesFromDroppedEntries(entries, fallbackFiles) {
