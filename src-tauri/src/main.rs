@@ -2,6 +2,8 @@
 use discord_rich_presence::{activity::{Activity, ActivityType, Assets, Timestamps}, DiscordIpc, DiscordIpcClient};
 use std::sync::{Arc, Mutex};
 use tauri::State;
+mod native_visualizer;
+use native_visualizer::{NativeVisualizer, native_visualizer};
 
 const APP_ID: &str = "1578605542492872875";
 #[derive(Default)]
@@ -197,8 +199,9 @@ async fn discord_presence(state: State<'_, Presence>, enabled: bool, keep_connec
 fn main() {
     tauri::Builder::default()
         .manage(Presence::default())
+        .manage(NativeVisualizer::default())
         .manage(Arc::new(ArtworkLookup::default()))
-        .invoke_handler(tauri::generate_handler![discord_presence, lookup_cover_art])
+        .invoke_handler(tauri::generate_handler![discord_presence, lookup_cover_art, native_visualizer])
         .build(tauri::generate_context!())
         .expect("LocalBox desktop failed to start")
         .run(|app, event| {
