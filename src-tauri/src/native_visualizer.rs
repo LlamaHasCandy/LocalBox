@@ -61,6 +61,7 @@ pub fn native_visualizer(state: tauri::State<'_, NativeVisualizer>, active: bool
 fn capture(shared: &Arc<Mutex<Inner>>) -> Result<(), Box<dyn std::error::Error>> {
     use wasapi::{AudioClient,Direction,SampleType,StreamMode,WaveFormat};
     use rustfft::{FftPlanner,num_complex::Complex};
+    eprintln!("[Visualizer] Starting capture: target_pid={} include_children=true", std::process::id());
     wasapi::initialize_mta().ok()?;
     let mut client=AudioClient::new_application_loopback_client(std::process::id(),true)?;
     let format=WaveFormat::new(32,32,SampleType::Float,48000,2,None);
@@ -79,20 +80,34 @@ fn capture(shared: &Arc<Mutex<Inner>>) -> Result<(), Box<dyn std::error::Error>>
     let mut last_audio=Instant::now();
     let mut previous=[0f32;32];
     client.start_stream()?;
+    eprintln!("[Visualizer] Stream started: requested 48000 Hz, stereo, float32");
+    let mut report_at=Instant::now();
+    let mut packets=0u64;
+    let mut samples=0u64;
+    let mut invalid=0u64;
+    let mut channel_peak=0f32;
+    let mut mono_peak=0f32;
+    let mut fft_peak=0u8;
+    let mut wait_errors=0u64;
     let result=(|| -> Result<(),Box<dyn std::error::Error>> {
         loop {
             if Instant::now()>=shared.lock().map_err(|_|"visualizer state")?.deadline { break; }
-            let _=event.wait_for_event(30);
+            if event.wait_for_event(30).is_err(){wait_errors+=1;}
             for _ in 0..16 {
                 let frames=reader.get_next_packet_size()?.unwrap_or(0) as usize;
                 if frames==0 {break;}
                 if frames>48000 {return Err("unexpected audio packet".into());}
                 bytes.resize(frames*8,0);
+                bytes.fill(0);
                 let (count,_)=reader.read_from_device(&mut bytes)?;
+                packets+=1;
+                samples+=(count as usize).min(frames) as u64;
                 for chunk in bytes[..(count as usize).min(frames)*8].chunks_exact(8) {
                     let a=f32::from_le_bytes(chunk[..4].try_into().unwrap());
                     let b=f32::from_le_bytes(chunk[4..8].try_into().unwrap());
+                    if a.is_finite() && b.is_finite() {channel_peak=channel_peak.max(a.abs()).max(b.abs());}else{invalid+=1;}
                     let sample=(a+b)*0.5;
+                    if sample.is_finite(){mono_peak=mono_peak.max(sample.abs());}
                     ring[cursor]=if sample.is_finite(){sample.clamp(-1.,1.)}else{0.};
                     cursor=(cursor+1)%N;
                 }
@@ -113,10 +128,16 @@ fn capture(shared: &Arc<Mutex<Inner>>) -> Result<(), Box<dyn std::error::Error>>
                 frame.frequency[i]=previous[i] as u8;
                 frame.waveform[i]=(128.+127.*ring[(cursor+i*N/32)%N]).clamp(0.,255.) as u8;
             }
+            fft_peak=fft_peak.max(frame.frequency.iter().copied().max().unwrap_or(0));
+            if report_at.elapsed()>=Duration::from_secs(1){
+                eprintln!("[Visualizer] elapsed_ms={} packets={} frames={} channel_peak={:.6} mono_peak={:.6} fft_peak={} nonfinite={} wait_errors={}",report_at.elapsed().as_millis(),packets,samples,channel_peak,mono_peak,fft_peak,invalid,wait_errors);
+                report_at=Instant::now();packets=0;samples=0;channel_peak=0.;mono_peak=0.;fft_peak=0;invalid=0;wait_errors=0;
+            }
             if let Ok(mut inner)=shared.lock(){if Instant::now()<inner.deadline{inner.frame=frame;}}
         }
         Ok(())
     })();
     let _=client.stop_stream();
+    eprintln!("[Visualizer] Capture stopped");
     result
 }
