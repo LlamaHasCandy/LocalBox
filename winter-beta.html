@@ -1324,7 +1324,7 @@ if (!YT_AVAILABLE) {
 
 
 /* v0.8.2 dialogs: asynchronous replacements for blocking browser dialogs. */
-function localBoxDialog(kind, message, defaultValue = '') {
+function localBoxDialog(kind, message, defaultValue = '', options = {}) {
     return new Promise(resolve => {
         const overlay = document.getElementById('lbmDialogOverlay');
         const heading = document.getElementById('lbmDialogHeading');
@@ -1336,13 +1336,13 @@ function localBoxDialog(kind, message, defaultValue = '') {
         const priorFocus = document.activeElement;
         const destructive = kind === 'confirm' && /delete|wipe|reset|remove|replace|restore/i.test(message);
         const isPrompt = kind === 'prompt';
-        heading.textContent = isPrompt ? 'Enter details' : destructive ? 'Confirm change' : kind === 'alert' ? 'LocalBox notice' : 'Are you sure?';
+        heading.textContent = options.title || (isPrompt ? 'Enter details' : destructive ? 'Confirm change' : kind === 'alert' ? 'LocalBox notice' : 'Are you sure?');
         description.textContent = String(message || '');
         input.hidden = !isPrompt;
         input.value = isPrompt ? String(defaultValue ?? '') : '';
         cancel.hidden = kind === 'alert';
         submit.classList.toggle('destructive', destructive);
-        submit.textContent = isPrompt ? 'Save' : kind === 'alert' ? 'OK' : destructive ? 'Confirm' : 'Continue';
+        submit.textContent = options.submit || (isPrompt ? 'Save' : kind === 'alert' ? 'OK' : destructive ? 'Confirm' : 'Continue');
         let settled = false;
         const previousParent = overlay.parentNode;
         // Native fullscreen promotes only the fullscreen element to the top layer.
@@ -1380,7 +1380,7 @@ function localBoxDialog(kind, message, defaultValue = '') {
         submit.addEventListener('click', accept);
         cancel.addEventListener('click', decline);
         closeButton.addEventListener('click', decline);
-        (isPrompt ? input : submit).focus();
+        (isPrompt ? input : options.safeFocus && !cancel.hidden ? cancel : submit).focus();
         if (isPrompt) input.select();
     });
 }
@@ -1399,7 +1399,7 @@ function sanitizeTrack(raw,idOverride){
  const song={id,name:typeof raw.name==='string'?raw.name.slice(0,512):'Unknown',filename:typeof raw.filename==='string'?raw.filename.slice(0,512):'',type:typeof raw.type==='string'?raw.type.slice(0,128):'',isVideo:raw.isVideo===true,isYouTube:raw.isYouTube===true,size:Number.isFinite(Number(raw.size))&&Number(raw.size)>=0?Number(raw.size):0,dateAdded:Number.isFinite(Number(raw.dateAdded))?Number(raw.dateAdded):Date.now(),file:raw.file instanceof Blob?raw.file:null};
  if(song.isYouTube){if(typeof raw.videoId!=='string'||!YOUTUBE_ID_RE.test(raw.videoId))return null;song.videoId=raw.videoId;}
  const m=raw.customMeta&&typeof raw.customMeta==='object'&&!Array.isArray(raw.customMeta)?raw.customMeta:null;
- if(m)song.customMeta={id,title:typeof m.title==='string'?m.title.slice(0,512):'',artist:typeof m.artist==='string'?m.artist.slice(0,512):'',album:typeof m.album==='string'?m.album.slice(0,512):'',artwork:safeArtworkSource(m.artwork)};
+ if(m)song.customMeta={id,title:typeof m.title==='string'?m.title.slice(0,512):'',artist:typeof m.artist==='string'?m.artist.slice(0,512):'',album:typeof m.album==='string'?m.album.slice(0,512):'',albumArtist:typeof m.albumArtist==='string'?m.albumArtist.slice(0,512):'',artwork:safeArtworkSource(m.artwork)};
  return song;
 }
 function sanitizePlaylistMap(raw,validIds,remap=id=>id) {
@@ -3072,6 +3072,7 @@ window.togglePlay = async function() {
 };
 
 function updatePlayStateUI() {
+    document.dispatchEvent(new Event('lbm-playback-state'));
     syncVisualizer();
     syncAudioIdle();
     document.getElementById('btnPlay').innerHTML = STATE.isPlaying ? '<svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14" stroke-width="4"/></svg>' : '<svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 12 7-12 7z" fill="currentColor" stroke="none"/></svg>';
@@ -3588,6 +3589,7 @@ function seekToLyricsTime(seconds) {
     if (STATE.playbackMode === 'local') document.getElementById('localAudio').currentTime = seconds;
     else if (STATE.playbackMode === 'video') document.getElementById('localVideo').currentTime = seconds;
     else if (STATE.playbackMode === 'youtube' && ytPlayer) ytPlayer.seekTo(seconds, true);
+    document.dispatchEvent(new Event('lbm-playback-seek'));
 }
 function renderLyricsRecord(record) {
     lyricsCurrentRecord = record;
@@ -3902,7 +3904,8 @@ document.getElementById('progressSlider').addEventListener('input', e => {
     const f = e.target.value / 100;
     if(STATE.playbackMode === 'local' && document.getElementById('localAudio').duration) document.getElementById('localAudio').currentTime = f * document.getElementById('localAudio').duration;
     if(STATE.playbackMode === 'video' && document.getElementById('localVideo').duration) document.getElementById('localVideo').currentTime = f * document.getElementById('localVideo').duration;
-    if(STATE.playbackMode === 'youtube' && ytPlayer) ytPlayer.seekTo(f * ytPlayer.getDuration());
+    if(STATE.playbackMode === 'youtube' && ytPlayer) ytPlayer.seekTo(f * ytPlayer.getDuration(), true);
+    document.dispatchEvent(new Event('lbm-playback-seek'));
 });
 document.getElementById('volSlider').addEventListener('input', e => {
     const v = Number(e.target.value);
@@ -5166,18 +5169,27 @@ function decodeLegacyTagText(bytes) {
     return new TextDecoder('windows-1252').decode(bytes).replace(/\0/g, '').trim();
 }
 function parseVorbisComments(bytes, result) {
-    let raw = '';
-    try { raw = new TextDecoder('utf-8').decode(bytes); } catch (_) { return; }
-    const keys = [
-        ['title', /(?:^|\0)TITLE=([^\0\r\n]+)/i],
-        ['artist', /(?:^|\0)ARTIST=([^\0\r\n]+)/i],
-        ['album', /(?:^|\0)ALBUM=([^\0\r\n]+)/i]
-    ];
-    keys.forEach(([key, pattern]) => {
-        if (result[key]) return;
-        const match = raw.match(pattern);
-        if (match && match[1]) result[key] = match[1].replace(/[\x00-\x1f\x7f]+$/g, '').trim();
-    });
+    try {
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        if (bytes.length < 8) return;
+        let offset = 4 + view.getUint32(0,true);
+        if (offset + 4 > bytes.length) return;
+        const count = Math.min(view.getUint32(offset,true),10000); offset += 4;
+        const decoder = new TextDecoder('utf-8');
+        const keys = {TITLE:'title',ARTIST:'artist',ALBUM:'album',ALBUMARTIST:'albumArtist','ALBUM ARTIST':'albumArtist'};
+        for(let i=0;i<count && offset+4<=bytes.length;i++){
+            const size=view.getUint32(offset,true); offset+=4;
+            if(size>bytes.length-offset)break;
+            const field=decoder.decode(bytes.subarray(offset,offset+size)); offset+=size;
+            const eq=field.indexOf('=');
+            if(eq<1)continue;
+            const key=keys[field.slice(0,eq).toUpperCase()];
+            if(!key || !Object.prototype.hasOwnProperty.call(result,key))continue;
+            const value=field.slice(eq+1).trim().slice(0,512);
+            if(value && !result[key])result[key]=value;
+            else if(value && key==='artist' && !result[key].split(', ').includes(value))result[key]=(result[key]+', '+value).slice(0,512);
+        }
+    } catch (_) {}
 }
 async function readEmbeddedAudioTags(file) {
     const result = { title: '', artist: '', album: '', albumArtist: '' };
@@ -5521,7 +5533,7 @@ window.saveMetadata = async function() {
     
     const previous = STATE.songs.find(x=>x.id===id);
     if (!previous) return showToast('Track is no longer in your library', true);
-    const obj = { id, title: t, artist: a, album: al, artwork: pendingMetadataArtwork };
+    const obj = { id, title: t, artist: a, album: al, albumArtist: previous.customMeta?.albumArtist || '', artwork: pendingMetadataArtwork };
     try {
         await dbTx('meta', 'readwrite', store => store.put(obj));
         previous.customMeta = obj;
@@ -5626,7 +5638,8 @@ async function enrichImportedMetadata(songs) {
                     id: song.id,
                     title: current.title || '',
                     artist: rawArtist || match.artistName || '',
-                    album: rawAlbum || match.albumName || ''
+                    album: rawAlbum || match.albumName || '',
+                    albumArtist: current.albumArtist || '', artwork: current.artwork || ''
                 };
                 if (next.artist || next.album) {
                     await dbTx('meta', 'readwrite', store => store.put(next));
@@ -5759,7 +5772,7 @@ async function importAudioFiles(fileList, targetPlaylist = null) {
             const tags = isVideo ? {title:'',artist:'',album:''} : await readEmbeddedAudioTags(file);
             const trackTitle = cleanSpotdownTitle(tags.title || filenameTitle);
             song = {id:createID(),name:trackTitle,filename:file.name,type:file.type,isVideo,size:file.size,file,dateAdded:Date.now()};
-            const meta = {id:song.id,title:tags.title?trackTitle:'',artist:tags.artist||'',album:tags.album||''};
+            const meta = {id:song.id,title:tags.title?trackTitle:'',artist:tags.artist||'',album:tags.album||'',albumArtist:tags.albumArtist||''};
             if (meta.title || meta.artist || meta.album) song.customMeta=meta;
             try {
                 await new Promise((resolve,reject)=>{
