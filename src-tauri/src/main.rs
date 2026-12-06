@@ -12,6 +12,7 @@ struct Presence(Arc<Mutex<Option<DiscordIpcClient>>>);
 struct ArtworkLookup {
     gate: Mutex<()>,
     last_request: Mutex<Option<std::time::Instant>>,
+    client: Mutex<Option<reqwest::blocking::Client>>,
 }
 
 fn normalized(value: &str) -> String {
@@ -90,11 +91,18 @@ async fn lookup_cover_art(state: State<'_, Arc<ArtworkLookup>>, artist: String, 
         // Serialize requests and enforce MusicBrainz's one-request-per-second limit.
         // The frontend also allows only one outstanding lookup.
         let _gate = shared.gate.lock().map_err(|_| "Artwork lookup unavailable".to_string())?;
-        let client = reqwest::blocking::Client::builder()
-            .timeout(std::time::Duration::from_secs(7))
+        let client = {
+            let mut cached = shared.client.lock().map_err(|_| "Artwork network unavailable".to_string())?;
+            if let Some(client) = cached.as_ref() { client.clone() } else {
+            let client = reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(4))
             .user_agent("LocalBoxMusic/0.8.2 (https://github.com/LlamaHasCandy/LocalBox)")
             .redirect(reqwest::redirect::Policy::none())
             .build().map_err(|_| "Artwork network unavailable".to_string())?;
+            *cached = Some(client.clone());
+            client
+            }
+        };
         {
             let mut last = shared.last_request.lock().map_err(|_| "Artwork lookup unavailable".to_string())?;
             if let Some(previous) = *last {
@@ -102,8 +110,9 @@ async fn lookup_cover_art(state: State<'_, Arc<ArtworkLookup>>, artist: String, 
             }
             *last = Some(std::time::Instant::now());
         }
+        let started = std::time::Instant::now();
         match deezer_cover(&client, &artist, &album) {
-            Ok(Some(url)) => return Ok(Some(url)),
+            Ok(Some(url)) => { eprintln!("[RPC artwork] Deezer match in {} ms", started.elapsed().as_millis()); return Ok(Some(url)); },
             Ok(None) => eprintln!("[RPC artwork] Deezer: no exact cover match; trying MusicBrainz"),
             Err(_) => eprintln!("[RPC artwork] Deezer unavailable; trying MusicBrainz"),
         }
@@ -126,7 +135,7 @@ async fn lookup_cover_art(state: State<'_, Arc<ArtworkLookup>>, artist: String, 
             let url = format!("https://coverartarchive.org/release/{id}/front-250");
             // CAA redirects to the actual public image; no download or upload needed.
             let check = client.head(&url).send().map_err(|_| "Artwork availability check failed".to_string())?;
-            if check.status().is_success() || check.status().is_redirection() { return Ok(Some(url)); }
+            if check.status().is_success() || check.status().is_redirection() { eprintln!("[RPC artwork] MusicBrainz match in {} ms", started.elapsed().as_millis()); return Ok(Some(url)); }
             if check.status().as_u16() != 404 { return Err("Artwork provider unavailable".into()); }
         }
         Ok(None)
