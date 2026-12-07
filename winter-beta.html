@@ -1461,12 +1461,14 @@ async function initDB() {
     });
 }
 
+let phase4FreshInstall = false;
 async function checkUpgradeBackup() {
     const currentVersion = '0.8.2';
     let previousVersion = null;
     try { previousVersion = localStorage.getItem('lb_app_version'); }
     catch (error) { showToast('Could not read the LocalBox version marker; library data was not changed.',true); return; }
     const hasData = STATE.songs.length || Object.keys(STATE.playlists).length || STATE.history.length || STATE.favorites.size || STATE.queue.length || Boolean(localStorage.getItem('lb_settings'));
+    phase4FreshInstall = !hasData && !previousVersion && !localStorage.getItem('lb_first_run_done');
     if (hasData && previousVersion !== currentVersion) {
         const backupNow = await lbmConfirm('LocalBox Music 0.8.2 has been updated. Download a safety ZIP v2 backup before continuing?');
         if (backupNow) {
@@ -6351,6 +6353,19 @@ function initSystemMediaSession(){
     syncSystemMediaSession();
 }
 
+async function showFirstRunWelcome() {
+    if (!phase4FreshInstall) return;
+    phase4FreshInstall = false;
+    const importNow = await localBoxDialog('confirm',
+        'Your library lives on this device. Import audio, MP4 files, folders or a ZIP backup using Upload. You can also add YouTube tracks when online. No account is required.',
+        '', {title:'Welcome to LocalBox Music',submit:'Import music',safeFocus:true});
+    try { localStorage.setItem('lb_first_run_done','1'); } catch (_) {}
+    if (importNow) {
+        const button = document.querySelector('button[onclick*="openMediaImportDialog"]');
+        if (button) button.click();
+        else showToast('Select Upload in your library to get started.');
+    }
+}
 // BOOT
 initSystemMediaSession();
 resizeVisualizer();
@@ -6368,7 +6383,7 @@ initDB().then(() => {
     document.getElementById('volSlider').value = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1;
     document.getElementById('localAudio').volume = Number(document.getElementById('volSlider').value);
     document.getElementById('localVideo').volume = Number(document.getElementById('volSlider').value);
-    applySettingsStyle(); window.nav('home'); renderRightQueue();
+    applySettingsStyle(); window.nav('home'); renderRightQueue(); void showFirstRunWelcome();
 }).catch(async e => { console.error(e); await lbmAlert('Could not open library storage. Check browser storage permissions or available space.'); });
 
 });
