@@ -676,6 +676,11 @@ body.light-mode .now-playing-art-panel {background:transparent}
 .phase4-icon{width:18px;height:18px;vertical-align:middle;flex-shrink:0}.ctx-item .phase4-icon{margin-right:8px}
 #phase4MediaFullscreen[hidden]{display:none!important}
 #ytEngine:fullscreen,video#localVideo:fullscreen{inset:0!important;width:100%!important;height:100%!important;max-height:none!important;opacity:1!important;background:#000;border:0;border-radius:0;object-fit:contain}
+@property --dynamic-color{syntax:"<color>";inherits:true;initial-value:#1ed760}
+:root{transition:--dynamic-color .65s ease}
+.now-playing-stage::before{background:linear-gradient(125deg,color-mix(in srgb,var(--dynamic-color) 23%,#080b0d),rgba(7,9,9,.88));opacity:.84}
+body.light-mode .now-playing-stage::before{background:linear-gradient(125deg,color-mix(in srgb,var(--dynamic-color) 12%,#080b0d),rgba(7,9,9,.88))}
+@media(prefers-reduced-motion:reduce){:root{transition:none}}
 </style>
 </head>
 <body data-mode="local">
@@ -2969,7 +2974,7 @@ async function playActiveIndex(skipHistory = false) {
     favBtn.title = STATE.favorites.has(song.id) ? 'Remove from favorites' : 'Add to favorites';
     favBtn.setAttribute('aria-label', favBtn.title);
 
-    fetchArtworkAsync(song, document.getElementById('pbArt'), true);
+    fetchArtworkAsync(song, document.getElementById('pbArt'), false);
     fetchArtworkAsync(song, document.getElementById('rpArt'), true);
     fetchArtworkAsync(song, document.getElementById('nowPlayingArt'));
 
@@ -5390,6 +5395,11 @@ async function fetchArtworkAsync(song, el, triggerGlow = false, visible = false)
             if (el.id === 'nowPlayingArt') document.getElementById('npBackdropArt')?.setAttribute('hidden','');
             if(triggerGlow) document.documentElement.style.setProperty('--dynamic-color', '#1ed760');
         };
+        if(triggerGlow && song.isYouTube && /^https:\/\/img\.youtube\.com\//.test(url)){
+            const sampler=new Image();sampler.crossOrigin='anonymous';
+            sampler.onload=()=>{if(artworkRequest.get(el)===token && STATE.activeId===requestedId)window.extractColor(sampler);};
+            sampler.src=url;
+        }
         setArtworkImageSource(img, url, !!blob);
         el.replaceChildren(img);
     } else {
@@ -5416,10 +5426,23 @@ function setArtworkImageSource(img, url, owned) {
 window.extractColor = function(imgEl) {
     if(!STATE.settings.labs.dynamicGlow) { document.documentElement.style.setProperty('--dynamic-color', '#1ed760'); return; }
     try {
-        const c = document.createElement('canvas'); c.width=1; c.height=1;
-        const ctx = c.getContext('2d'); ctx.drawImage(imgEl,0,0,1,1);
-        const [r,g,b] = ctx.getImageData(0,0,1,1).data;
-        document.documentElement.style.setProperty('--dynamic-color', `rgb(${r},${g},${b})`);
+        const c = document.createElement('canvas'); c.width=32; c.height=32;
+        const ctx = c.getContext('2d',{willReadFrequently:true}); ctx.drawImage(imgEl,0,0,32,32);
+        const data=ctx.getImageData(0,0,32,32).data;
+        const buckets=new Map();
+        for(let i=0;i<data.length;i+=4){
+            if(data[i+3]<128)continue;
+            const r=data[i],g=data[i+1],b=data[i+2], max=Math.max(r,g,b),min=Math.min(r,g,b);
+            if(max<24||min>235)continue;
+            const weight=0.15+(max-min)/255;
+            const key=[r>>5,g>>5,b>>5].join(',');
+            const v=buckets.get(key)||[0,0,0,0];
+            v[0]+=weight;v[1]+=r*weight;v[2]+=g*weight;v[3]+=b*weight;buckets.set(key,v);
+        }
+        const best=[...buckets.values()].sort((a,b)=>b[0]-a[0])[0];
+        if(!best)throw Error('No usable artwork colors');
+        const rgb=best.slice(1).map(v=>Math.round(v/best[0]));
+        document.documentElement.style.setProperty('--dynamic-color', 'rgb('+rgb.join(',')+')');
     } catch(e) { document.documentElement.style.setProperty('--dynamic-color', '#1ed760'); }
 };
 
