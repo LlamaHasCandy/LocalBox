@@ -2651,7 +2651,8 @@ async function setupWebAudio(){
         eqCompressor.attack.value=0.003;
         eqCompressor.release.value=0.16;
         eqOutputGain.connect(eqCompressor);
-        analyser=audioCtx.createAnalyser();analyser.fftSize=64;
+        analyser=audioCtx.createAnalyser();analyser.fftSize=2048;
+        analyser.minDecibels=-76; analyser.maxDecibels=-6; analyser.smoothingTimeConstant=0.55;
         eqCompressor.connect(analyser);
         analyser.connect(audioCtx.destination);
         [filterBass,filterLowMid,filterMid,filterHighMid,filterTreble]=
@@ -3940,6 +3941,7 @@ window.setSleepTimer = async function() {
 // --- 6. VISUALIZER & SETTINGS ---
 let visualizerFrame = null, visualizerLastFrame = -Infinity, visualizerVisible = true;
 let visualizerFrequency = new Uint8Array(0), visualizerWaveform = new Uint8Array(0);
+let visualizerRawFrequency = new Uint8Array(0);
 const visualizerCanvas = document.getElementById('visualizerCanvas');
 const visualizerContext = visualizerCanvas.getContext('2d');
 function visualizerShouldRun() {
@@ -3975,14 +3977,24 @@ function drawVisualizer(now) {
     const c = visualizerCanvas, ctx = visualizerContext;
     ctx.clearRect(0, 0, c.width, c.height);
     const isLocalPlaying = STATE.playbackMode !== 'youtube' && !!analyser;
-    const binCount = isLocalPlaying ? analyser.frequencyBinCount : 32;
+    const binCount = 32;
     const waveCount = isLocalPlaying ? analyser.fftSize : 32;
     if (visualizerFrequency.length !== binCount) visualizerFrequency = new Uint8Array(binCount);
     if (visualizerWaveform.length !== waveCount) visualizerWaveform = new Uint8Array(waveCount);
     const frequencyData = visualizerFrequency, waveformData = visualizerWaveform;
 
     if (isLocalPlaying) {
-        analyser.getByteFrequencyData(frequencyData);
+        if (visualizerRawFrequency.length !== analyser.frequencyBinCount) visualizerRawFrequency = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(visualizerRawFrequency);
+        const hzPerBin = audioCtx.sampleRate / analyser.fftSize;
+        const low = Math.max(20, hzPerBin), high = Math.min(12000, audioCtx.sampleRate / 2);
+        for (let i = 0; i < binCount; i++) {
+            const lo = Math.max(1, Math.min(visualizerRawFrequency.length - 1, Math.floor(low * Math.pow(high / low, i / binCount) / hzPerBin)));
+            const hi = Math.min(visualizerRawFrequency.length, Math.max(lo + 1, Math.ceil(low * Math.pow(high / low, (i + 1) / binCount) / hzPerBin)));
+            let peak = 0;
+            for (let j = lo; j < hi; j++) peak = Math.max(peak, visualizerRawFrequency[j]);
+            frequencyData[i] = peak;
+        }
         analyser.getByteTimeDomainData(waveformData);
     } else if (typeof window.localboxNativeSpectrum === 'function' && window.localboxNativeSpectrum()) {
         const frame = window.localboxNativeSpectrum();
