@@ -673,6 +673,7 @@ body.light-mode .now-playing-art-panel {background:transparent}
 
 /* Shared player bar polish */
 .lb-player-svg{width:20px;height:20px;display:block;flex-shrink:0} #pbFav.active svg{fill:currentColor} #npViewTools[hidden]{display:none!important} #npPlayerDock{flex:0 0 96px;width:100%;min-width:0} #npPlayerDock .player-bar{position:relative;inset:auto;width:100%;height:96px;box-sizing:border-box;border-radius:0;z-index:4} #npPlayerDock .pb-left,#npPlayerDock .pb-right{min-width:0;flex:1} #npPlayerDock .pb-center{flex:0 1 40%;min-width:0} #npPlayerDock .pb-right{gap:8px} #npPlayerDock .pb-right>button[onclick="toggleNowPlaying()"]{display:none} .now-playing-screen,.now-playing-screen:fullscreen{padding:48px 0 0;gap:0;align-items:stretch} .now-playing-stage{margin:0 16px 12px} .now-playing-stage::before{background:transparent} .now-playing-art{border:0;aspect-ratio:1;object-fit:contain} .now-playing-art-panel{min-width:0;overflow:hidden} .np-lyrics-content,.lyrics-content{scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.55) transparent;scroll-behavior:auto} .np-lyrics-content{max-width:none;padding:8vh 0 16vh} .now-playing-queue-panel{min-height:0;overflow:auto} @media(max-width:850px){#npPlayerDock .pb-right{gap:3px}#npPlayerDock .vol-container{width:65px}#npPlayerDock .pb-controls{gap:3px}#npPlayerDock .pb-left .track-info{display:none}}
+.phase4-icon{width:18px;height:18px;vertical-align:middle;flex-shrink:0}.ctx-item .phase4-icon{margin-right:8px}
 </style>
 </head>
 <body data-mode="local">
@@ -715,14 +716,14 @@ body.light-mode .now-playing-art-panel {background:transparent}
         <div class="dynamic-glow"></div>
         <div class="topbar">
             <div class="search-box" id="topSearchBox">
-                <span style="color:var(--text-sub)">🔍</span>
+                <span style="color:var(--text-sub)"><svg class="lb-player-svg phase4-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></span>
                 <input type="text" id="searchInput" placeholder="Search your library...">
                 <span class="search-shortcut">Ctrl K</span>
             </div>
             <div style="flex:1"></div>
             <span id="mediaImportProgress" role="status" aria-live="polite" hidden style="font-size:12px;color:var(--text-sub);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
-            <button class="icon-btn" onclick="exportData()" title="Export library backup (.zip)">💾</button>
-            <button class="icon-btn" onclick="document.getElementById('backupImport').click()" title="Restore library backup (.zip)">📂</button>
+            <button class="icon-btn" onclick="exportData()" title="Export library backup (.zip)" aria-label="Export library backup"><svg class="lb-player-svg phase4-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h13l3 3v15H4zM8 3v7h8V3M8 21v-7h8v7"/></svg></button>
+            <button class="icon-btn" onclick="document.getElementById('backupImport').click()" title="Restore library backup (.zip)" aria-label="Restore library backup"><svg class="lb-player-svg phase4-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3z"/></svg></button>
             <input type="file" id="backupImport" accept=".zip,application/zip" class="hidden">
         </div>
 
@@ -732,7 +733,7 @@ body.light-mode .now-playing-art-panel {background:transparent}
             
             <div id="viewControls" style="margin-bottom: 16px; display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
                 <button class="nav-btn" style="width:auto; padding:6px 16px; font-size:12px; background:var(--bg-elevated);" onclick="playAll()">▶ Play All</button>
-                <button class="nav-btn" style="width:auto; padding:6px 16px; font-size:12px; background:var(--bg-elevated);" onclick="shuffleAll()">🔀 Shuffle</button>
+                <button class="nav-btn" style="width:auto; padding:6px 16px; font-size:12px; background:var(--bg-elevated);" onclick="shuffleAll()"><svg class="lb-player-svg phase4-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h3c4 0 7 12 11 12h4m-4-4 4 4-4 4M3 18h3l4-4m4-4 4-4h3m-4-4 4 4-4 4"/></svg> Shuffle</button>
                 <button class="nav-btn" style="width:auto; padding:6px 12px; font-size:12px; background:var(--bg-elevated);" onclick="toggleSelectVisible()">Select visible</button>
                 <button class="nav-btn" id="bulkAddPlaylistButton" style="width:auto; padding:6px 12px; font-size:12px; background:var(--bg-elevated);" onclick="addSelectedToPlaylist()" disabled>Add to playlist (0)</button>
                 <button class="nav-btn" id="bulkEditButton" style="width:auto; padding:6px 12px; font-size:12px; background:var(--bg-elevated);" onclick="openBulkMetaModal()" disabled>Edit metadata (0)</button>
@@ -974,7 +975,7 @@ body.light-mode .now-playing-art-panel {background:transparent}
                     <div class="cloud-actions">
                         <button class="nav-btn" type="button" style="width:auto; background:var(--bg-elevated);" onclick="saveToGoogleDrive()">☁️ Save to Google Drive</button>
                         <button class="nav-btn" type="button" style="width:auto; background:var(--bg-elevated);" onclick="restoreFromGoogleDrive()">↩ Restore from Cloud</button>
-                        <button class="nav-btn" type="button" style="width:auto; background:var(--bg-elevated);" onclick="syncGoogleDrive()">🔄 Sync Now</button>
+                        <button class="nav-btn" type="button" style="width:auto; background:var(--bg-elevated);" onclick="syncGoogleDrive()"><svg class="lb-player-svg phase4-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a8 8 0 0 0-14-3L3 8m0-5v5h5M4 16a8 8 0 0 0 14 3l3-3m0 5v-5h-5"/></svg> Sync Now</button>
                         <button class="nav-btn" type="button" style="width:auto; background:var(--danger); color:#fff;" onclick="googleSignOut()">Disconnect Google</button>
                     </div>
                     <div id="googleSyncStatus" class="cloud-note" style="margin-top:14px;">Not synced yet.</div>
@@ -1004,8 +1005,8 @@ body.light-mode .now-playing-art-panel {background:transparent}
                     <button id="rpLyricsTab" class="rp-tab" type="button" role="tab" aria-selected="false" onclick="setRightPanelTab('lyrics')">Lyrics</button>
                 </div>
                 <div id="rpQueueActions" class="rp-queue-actions">
-                    <button class="icon-btn" style="padding:4px;" onclick="saveQueueAsPlaylist()" title="Save Queue" aria-label="Save queue as playlist">💾</button>
-                    <button class="icon-btn" style="padding:4px;" onclick="clearQueue()" title="Clear Queue" aria-label="Clear queue">🗑</button>
+                    <button class="icon-btn" style="padding:4px;" onclick="saveQueueAsPlaylist()" title="Save Queue" aria-label="Save queue as playlist"><svg class="lb-player-svg phase4-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h13l3 3v15H4zM8 3v7h8V3M8 21v-7h8v7"/></svg></button>
+                    <button class="icon-btn" style="padding:4px;" onclick="clearQueue()" title="Clear Queue" aria-label="Clear queue"><svg class="lb-player-svg phase4-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
                 </div>
             </div>
             <div id="rpQueueView" role="tabpanel" aria-labelledby="rpQueueTab">
@@ -5409,9 +5410,9 @@ window.openCtx = function(e,id) {
  e.preventDefault();e.stopPropagation();
  if(!safeTrackId(id)||!STATE.songs.some(song=>song.id===id))return;
  const ctx=document.getElementById('contextMenu');STATE.ctxTarget=id;ctx.replaceChildren();
- const actions=[['play-next','▤ Play Next'],['add-queue','➕ Add to Queue'],['add-playlist','＋ Add to Playlist'],['divider',''],['edit-meta','✎ Edit Metadata'],['divider',''],['delete-track','🗑 Delete Track']];
- actions.forEach(([action,label])=>{if(action==='divider'){const divider=document.createElement('div');divider.className='ctx-divider';ctx.appendChild(divider);return;}
- const button=document.createElement('button');button.type='button';button.className='ctx-item';button.dataset.contextAction=action;button.textContent=label;if(action==='delete-track')button.style.color='var(--danger)';ctx.appendChild(button);});
+ const actions=[['play-next','Play Next','<svg class="lb-player-svg phase4-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h10M17 12v8m-4-4 4 4 4-4"/></svg>'],['add-queue','Add to Queue','<svg class="lb-player-svg phase4-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'],['add-playlist','Add to Playlist','<svg class="lb-player-svg phase4-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'],['divider',''],['edit-meta','Edit Metadata','<svg class="lb-player-svg phase4-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16 12-12 4 4-12 12H4zM13 7l4 4"/></svg>'],['divider',''],['delete-track','Delete Track','<svg class="lb-player-svg phase4-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>']];
+ actions.forEach(([action,label,icon])=>{if(action==='divider'){const divider=document.createElement('div');divider.className='ctx-divider';ctx.appendChild(divider);return;}
+ const button=document.createElement('button');button.type='button';button.className='ctx-item';button.dataset.contextAction=action;button.innerHTML=icon;button.append(document.createTextNode(' '+label));if(action==='delete-track')button.style.color='var(--danger)';ctx.appendChild(button);});
  ctx.style.left=Math.min(e.clientX,window.innerWidth-200)+'px';ctx.style.top=Math.min(e.clientY,window.innerHeight-250)+'px';ctx.classList.add('show');
 };
 window.closeCtx = function() { document.getElementById('contextMenu').classList.remove('show'); };
