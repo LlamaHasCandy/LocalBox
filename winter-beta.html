@@ -4830,7 +4830,7 @@ async function createLibraryZip() {
         centralParts.push(zipCentralHeader(nameBytes, crc, blob.size, offset, dt));
         offset += header.length + blob.size;
         entryCount++;
-        return {name, size: bytes.length};
+        return {name, size: blob.size};
     };
 
     const songs = [];
