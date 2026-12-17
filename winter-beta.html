@@ -5429,26 +5429,56 @@ async function itunesJSON(url) {
    return response.json();
 }
 async function lookupItunesAlbumReleases(albumArtist,album) {
-   const term=[albumArtist,album].filter(Boolean).join(' ');
-   const searchURL=new URL('https://itunes.apple.com/search');
-   searchURL.search=new URLSearchParams({term,entity:'album',limit:'12',country:'US'}).toString();
-   const search=await itunesJSON(searchURL.href);
-   const results=(search.results||[]).filter(item=>Number(item.collectionId)>0&&item.collectionType==='Album'&&Number(item.trackCount)>0);
-   const candidates=results.map(item=>{
-       const artistScore=stringSimilarity(albumArtist,item.artistName||'');
-       const albumScore=stringSimilarity(album,item.collectionName||'');
-       return {...item,artistScore,albumScore,searchScore:artistScore*0.45+albumScore*0.55};
-   }).filter(item=>item.artistScore>=0.55&&item.albumScore>=0.55)
-     .sort((a,b)=>b.searchScore-a.searchScore)
-     .slice(0,6);
+   const baseAlbum=String(album||'')
+       .replace(/\([^)]*\b(?:deluxe|expanded|special|collector.?s?|bonus|explicit|clean|anniversary)\b[^)]*\)/ig,' ')
+       .replace(/\[[^\]]*\b(?:deluxe|expanded|special|collector.?s?|bonus|explicit|clean|anniversary)\b[^\]]*\]/ig,' ')
+       .replace(/\b(?:deluxe|expanded|special|bonus|explicit|clean|anniversary)(?:\s+(?:edition|version))?\b/ig,' ')
+       .replace(/\s+/g,' ').trim();
+   const terms=[...new Set([
+       [albumArtist,album].filter(Boolean).join(' '),
+       [album,albumArtist].filter(Boolean).join(' '),
+       [albumArtist,baseAlbum].filter(Boolean).join(' '),
+       [baseAlbum,albumArtist].filter(Boolean).join(' '),
+       album
+   ].map(value=>String(value||'').trim()).filter(Boolean))];
+   const found=new Map();
+   for(const term of terms) {
+       const searchURL=new URL('https://itunes.apple.com/search');
+       searchURL.search=new URLSearchParams({term,entity:'album',limit:'50',country:'US'}).toString();
+       const search=await itunesJSON(searchURL.href);
+       for(const item of search.results||[]) {
+           const collectionId=Number(item.collectionId);
+           const collectionName=String(item.collectionName||'').trim();
+           const artistName=String(item.artistName||'').trim();
+           if(!Number.isSafeInteger(collectionId)||collectionId<=0||!collectionName||!artistName)continue;
+           // entity=album is already specified; do not reject valid Apple results
+           // just because optional collectionType/trackCount fields are absent.
+           if(item.collectionType&&!/album/i.test(String(item.collectionType)))continue;
+           const artistScore=stringSimilarity(albumArtist,artistName);
+           const albumScore=stringSimilarity(album,collectionName);
+           const baseAlbumScore=baseAlbum?stringSimilarity(baseAlbum,collectionName):0;
+           const effectiveAlbumScore=Math.max(albumScore,baseAlbumScore*0.94);
+           const searchScore=artistScore*0.45+effectiveAlbumScore*0.55;
+           if(artistScore<0.45||effectiveAlbumScore<0.45)continue;
+           const previous=found.get(collectionId);
+           if(!previous||searchScore>previous.searchScore)
+               found.set(collectionId,{...item,artistScore,albumScore:effectiveAlbumScore,searchScore});
+       }
+       if(found.size>=12)break;
+   }
+   const candidates=[...found.values()]
+       .sort((a,b)=>b.searchScore-a.searchScore)
+       .slice(0,8);
    const releases=[];
    for(const item of candidates){
        const lookupURL=new URL('https://itunes.apple.com/lookup');
        lookupURL.search=new URLSearchParams({id:String(item.collectionId),entity:'song',limit:'250',country:'US'}).toString();
        const detail=await itunesJSON(lookupURL.href);
-       const tracks=(detail.results||[]).filter(track=>track.wrapperType==='track'&&Number(track.trackNumber)>0)
+       const tracks=(detail.results||[])
+           .filter(track=>(track.wrapperType==='track'||track.trackId)&&Number(track.trackNumber)>0)
            .map(track=>({title:track.trackName||'',duration:Number(track.trackTimeMillis)/1000,
-               trackNo:Number(track.trackNumber)||null,discNo:Number(track.discNumber)||1}));
+               trackNo:Number(track.trackNumber)||null,discNo:Number(track.discNumber)||1}))
+           .filter(track=>track.title);
        if(!tracks.length)continue;
        releases.push({id:String(item.collectionId),title:item.collectionName||album,date:String(item.releaseDate||'').slice(0,10),
            official:true,artist:item.artistName||'',tracks});
@@ -5682,7 +5712,7 @@ async function fixAlbumOrder(albumArtist,album,force=false) {
        }));
        onlineMeta.status('Matching album against the Apple catalog…');
        const candidates=await lookupItunesAlbumReleases(albumArtist,album);
-       if(!candidates.length){await putAlbumCache({key,albumArtist,album,provider:'itunes',status:'notfound',fetchedAt:Date.now()});return showToast('No matching Apple catalog releases were found.');}
+       if(!candidates.length){await putAlbumCache({key,albumArtist,album,provider:'itunes',status:'notfound',fetchedAt:Date.now()});return showToast('Apple returned no usable album tracklists. Check the artist/album tags and the desktop iTunes hostname permission.');}
        const local=songs.map((song,index)=>({id:song.id,title:getMeta(song).title,duration:durations[index]}));
        const ranked=rankAlbumReleases(local,candidates);
        const best=ranked[0];
