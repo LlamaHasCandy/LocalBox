@@ -5667,7 +5667,7 @@ async function fixAlbumOrder(albumArtist,album,force=false) {
    const cached=await getAlbumCache(key);
    if(!force&&cached?.provider==='itunes'&&metadataCacheIsFresh(cached)&&cached.proposedOrder.length){
        if(cached.status==='matched'&&cached.confidence>=0.8){
-           await applyAlbumOrder(albumArtist,album,cached.proposedOrder,'online',cached.mbReleaseId,cached.confidence);
+           await applyAlbumOrder(albumArtist,album,cached.proposedOrder,'online','',cached.confidence,'itunes');
            if(cached.mbReleaseId)void fetchAlbumCover(cached.mbReleaseId,key,albumArtist,album);
            return cached.proposedOrder;
        }
@@ -5699,7 +5699,7 @@ async function fixAlbumOrder(albumArtist,album,force=false) {
    } catch(error) {
        if(error.name==='AbortError')return null;
        console.warn('Album order lookup failed:',error);
-       await putAlbumCache({key,albumArtist,album,status:'error',fetchedAt:Date.now()});
+       await putAlbumCache({key,albumArtist,album,provider:'itunes',status:'error',fetchedAt:Date.now()});
        onlineMeta.status('Album order lookup unavailable. Try again later.',true);
        return null;
    }
