@@ -1025,7 +1025,7 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
                         <input type="checkbox" id="onlineMetadataEnabled" onchange="updateSettings()" aria-describedby="onlineMetadataHelp">
                         <label for="onlineMetadataEnabled">Look up artist photos and album info online</label>
                     </div>
-                    <small id="onlineMetadataHelp" style="color:var(--text-sub);">Off by default. Only artist names, album names, track titles, and durations are sent to MusicBrainz, Wikidata, Wikimedia Commons, or Cover Art Archive. Audio files stay on this device.</small>
+                    <small id="onlineMetadataHelp" style="color:var(--text-sub);">Off by default. Album release matching sends album titles and artist names plus local track titles and durations to Apple iTunes Search API. Artist photos and artwork may use MusicBrainz, Wikidata, Wikimedia Commons, or Cover Art Archive. Audio files stay on this device.</small>
                     <div class="form-group" style="flex-direction:row; align-items:center; gap:12px; margin-top:12px;">
                         <input type="range" id="lyricsOffset" min="-2" max="2" step="0.1" value="0" onchange="updateSettings()" aria-describedby="lyricsOffsetHelp">
                         <label for="lyricsOffset">Lyrics delay <span id="lyricsOffsetValue" style="color:var(--text-sub);">0.0s</span></label>
@@ -5231,6 +5231,7 @@ function sanitizeAlbumRecord(raw) {
     }).filter(Boolean):[];
     const coverBlob=raw.coverBlob instanceof Blob&&raw.coverBlob.size>0&&raw.coverBlob.size<=5*1024*1024?raw.coverBlob:null;
     return {key,albumArtist:String(raw.albumArtist||'').slice(0,256),album:String(raw.album||'').slice(0,256),
+        provider:raw.provider==='itunes'?'itunes':(raw.provider==='musicbrainz'?'musicbrainz':''),
         mbReleaseId:typeof raw.mbReleaseId==='string'&&raw.mbReleaseId.length<=64?raw.mbReleaseId:'',
         status:['unknown','matched','ambiguous','notfound','error'].includes(raw.status)?raw.status:'unknown',
         proposedOrder,confidence:Math.max(0,Math.min(1,Number(raw.confidence)||0)),fetchedAt:Number.isFinite(Number(raw.fetchedAt))?Number(raw.fetchedAt):0,
@@ -5261,7 +5262,7 @@ async function putAlbumCache(record) {
     return clean;
 }
 const onlineMeta = (() => {
-    const allowedHosts=new Set(['musicbrainz.org','www.wikidata.org','commons.wikimedia.org','thumb.wikimedia.org','upload.wikimedia.org','coverartarchive.org','lrclib.net']);
+    const allowedHosts=new Set(['itunes.apple.com','musicbrainz.org','www.wikidata.org','commons.wikimedia.org','thumb.wikimedia.org','upload.wikimedia.org','coverartarchive.org','lrclib.net']);
     let queue=Promise.resolve(),lastMusicBrainzAt=0,generation=0,consentPromise=null;
     const activeControllers=new Set();
     function status(message,error=false) {
@@ -5369,7 +5370,7 @@ const onlineMeta = (() => {
         if(safeLocalStorageGet('lb_online_meta_consent')==='1')return true;
         if(consentPromise)return consentPromise;
         consentPromise=(async()=>{
-            const accepted=await lbmConfirm('Online artist and album lookups send only artist names, album names, track titles, and durations to MusicBrainz, Wikidata, Wikimedia Commons, or Cover Art Archive. No audio files or other library data are uploaded. Allow these lookups?');
+            const accepted=await lbmConfirm('Online lookups send album titles and artist names plus local track titles and durations to Apple iTunes Search API for album release matching. Artist photos and artwork may use MusicBrainz, Wikidata, Wikimedia Commons, or Cover Art Archive. No audio files or other library data are uploaded. Allow these lookups?');
             if(!accepted){
                 STATE.settings.onlineMetadataEnabled=false;
                 const toggle=document.getElementById('onlineMetadataEnabled');
@@ -5420,6 +5421,39 @@ async function mbJSON(path) {
    if(!response)throw new Error('Online lookup is unavailable.');
    if(!response.ok)throw new Error(`MusicBrainz returned ${response.status}.`);
    return response.json();
+}
+async function itunesJSON(url) {
+   const response=await onlineMeta.request(url);
+   if(!response)throw new Error('Apple catalog lookup is unavailable.');
+   if(!response.ok)throw new Error(`Apple iTunes Search API returned ${response.status}.`);
+   return response.json();
+}
+async function lookupItunesAlbumReleases(albumArtist,album) {
+   const term=[albumArtist,album].filter(Boolean).join(' ');
+   const searchURL=new URL('https://itunes.apple.com/search');
+   searchURL.search=new URLSearchParams({term,entity:'album',limit:'12',country:'US'}).toString();
+   const search=await itunesJSON(searchURL.href);
+   const results=(search.results||[]).filter(item=>Number(item.collectionId)>0&&item.collectionType==='Album'&&Number(item.trackCount)>0);
+   const candidates=results.map(item=>{
+       const artistScore=stringSimilarity(albumArtist,item.artistName||'');
+       const albumScore=stringSimilarity(album,item.collectionName||'');
+       return {...item,artistScore,albumScore,searchScore:artistScore*0.45+albumScore*0.55};
+   }).filter(item=>item.artistScore>=0.55&&item.albumScore>=0.55)
+     .sort((a,b)=>b.searchScore-a.searchScore)
+     .slice(0,6);
+   const releases=[];
+   for(const item of candidates){
+       const lookupURL=new URL('https://itunes.apple.com/lookup');
+       lookupURL.search=new URLSearchParams({id:String(item.collectionId),entity:'song',limit:'250',country:'US'}).toString();
+       const detail=await itunesJSON(lookupURL.href);
+       const tracks=(detail.results||[]).filter(track=>track.wrapperType==='track'&&Number(track.trackNumber)>0)
+           .map(track=>({title:track.trackName||'',duration:Number(track.trackTimeMillis)/1000,
+               trackNo:Number(track.trackNumber)||null,discNo:Number(track.discNumber)||1}));
+       if(!tracks.length)continue;
+       releases.push({id:String(item.collectionId),title:item.collectionName||album,date:String(item.releaseDate||'').slice(0,10),
+           official:true,artist:item.artistName||'',tracks});
+   }
+   return releases;
 }
 async function downscaleImageBlob(blob,maxDimension=512) {
    if(!(blob instanceof Blob)||blob.size>10*1024*1024)throw new Error('Image exceeds the download limit.');
@@ -5631,7 +5665,7 @@ async function fixAlbumOrder(albumArtist,album,force=false) {
        return null;
    }
    const cached=await getAlbumCache(key);
-   if(!force&&cached&&metadataCacheIsFresh(cached)&&cached.proposedOrder.length){
+   if(!force&&cached?.provider==='itunes'&&metadataCacheIsFresh(cached)&&cached.proposedOrder.length){
        if(cached.status==='matched'&&cached.confidence>=0.8){
            await applyAlbumOrder(albumArtist,album,cached.proposedOrder,'online',cached.mbReleaseId,cached.confidence);
            if(cached.mbReleaseId)void fetchAlbumCover(cached.mbReleaseId,key,albumArtist,album);
@@ -5646,34 +5680,21 @@ async function fixAlbumOrder(albumArtist,album,force=false) {
            if(Number.isFinite(duration)){song.duration=duration;await dbTx('songs','readwrite',store=>store.put(song));}
            return duration;
        }));
-       const query=new URLSearchParams({query:`release:"${album}" AND artist:"${albumArtist}"`,fmt:'json',limit:'10'});
-       const result=await mbJSON(`release/?${query.toString()}`);
-       // MusicBrainz requests are spaced about a second apart. A search plus
-       // five sequential detail calls made each imported album wait six seconds.
-       const releases=(result.releases||[]).slice(0,3),candidates=[];
-       for(const release of releases){
-           const detail=await mbJSON(`release/${encodeURIComponent(release.id)}?inc=recordings+media&fmt=json`);
-           const tracks=[];
-           (detail.media||[]).forEach((medium,discIndex)=>(medium.tracks||[]).forEach((track,index)=>{
-               tracks.push({title:track.title||track.recording?.title||'',duration:Number(track.length||track.recording?.length)/1000,
-                   trackNo:Number(track.position)||index+1,discNo:Number(medium.position)||discIndex+1});
-           }));
-           candidates.push({id:release.id,title:release.title,date:release.date||'',official:release.status==='Official',tracks});
-       }
-       if(!candidates.length){await putAlbumCache({key,albumArtist,album,status:'notfound',fetchedAt:Date.now()});return showToast('No matching album releases were found.');}
+       onlineMeta.status('Matching album against the Apple catalog…');
+       const candidates=await lookupItunesAlbumReleases(albumArtist,album);
+       if(!candidates.length){await putAlbumCache({key,albumArtist,album,provider:'itunes',status:'notfound',fetchedAt:Date.now()});return showToast('No matching Apple catalog releases were found.');}
        const local=songs.map((song,index)=>({id:song.id,title:getMeta(song).title,duration:durations[index]}));
        const ranked=rankAlbumReleases(local,candidates);
        const best=ranked[0];
        if(!best)return null;
        const automatic=best.confidence>=0.8&&best.order.every(item=>item.confidence>=0.75);
        if(automatic){
-           await applyAlbumOrder(albumArtist,album,best.order,'online',best.release.id,best.confidence);
-           void fetchAlbumCover(best.release.id,key,albumArtist,album);
+           await applyAlbumOrder(albumArtist,album,best.order,'online','',best.confidence,'itunes');
            return best.order;
        }
        const reviewed=await reviewAlbumOrder(albumArtist,album,ranked);
-       if(reviewed){await applyAlbumOrder(albumArtist,album,reviewed.order,'user',reviewed.release.id,reviewed.confidence);void fetchAlbumCover(reviewed.release.id,key,albumArtist,album);}
-       else await putAlbumCache({key,albumArtist,album,status:'ambiguous',proposedOrder:best.order,confidence:best.confidence,mbReleaseId:best.release.id,fetchedAt:Date.now()});
+       if(reviewed)await applyAlbumOrder(albumArtist,album,reviewed.order,'user','',reviewed.confidence,'itunes');
+       else await putAlbumCache({key,albumArtist,album,provider:'itunes',status:'ambiguous',proposedOrder:best.order,confidence:best.confidence,fetchedAt:Date.now()});
        return reviewed?.order||best.order;
    } catch(error) {
        if(error.name==='AbortError')return null;
@@ -5683,7 +5704,7 @@ async function fixAlbumOrder(albumArtist,album,force=false) {
        return null;
    }
 }
-async function applyAlbumOrder(albumArtist,album,order,source,releaseId,confidence) {
+async function applyAlbumOrder(albumArtist,album,order,source,releaseId,confidence,provider='musicbrainz') {
    const key=albumIdentityKey(albumArtist,album),records=[];
    // Only re-render when something actually changed. Re-applying an identical order used to call
    // window.nav() again, which re-ran renderAlbumPage -> maybeFixAlbumOrder -> applyAlbumOrder in an
@@ -5697,7 +5718,7 @@ async function applyAlbumOrder(albumArtist,album,order,source,releaseId,confiden
            if((prev[field]??null)!==(updated[field]??null))changed=true;
        song.customMeta=updated;records.push(updated);
    }
-   await putAlbumCache({key,albumArtist,album,mbReleaseId:releaseId||'',status:'matched',proposedOrder:order,confidence,fetchedAt:Date.now()});
+   await putAlbumCache({key,albumArtist,album,provider,mbReleaseId:provider==='musicbrainz'?(releaseId||''):'',status:'matched',proposedOrder:order,confidence,fetchedAt:Date.now()});
    if(!changed)return;
    if(records.length)await dbTx('meta','readwrite',store=>records.forEach(record=>store.put(record)));
    bumpLibraryVersion();renderPlaylistsSidebar();if(STATE.currentView==='album')window.nav('album',key);else refreshLiveSmartPlaylist();
