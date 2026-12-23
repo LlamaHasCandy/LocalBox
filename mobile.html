@@ -858,114 +858,11 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
 }
 @media(prefers-reduced-motion:reduce){:root{transition:none}}
 
-/* LocalBox Mobile Experimental — same P4 engine, touch-first layout. */
-.mobile-brand,.mobile-bottom-nav,.mobile-quick-actions,.mobile-secondary-actions,.mobile-shelf-heading,.mobile-home-shelf{display:none}
-@media(max-width:680px){
- html,body{width:100%;min-width:0;height:100%;height:100dvh;min-height:100%;overflow:hidden}
- body{margin:0;padding:env(safe-area-inset-top) 0 calc(148px + env(safe-area-inset-bottom))}
- .app-layout{display:flex;gap:0;width:100%;height:100%;min-height:0}
- .sidebar{display:none!important}
- .main-view{width:100%;min-width:0;min-height:0;margin:0!important;border-radius:0}
- .topbar{position:absolute;top:0;left:0;right:0;height:104px;padding:9px 13px 8px;display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:8px;background:var(--bg-panel);border-bottom:1px solid var(--divider);z-index:20}
- .mobile-brand{display:flex;align-items:center;gap:9px;width:100%;height:28px;font-size:17px;font-weight:800}
- .mobile-brand-mark{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;background:var(--bg-elevated);color:var(--accent);font-size:20px}
- .search-box{flex:1 1 auto;width:auto;min-width:0;height:40px;padding:0 12px;border-radius:12px;background:var(--bg-elevated)}
- .search-box input{width:100%;min-width:0;font-size:14px}.search-shortcut,#mediaImportProgress{display:none!important}
- #compactPanelToggle{display:inline-flex!important}
- .topbar>button[onclick="exportData()"],.topbar>button[onclick*="backupImport"]{display:none!important}
- .content-scroll{padding:116px 14px 22px;min-height:0;overscroll-behavior:contain}
- .page-header{margin-bottom:16px;align-items:center}.page-header h1{font-size:27px;line-height:1.12;letter-spacing:-.04em}
- #libraryView{padding-top:4px!important}#libraryView>div:first-child{display:block!important;margin-bottom:13px!important}
- #libraryView>div:first-child h2{font-size:20px}#libraryView>div:first-child p{display:none}
- .library-import-actions{justify-content:flex-start;gap:7px;margin-top:9px}
- .library-import-actions .nav-btn{min-height:38px;padding:8px 10px;font-size:11px}
- .mobile-quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 11px}
- .mobile-quick-tile{min-width:0;min-height:108px;padding:14px;border-radius:22px;background:var(--bg-elevated);color:var(--text-main);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;text-align:left;border:1px solid var(--divider)}
- .mobile-quick-tile:active{transform:scale(.985);background:var(--bg-hover)}
- .mobile-quick-icon{font-size:21px;color:var(--accent);line-height:1.1}.mobile-quick-tile strong{font-size:17px;line-height:1.15}.mobile-quick-tile small{font-size:11px;color:var(--text-sub)}
- .mobile-secondary-actions{display:flex;gap:7px;overflow-x:auto;padding:1px 0 10px;scrollbar-width:none}.mobile-secondary-actions::-webkit-scrollbar{display:none}
- .mobile-secondary-actions button{flex:0 0 auto;min-height:34px;padding:7px 10px;border-radius:999px;background:var(--bg-hover);color:var(--text-sub);font-size:11px;white-space:nowrap}
- .mobile-shelf-heading{display:block;margin:15px 0 5px;font-size:18px;font-weight:800;scroll-margin-top:112px}
- .mobile-empty-playlists{color:var(--text-sub);font-size:13px;padding:8px 2px}
- #libraryCardGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
- #libraryCardGrid>button.library-card{display:none!important}
- #libraryCardGrid>.library-card{padding:8px;border-radius:16px;background:var(--bg-panel);border:1px solid var(--divider);gap:7px}
- #libraryCardGrid>.library-card .library-card-art{border-radius:12px}
- #libraryCardGrid>.library-card strong{font-size:13px;white-space:normal;overflow-wrap:anywhere}
- #libraryCardGrid>.library-card small{font-size:11px}
- #mobileHomeAlbums,#mobileHomeArtists{display:block;margin-top:22px}.mobile-home-shelf:empty{display:none}
- .mobile-home-shelf h2{font-size:18px;margin:0 0 10px}
- .mobile-home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
- .mobile-album-card,.mobile-artist-card{min-width:0;padding:8px;border:1px solid var(--divider);border-radius:16px;background:var(--bg-panel);color:var(--text-main);text-align:left;display:flex;flex-direction:column;gap:7px}
- .mobile-cover-art{width:100%;aspect-ratio:1;display:grid;place-items:center;overflow:hidden;border-radius:12px;background:var(--bg-elevated);font-size:34px;color:var(--text-sub)}
- .mobile-cover-art img,.mobile-artist-art img{width:100%;height:100%;object-fit:cover}
- .mobile-album-card strong,.mobile-artist-card strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .mobile-album-card small,.mobile-artist-card small{font-size:11px;color:var(--text-sub)}
- .mobile-artist-art{width:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--bg-elevated);display:grid;place-items:center}
- .mobile-artist-art .artist-avatar{width:100%;height:100%;font-size:34px}
- .artist-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.artist-card{padding:8px}
- .artist-card .artist-card-avatar{width:100%;height:auto;aspect-ratio:1}.artist-card strong{font-size:13px}.artist-card small{font-size:11px}
- .playlist-hero{align-items:center;gap:12px;padding:12px}.playlist-hero-art{width:96px;max-width:30vw}
- .playlist-hero-info h1{font-size:22px;margin:4px 0 8px}
- .playlist-hero-actions{gap:6px;margin-top:9px}.playlist-hero-actions button{min-height:36px;padding:7px 9px;font-size:11px}
- #viewControls{gap:7px!important}#viewControls .nav-btn{min-height:36px}
- .list-header{display:none!important}#trackList{min-width:0}
- .track-row{grid-template-columns:30px minmax(0,1fr) auto;gap:7px;padding:9px 5px;min-width:0}
- .track-row>.track-album{display:none!important}.track-row .track-actions{opacity:1;display:flex!important;gap:1px}
- .track-row .track-actions .icon-btn{padding:6px}
- .settings-layout{grid-template-columns:minmax(0,1fr);gap:10px}
- .settings-nav{position:sticky;top:0;z-index:5;padding:8px}
- .settings-nav nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.settings-nav nav::-webkit-scrollbar{display:none}
- .settings-category{flex:0 0 auto;white-space:nowrap;padding:9px 11px;font-size:11px}
- .settings-content{gap:12px}.background-control-grid{grid-template-columns:minmax(0,1fr)}
- .eq-faders{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:8px 4px}.eq-fader input[type=range]{height:112px}
- .smart-rule-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.smart-rule-value{grid-column:1/-2}
- .modal-overlay,.lyrics-overlay{padding:8px}.modal,.lyrics-dialog{width:100%;max-width:none;max-height:calc(100dvh - 16px);border-radius:14px;padding:16px}
- .lyrics-search{grid-template-columns:minmax(0,1fr);gap:7px;padding:10px 12px}.lyrics-header{padding:12px}.lyrics-matches{max-height:100px}
- .mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:90;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:calc(62px + env(safe-area-inset-bottom));padding:5px 10px calc(5px + env(safe-area-inset-bottom));background:var(--bg-panel);border-top:1px solid var(--divider);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
- .mobile-nav-btn{min-width:0;display:flex;align-items:center;justify-content:center;border-radius:13px;color:var(--text-sub);font-size:27px;line-height:1}
- .mobile-nav-btn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
- .mobile-nav-btn.active{background:var(--bg-hover);color:var(--accent)}
- .mobile-nav-add{font-size:32px;font-weight:300;background:var(--bg-elevated);color:var(--text-main);margin:0 7px}
- .player-bar{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));height:82px;padding:5px 9px 13px;gap:4px;border-radius:0;z-index:80}
- .pb-left{width:36%;flex:0 1 36%;min-width:0;gap:7px}
- .pb-left .track-art{width:42px!important;height:42px!important;flex:0 0 42px}
- .pb-left .track-info{display:block;min-width:0;overflow:hidden}
- .pb-left .track-title,.pb-left .track-artist{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #pbFav{display:none!important}.pb-center{width:auto;flex:1;min-width:0;padding:0 4px}
- .pb-controls{grid-template-columns:repeat(5,minmax(22px,28px));gap:1px}
- .pb-controls .icon-btn{width:28px;height:34px;padding:5px}.pb-controls .play-btn{width:34px;height:34px}
- .pb-center .timeline{position:absolute;left:10px;right:10px;bottom:2px;width:auto;gap:5px;font-size:9px}
- .pb-right{width:auto;flex:0 0 34px;gap:0}.pb-right>*{display:none!important}
- .pb-right>button:first-child{display:flex!important;width:32px;height:34px;padding:5px}
- .vol-container{display:none!important}
- .mobile-bottom-nav .mobile-nav-btn:focus-visible,.mobile-quick-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
- .toast-container{bottom:calc(154px + env(safe-area-inset-bottom));width:calc(100vw - 28px);align-items:center}
- .toast{max-width:100%;font-size:12px;padding:10px 15px}
- .video-window{left:8px;right:8px;bottom:calc(154px + env(safe-area-inset-bottom));width:auto}
- #ytEngine{max-width:calc(100vw - 16px)}
- .now-playing-screen,.now-playing-screen:fullscreen{padding:calc(env(safe-area-inset-top) + 34px) 8px 8px;gap:8px}
- .now-playing-screen .now-playing-stage{min-height:0}
- .now-playing-screen .now-playing-art{width:min(100%,38vh);max-height:38vh}
- .now-playing-screen .now-playing-queue-panel{width:min(330px,90vw)}
- .now-playing-screen .now-playing-controls{padding:8px}
- .now-playing-screen .player-bar{position:relative!important;left:auto!important;right:auto!important;bottom:auto!important;height:auto!important;min-height:95px;flex-wrap:wrap;gap:5px;padding:8px}
- .now-playing-screen .player-bar .pb-right{display:flex!important;flex:1 1 100%;justify-content:space-around;gap:3px}
- .now-playing-screen .player-bar .pb-right>*{display:flex!important}
- .now-playing-screen .player-bar .pb-right .vol-container{display:flex!important;flex:1;max-width:110px}
- .now-playing-screen .player-bar .pb-left{flex:0 0 30%}.now-playing-screen .player-bar .pb-center{flex:1}
- .now-playing-screen .player-bar .pb-center .timeline{position:static;width:100%}
- body:has(#nowPlayingScreen:not(.hidden)) .mobile-bottom-nav{display:none}
-}
-@media(max-width:390px){
- .mobile-quick-tile{min-height:98px;padding:12px}.mobile-quick-tile strong{font-size:15px}
- .pb-left{flex-basis:32%;width:32%}.pb-left .track-art{width:36px!important;height:36px!important;flex-basis:36px}
- .pb-controls{grid-template-columns:repeat(5,24px)}.pb-controls .icon-btn{width:24px}.pb-right{flex-basis:30px}
-}
-@media(prefers-reduced-motion:reduce){.mobile-quick-tile,.mobile-nav-btn{transition:none!important}}
 
-
-.mobile-player-more{display:none!important}
+/* Mobile-only controls remain hidden on desktop. */
+.mobile-brand,.mobile-bottom-nav,.mobile-quick-actions,.mobile-secondary-actions,
+.mobile-shelf-heading,.mobile-home-shelf { display:none; }
+.mobile-player-more { display:none!important; }
 
 /* LocalBox Mobile stabilization layer.
    Existing Winter-Beta responsive rules remain the desktop foundation.
