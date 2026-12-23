@@ -10072,6 +10072,15 @@ initDB().then(() => {
     void showFirstRunWelcome();
 }).catch(async e => { console.error(e); await lbmAlert('Could not open library storage. Check browser storage permissions or available space.'); });
 
+window.__LBM_MOBILE_CONTEXT = {
+    STATE,
+    getArtistIndex,
+    fetchArtworkAsync,
+    artistAvatarFallback,
+    lookupArtistPhoto,
+    updateArtistAvatar
+};
+
 });
 </script>
 
@@ -10080,6 +10089,9 @@ initDB().then(() => {
  'use strict';
  const mobileInit=()=>{
  const mq=window.matchMedia('(max-width:680px)');
+ const mobileContext=window.__LBM_MOBILE_CONTEXT;
+ if(!mobileContext)return;
+ const {STATE,getArtistIndex,fetchArtworkAsync,artistAvatarFallback,lookupArtistPhoto,updateArtistAvatar}=mobileContext;
  let mobileArtistObserver=null;
  const make=(tag,cls)=>{const node=document.createElement(tag);node.className=cls;return node;};
 
@@ -10193,6 +10205,7 @@ initDB().then(() => {
   if(view==='home')renderMobileHome();
   return result;
  };
+ if(STATE.currentView==='home')renderMobileHome();
  };
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mobileInit,{once:true});else mobileInit();
 })();</script>
