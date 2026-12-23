@@ -1145,6 +1145,123 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
  #npPlayerDock .pb-controls .play-btn{width:33px;min-width:33px;height:33px;min-height:33px}
 }
 
+
+/* iPhone SE / narrow phone fixes: keep the player sheet visible and playlist cards distinct. */
+@media (max-width: 680px) {
+    /* This ID-level rule intentionally overrides the older #nowPlayingScreen hide rule.
+       The hidden class remains authoritative when the sheet is closed. */
+    #nowPlayingScreen:not(.hidden) {
+        display: grid !important;
+        position: fixed !important;
+        inset: auto 0 0 !important;
+        width: 100% !important;
+        height: min(88dvh, 780px) !important;
+        max-height: 88dvh !important;
+        z-index: 1500 !important;
+    }
+    #nowPlayingScreen.hidden {
+        display: none !important;
+    }
+
+    /* Do not rely on flex gap alone: card margins guarantee separation even
+       when existing library-card styles or WebView layout rules interfere. */
+    #libraryCardGrid {
+        display: flex !important;
+        flex-flow: row nowrap !important;
+        align-items: flex-start !important;
+        gap: 0 !important;
+        column-gap: 0 !important;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        scroll-snap-type: x mandatory;
+        padding: 0 14px 12px !important;
+        margin: 0 -14px 22px !important;
+    }
+    #libraryCardGrid > article.library-card {
+        display: flex !important;
+        position: relative !important;
+        flex: 0 0 112px !important;
+        width: 112px !important;
+        min-width: 112px !important;
+        max-width: 112px !important;
+        margin: 0 12px 0 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 12px !important;
+        background: transparent !important;
+        overflow: visible !important;
+        scroll-snap-align: start;
+    }
+    #libraryCardGrid > article.library-card:last-child {
+        margin-right: 0 !important;
+    }
+    #libraryCardGrid > article.library-card > .library-card-open {
+        display: flex !important;
+        flex: 1 1 auto !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        gap: 7px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    #libraryCardGrid > article.library-card .library-card-art {
+        display: flex !important;
+        flex: 0 0 112px !important;
+        width: 112px !important;
+        min-width: 112px !important;
+        height: 112px !important;
+        aspect-ratio: 1 / 1 !important;
+        margin: 0 !important;
+        border-radius: 12px !important;
+        overflow: hidden !important;
+    }
+    #libraryCardGrid > article.library-card .library-card-art img {
+        display: block !important;
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+    }
+    #libraryCardGrid > article.library-card strong,
+    #libraryCardGrid > article.library-card small {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+    }
+    #libraryCardGrid > article.library-card > .icon-btn {
+        position: absolute !important;
+        top: 4px !important;
+        right: 4px !important;
+        z-index: 2 !important;
+        width: 30px !important;
+        min-width: 30px !important;
+        height: 30px !important;
+        min-height: 30px !important;
+        border-radius: 50% !important;
+        background: rgba(0,0,0,.58) !important;
+        color: #fff !important;
+    }
+}
+@media (max-width: 380px) {
+    #libraryCardGrid > article.library-card {
+        flex-basis: 104px !important;
+        width: 104px !important;
+        min-width: 104px !important;
+        max-width: 104px !important;
+        margin-right: 12px !important;
+    }
+    #libraryCardGrid > article.library-card .library-card-art {
+        flex-basis: 104px !important;
+        width: 104px !important;
+        min-width: 104px !important;
+        height: 104px !important;
+    }
+}
+
 </style>
 </head>
 <body data-mode="local">
