@@ -1262,6 +1262,461 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
     }
 }
 
+
+
+/* December 23 — mobile Now Playing layout based on the updated player mockup.
+   The existing player controls stay in place in the DOM so their playback
+   handlers, progress updates, and favorite state continue to work. */
+@media (max-width: 680px) {
+  #nowPlayingScreen:not(.hidden) {
+    display: grid !important;
+    position: fixed !important;
+    inset: auto 0 0 !important;
+    width: 100% !important;
+    height: min(96vh, 820px) !important;
+    height: min(96dvh, 820px) !important;
+    max-height: 96dvh !important;
+    min-height: 0 !important;
+    grid-template-columns: 42px minmax(0, 1fr) 42px;
+    grid-template-rows: minmax(112px, 1fr) auto auto 23px 54px minmax(104px, .78fr);
+    align-content: stretch;
+    align-items: stretch;
+    gap: 7px 8px;
+    padding: max(44px, calc(env(safe-area-inset-top) + 12px)) 16px calc(12px + env(safe-area-inset-bottom));
+    overflow: hidden !important;
+    border: 1px solid var(--divider);
+    border-bottom: 0;
+    border-radius: 23px 23px 0 0;
+    color: var(--text-main);
+    background:
+      radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--dynamic-color) 16%, transparent), transparent 58%),
+      linear-gradient(150deg, color-mix(in srgb, var(--dynamic-color) 11%, #21151d), #101015 62%, #090a0e);
+    box-shadow: 0 -16px 48px rgba(0,0,0,.38);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    z-index: 1500 !important;
+  }
+
+  #nowPlayingScreen.hidden {
+    display: none !important;
+  }
+
+  #nowPlayingScreen .now-playing-close {
+    position: absolute;
+    top: max(7px, calc(env(safe-area-inset-top) + 5px));
+    left: 12px;
+    right: auto;
+    transform: none;
+    width: 40px;
+    height: 36px;
+    min-width: 40px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-main);
+    z-index: 8;
+  }
+
+  /* Flatten only the visual wrappers. The original controls remain the
+     actual controls, not copied buttons with separate state. */
+  #nowPlayingScreen .now-playing-stage,
+  #nowPlayingScreen .now-playing-art-panel,
+  #nowPlayingScreen .now-playing-info,
+  #npPlayerDock,
+  #npPlayerDock .player-bar,
+  #npPlayerDock .pb-left,
+  #npPlayerDock .pb-center,
+  #npPlayerDock .pb-right,
+  #npViewTools,
+  #npViewTools .np-view-buttons {
+    display: contents !important;
+  }
+
+  #nowPlayingScreen #npBackdropArt,
+  #nowPlayingScreen #pbArt,
+  #nowPlayingScreen .pb-left .track-info,
+  #nowPlayingScreen #nowPlayingQueueResize {
+    display: none !important;
+  }
+
+  #nowPlayingScreen #nowPlayingArt {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    place-self: center;
+    width: min(56vw, 220px);
+    height: auto;
+    max-height: min(28vh, 200px);
+    aspect-ratio: 1;
+    margin: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 13px;
+    box-shadow: 0 18px 42px rgba(0,0,0,.38);
+  }
+
+  #nowPlayingScreen .now-playing-info h2 {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-main);
+    font-size: 17px;
+    font-weight: 780;
+    line-height: 1.2;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #nowPlayingScreen .now-playing-info p {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: start;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-sub);
+    font-size: 12px;
+    line-height: 1.25;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Favorite stays the original stateful favorite button, in the top-right
+     corner just like the reference design. */
+  #nowPlayingScreen #pbFav {
+    position: absolute;
+    top: max(7px, calc(env(safe-area-inset-top) + 5px));
+    right: 12px;
+    z-index: 8;
+    display: grid !important;
+    place-items: center;
+    width: 40px;
+    height: 36px;
+    min-width: 40px;
+    min-height: 36px;
+    border-radius: 12px;
+    color: var(--text-main);
+    background: transparent;
+  }
+
+  #nowPlayingScreen #pbFav.active {
+    color: var(--accent);
+  }
+
+  /* The left ellipsis opens the existing playback-options menu; the right
+     queue button is the existing queue drawer toggle. */
+  #nowPlayingScreen #mobilePlayerMore {
+    grid-column: 1;
+    grid-row: 2 / 4;
+    place-self: center start;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    padding: 9px;
+    border-radius: 50%;
+    color: var(--text-main);
+    background: var(--bg-elevated);
+    z-index: 3;
+  }
+
+  #nowPlayingScreen #npQueueToggle {
+    grid-column: 3;
+    grid-row: 2 / 4;
+    place-self: center end;
+    display: grid !important;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    padding: 9px;
+    border: 0;
+    border-radius: 50%;
+    color: var(--text-main);
+    background: var(--bg-elevated);
+    z-index: 3;
+  }
+
+  #nowPlayingScreen #npQueueToggle.active {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 13%, var(--bg-elevated));
+  }
+
+  #nowPlayingScreen #npViewTools .np-view-button[data-np-target="lyrics"],
+  #nowPlayingScreen #npViewTools .np-view-separator {
+    display: none !important;
+  }
+
+  #npPlayerDock .pb-right > :not(#npViewTools):not(#mobilePlayerMore) {
+    display: none !important;
+  }
+
+  /* Progress first, then all five playback controls in one balanced row. */
+  #npPlayerDock .timeline {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    display: flex !important;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    height: 23px;
+    min-width: 0;
+    margin: 0;
+    position: static !important;
+  }
+
+  #npPlayerDock .timeline span {
+    display: block !important;
+    flex: 0 0 auto;
+    min-width: 30px;
+    color: var(--text-sub);
+    font-size: 10px;
+    text-align: center;
+  }
+
+  #npPlayerDock #progressSlider {
+    display: block;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    height: 4px;
+    accent-color: var(--accent);
+  }
+
+  #npPlayerDock .pb-controls {
+    grid-column: 1 / -1;
+    grid-row: 5;
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    justify-items: center;
+    gap: 4px;
+    width: 100%;
+    max-width: 340px;
+    margin: 0 auto;
+    transform: none !important;
+  }
+
+  #npPlayerDock .pb-controls .icon-btn,
+  #npPlayerDock .pb-controls .play-btn,
+  #npPlayerDock #btnShuffle,
+  #npPlayerDock #btnRepeat {
+    display: grid !important;
+    place-items: center;
+    width: 40px;
+    height: 42px;
+    min-width: 0;
+    min-height: 42px;
+    padding: 9px;
+    border-radius: 50%;
+    color: var(--text-main);
+    background: transparent;
+  }
+
+  #npPlayerDock .pb-controls .play-btn {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    color: #071009;
+    background: var(--accent);
+    box-shadow: 0 4px 18px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+
+  #npPlayerDock .pb-controls .play-btn svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  #npPlayerDock .pb-controls .icon-btn.active {
+    color: var(--accent);
+  }
+
+  #npPlayerDock .pb-controls .lb-player-svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Lyrics are part of the player now, not a separate tab. */
+  #nowPlayingScreen #nowPlayingLyricsPanel {
+    grid-column: 1 / -1;
+    grid-row: 6;
+    display: flex !important;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    gap: 6px;
+    padding: 11px 14px 9px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--dynamic-color) 25%, var(--divider));
+    border-radius: 17px;
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--dynamic-color) 21%, #2a1b28),
+      color-mix(in srgb, var(--dynamic-color) 8%, #15141b) 78%
+    );
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 28px rgba(0,0,0,.2);
+  }
+
+  #nowPlayingScreen .np-lyrics-label {
+    flex: 0 0 auto;
+    align-items: center;
+    color: var(--text-sub);
+    font-size: 10px;
+    letter-spacing: .13em;
+  }
+
+  #nowPlayingScreen .np-lyrics-label button {
+    padding: 5px 8px;
+    border-radius: 8px;
+    color: var(--text-main);
+    font-size: 10px;
+    background: color-mix(in srgb, var(--bg-elevated) 82%, transparent);
+  }
+
+  #nowPlayingScreen .np-lyrics-content {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    max-height: none;
+    padding: 2px 0 5px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    text-align: center;
+    scrollbar-width: thin;
+  }
+
+  #nowPlayingScreen .np-lyrics-content .lyrics-line,
+  #nowPlayingScreen .np-lyrics-content .lyrics-plain-line {
+    padding: 3px 2px;
+    margin: 0;
+    font-size: 14px !important;
+    font-weight: 650;
+    line-height: 1.38;
+    text-align: center !important;
+    transform: none !important;
+  }
+
+  #nowPlayingScreen .np-lyrics-content .lyrics-line.active {
+    color: var(--text-main);
+    font-size: 15px !important;
+    text-shadow: 0 2px 15px color-mix(in srgb, var(--dynamic-color) 32%, transparent);
+  }
+
+  #nowPlayingScreen .np-lyrics-content .lyrics-empty {
+    padding: 8px 2px;
+    color: var(--text-sub);
+    font-size: 12px;
+    text-align: center;
+  }
+
+  #nowPlayingScreen .now-playing-queue-panel {
+    display: none !important;
+  }
+
+  #nowPlayingScreen.np-queue-open .now-playing-stage {
+    display: contents !important;
+  }
+
+  #nowPlayingScreen.np-queue-open #nowPlayingArt,
+  #nowPlayingScreen.np-queue-open .now-playing-info,
+  #nowPlayingScreen.np-queue-open #nowPlayingLyricsPanel,
+  #nowPlayingScreen.np-queue-open #mobilePlayerMore,
+  #nowPlayingScreen.np-queue-open #pbFav,
+  #nowPlayingScreen.np-queue-open .pb-controls,
+  #nowPlayingScreen.np-queue-open .timeline {
+    display: none !important;
+  }
+
+  #nowPlayingScreen.np-queue-open .now-playing-queue-panel {
+    grid-column: 1 / -1;
+    grid-row: 1 / 7;
+    display: flex !important;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    padding: 14px;
+    overflow: auto;
+    position: relative;
+    z-index: 5;
+    border-radius: 16px;
+    background: var(--bg-panel);
+  }
+
+  #nowPlayingScreen.np-queue-open #npQueueToggle {
+    position: absolute;
+    top: max(7px, calc(env(safe-area-inset-top) + 5px));
+    right: 12px;
+    z-index: 8;
+  }
+
+  #mobilePlayerMenu {
+    position: fixed;
+    right: 10px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 1600;
+    max-height: min(62dvh, 440px);
+  }
+
+  body:has(#nowPlayingScreen:not(.hidden)) .mobile-bottom-nav {
+    display: none !important;
+  }
+}
+
+@media (max-width: 680px) and (max-height: 600px) {
+  #nowPlayingScreen:not(.hidden) {
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0;
+    grid-template-rows: minmax(88px, .8fr) auto auto 20px 48px minmax(78px, .65fr);
+    gap: 5px 7px;
+    padding-top: max(38px, calc(env(safe-area-inset-top) + 8px));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+
+  #nowPlayingScreen #nowPlayingArt {
+    width: min(44vw, 165px);
+    max-height: 22vh;
+  }
+
+  #npPlayerDock .pb-controls .icon-btn {
+    width: 36px;
+    height: 38px;
+    min-height: 38px;
+  }
+
+  #npPlayerDock .pb-controls .play-btn {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    min-height: 42px;
+  }
+
+  #nowPlayingScreen #nowPlayingLyricsPanel {
+    padding: 8px 10px;
+  }
+
+  #nowPlayingScreen .np-lyrics-content .lyrics-line,
+  #nowPlayingScreen .np-lyrics-content .lyrics-plain-line {
+    font-size: 12px !important;
+    padding: 2px;
+  }
+}
+
 </style>
 </head>
 <body data-mode="local">
