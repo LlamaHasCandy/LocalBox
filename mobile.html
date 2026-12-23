@@ -964,6 +964,69 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
 }
 @media(prefers-reduced-motion:reduce){.mobile-quick-tile,.mobile-nav-btn{transition:none!important}}
 
+
+/* Mobile control sizing: reserve real hit targets instead of shrinking icon clusters. */
+@media(max-width:680px){
+ .topbar>div[style="flex:1"]{display:none!important}
+ .topbar>.search-box{flex:1 1 0;min-width:0}
+ .topbar .icon-btn,#compactPanelToggle{width:42px;min-width:42px;height:42px;min-height:42px;flex:0 0 42px;padding:10px}
+ .topbar .icon-btn svg,.topbar .lb-player-svg{width:20px;height:20px;min-width:20px;flex:0 0 20px}
+ .icon-btn svg,.lb-player-svg{flex:0 0 20px;min-width:20px}
+ .mobile-bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));column-gap:4px;padding-left:8px;padding-right:8px}
+ .mobile-bottom-nav .mobile-nav-btn{width:100%;min-width:0;height:48px;min-height:48px;align-self:center;justify-self:stretch;flex:0 0 auto}
+ .mobile-bottom-nav .mobile-nav-btn svg{display:block;width:23px;height:23px;min-width:23px;min-height:23px;flex:0 0 23px}
+ .mobile-bottom-nav .mobile-nav-add{margin:0 3px;width:auto;font-size:30px}
+ .player-bar{height:84px;min-height:84px;padding:5px 8px 14px;gap:4px}
+ .pb-left{width:auto;flex:0 1 36%;min-width:0;gap:6px}
+ .pb-left .track-art{width:38px!important;height:38px!important;flex:0 0 38px}
+ .pb-left .track-info{display:flex!important;min-width:0;max-width:100%}
+ .pb-left .track-title,.pb-left .track-artist{font-size:11px!important;line-height:1.25;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .pb-center{width:auto;flex:1 1 0;min-width:0;padding:0 2px}
+ .pb-controls{display:grid;grid-template-columns:repeat(3,34px);gap:5px;justify-content:center;align-items:center;width:auto;min-width:0}
+ .pb-controls .icon-btn{width:34px;min-width:34px;height:36px;min-height:36px;flex:0 0 34px;padding:7px}
+ .pb-controls .play-btn{width:36px;min-width:36px;height:36px;min-height:36px;flex:0 0 36px}
+ #btnShuffle,#btnRepeat{display:none!important}
+ .pb-center .timeline{left:8px;right:8px;bottom:2px;gap:5px;min-width:0}
+ .pb-center .timeline span{flex:0 0 auto;min-width:25px;text-align:center}
+ #progressSlider{min-width:0;flex:1 1 auto}
+ .pb-right{width:auto;flex:0 0 42px;min-width:42px;gap:0}
+ .pb-right>button[onclick="toggleNowPlaying()"]{display:none!important}
+ #phase4MediaFullscreen{display:none!important}
+ #mobilePlayerMore{display:flex!important;width:42px;min-width:42px;height:42px;min-height:42px;flex:0 0 42px;padding:10px}
+ #mobilePlayerMore svg{width:20px;height:20px}
+ #nowPlayingScreen{display:none!important}
+ .mobile-player-menu[hidden]{display:none!important}
+ .mobile-player-menu{position:fixed;z-index:89;right:10px;bottom:calc(62px + env(safe-area-inset-bottom) + 84px + 9px);width:min(300px,calc(100vw - 20px));max-height:min(56dvh,430px);overflow:auto;padding:12px;border:1px solid var(--divider);border-radius:17px;background:var(--bg-panel);color:var(--text-main);box-shadow:0 16px 42px rgba(0,0,0,.48);overscroll-behavior:contain}
+ .mobile-player-menu-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 9px;border-bottom:1px solid var(--divider);margin-bottom:10px}
+ .mobile-player-menu-header strong{font-size:14px}
+ .mobile-player-menu-header .icon-btn{width:36px;min-width:36px;height:36px;min-height:36px;font-size:22px}
+ .mobile-player-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .mobile-player-option{min-width:0;min-height:64px;padding:8px;border:1px solid var(--divider);border-radius:12px;background:var(--bg-elevated);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:7px}
+ .mobile-player-option>span{font-size:11px;color:var(--text-sub);line-height:1.1}
+ .mobile-player-option>.icon-btn{width:40px;min-width:40px;height:40px;min-height:40px;padding:10px;border-radius:10px;background:var(--bg-hover)}
+ .mobile-player-option>.icon-btn svg{width:20px;height:20px}
+ .mobile-player-option>label{display:flex;align-items:center;width:100%;min-width:0}
+ .mobile-player-option select{width:100%!important;min-width:0;height:38px;font-size:13px!important;padding:5px 8px!important}
+ .mobile-player-option .vol-container{display:flex!important;width:100%!important;min-width:0;gap:8px}
+ .mobile-player-option .vol-container input{min-width:0;flex:1}
+ .mobile-player-option.mobile-option-wide{grid-column:1/-1}
+ .mobile-player-option .sleep-status{font-size:10px;color:var(--accent);line-height:1.2}
+ .now-playing-screen,.now-playing-screen:fullscreen{display:none!important}
+ .now-playing-screen .player-bar{display:none!important}
+ .track-actions{flex-shrink:0;gap:2px}
+ .track-actions .icon-btn{width:36px;min-width:36px;height:36px;min-height:36px;padding:8px;flex:0 0 36px}
+ .playlist-hero-actions button,.library-import-actions .nav-btn{flex:0 0 auto}
+}
+@media(max-width:380px){
+ .pb-left{flex-basis:33%}
+ .pb-left .track-art{width:34px!important;height:34px!important;flex-basis:34px}
+ .pb-center .pb-controls{grid-template-columns:repeat(3,31px);gap:3px}
+ .pb-controls .icon-btn{width:31px;min-width:31px;flex-basis:31px}
+ .pb-controls .play-btn{width:34px;min-width:34px;flex-basis:34px;height:34px;min-height:34px}
+ .pb-right{flex-basis:38px;min-width:38px}
+ #mobilePlayerMore{width:38px;min-width:38px;flex-basis:38px;height:38px;min-height:38px;padding:9px}
+}
+
 </style>
 </head>
 <body data-mode="local">
@@ -1438,7 +1501,14 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
             <span style="color:var(--text-sub)" aria-hidden="true"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg></span>
             <input type="range" id="volSlider" min="0" max="1" step="0.01" value="1" aria-label="Volume">
         </div>
+        <button class="icon-btn mobile-player-more" id="mobilePlayerMore" type="button" onclick="toggleMobilePlayerMenu()" aria-label="More playback controls" aria-expanded="false" title="More playback controls">
+            <svg class="lb-player-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+        </button>
     </div>
+</div>
+<div id="mobilePlayerMenu" class="mobile-player-menu" hidden role="region" aria-label="More playback controls">
+    <div class="mobile-player-menu-header"><strong>Playback options</strong><button type="button" class="icon-btn" onclick="toggleMobilePlayerMenu(false)" aria-label="Close playback options">×</button></div>
+    <div id="mobilePlayerMenuGrid" class="mobile-player-menu-grid"></div>
 </div>
 
 <div id="nowPlayingScreen" class="now-playing-screen hidden" data-view="artwork" aria-label="Now playing">
@@ -9948,6 +10018,102 @@ initDB().then(() => {
   document.querySelectorAll('.mobile-nav-btn[data-mobile-view]').forEach(button=>button.classList.toggle('active',button.dataset.mobileView===active));
   return result;
  };
+})();
+</script>
+
+<script>
+(function(){
+ 'use strict';
+ const mq=window.matchMedia('(max-width:680px)');
+ const menu=document.getElementById('mobilePlayerMenu');
+ const grid=document.getElementById('mobilePlayerMenuGrid');
+ const trigger=document.getElementById('mobilePlayerMore');
+ const right=document.querySelector('.pb-right');
+ const anchors=[];
+ let installed=false;
+
+ function addOption(node,label,wide=false){
+  if(!node)return;
+  const marker=document.createComment('mobile-player-control-home');
+  node.before(marker);
+  anchors.push({node,marker});
+  const wrap=document.createElement('div');
+  wrap.className='mobile-player-option'+(wide?' mobile-option-wide':'');
+  const caption=document.createElement('span');
+  caption.textContent=label;
+  wrap.appendChild(caption);
+  wrap.appendChild(node);
+  if(label==='Sleep timer'){
+   const status=document.getElementById('sleepTimerLabel');
+   if(status){status.classList.add('sleep-status');wrap.appendChild(status);}
+  }
+  grid.appendChild(wrap);
+ }
+
+ function setupMobileMenu(){
+  if(installed||!mq.matches)return;
+  installed=true;
+  const pb=document.querySelector('.player-bar');
+  const pbFav=document.getElementById('pbFav');
+  addOption(document.getElementById('btnShuffle'),'Shuffle');
+  addOption(document.getElementById('btnRepeat'),'Repeat');
+  addOption(pbFav,'Favorite current track');
+  addOption(document.getElementById('ytToggleBtn'),'Video window');
+  const rate=document.getElementById('playbackRateSelect');
+  addOption(rate?.parentElement,'Playback speed');
+  addOption(document.getElementById('sleepTimerBtn'),'Sleep timer');
+  addOption(document.querySelector('.pb-right .vol-container'),'Volume',true);
+  if(!window.YT_AVAILABLE){
+   const yt=document.getElementById('ytToggleBtn');
+   if(yt){yt.disabled=true;yt.title='Video playback requires an online build.';}
+  }
+ }
+
+ function restoreControls(){
+  if(!installed)return;
+  for(const {node,marker} of anchors){
+   if(marker.parentNode){marker.parentNode.insertBefore(node,marker.nextSibling);marker.remove();}
+  }
+  anchors.length=0;
+  grid.replaceChildren();
+  installed=false;
+ }
+
+ window.toggleMobilePlayerMenu=function(force){
+  if(!mq.matches||!menu||!trigger)return;
+  const open=typeof force==='boolean'?force:menu.hidden;
+  menu.hidden=!open;
+  trigger.setAttribute('aria-expanded',String(open));
+ };
+
+ document.addEventListener('pointerdown',event=>{
+  if(!mq.matches||menu.hidden)return;
+  const target=event.target;
+  if(target instanceof Element&&!target.closest('#mobilePlayerMenu,#mobilePlayerMore'))window.toggleMobilePlayerMenu(false);
+ });
+ document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!menu.hidden)window.toggleMobilePlayerMenu(false);
+ });
+
+ const originalToggle=window.toggleNowPlaying;
+ window.toggleNowPlaying=function(force){
+  if(mq.matches)return;
+  return originalToggle?.(force);
+ };
+
+ function apply(){
+  if(mq.matches){
+   setupMobileMenu();
+   const screen=document.getElementById('nowPlayingScreen');
+   if(screen&&!screen.classList.contains('hidden'))originalToggle?.(false);
+  }else{
+   window.toggleMobilePlayerMenu(false);
+   restoreControls();
+  }
+ }
+ apply();
+ if(mq.addEventListener)mq.addEventListener('change',apply);
+ else mq.addListener(apply);
 })();
 </script>
 </body>
