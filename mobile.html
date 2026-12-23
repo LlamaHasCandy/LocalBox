@@ -1717,6 +1717,512 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
   }
 }
 
+
+/* PSD-calibrated mobile Now Playing redesign (1080 x 1920 source canvas).
+   X coordinates scale with viewport width; Y coordinates scale with viewport height.
+   This reproduces the 9:16 iPhone SE composition and adapts to taller phones. */
+@media (max-width: 480px) and (orientation: portrait) {
+  #nowPlayingScreen:not(.hidden) {
+    display: block !important;
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    border: 0 !important;
+    border-radius: 0 !important;
+    z-index: 1500 !important;
+    background:
+      radial-gradient(ellipse at 28% 8%, color-mix(in srgb, var(--dynamic-color) 25%, transparent), transparent 52%),
+      linear-gradient(164deg,
+        color-mix(in srgb, var(--bg-panel) 50%, var(--dynamic-color)) 0%,
+        color-mix(in srgb, var(--bg-panel) 82%, #3b101d) 43%,
+        color-mix(in srgb, var(--bg-base) 88%, #171126) 100%);
+    background-attachment: scroll;
+    scrollbar-width: none;
+  }
+
+  #nowPlayingScreen::-webkit-scrollbar { display: none; }
+  #nowPlayingScreen.hidden { display: none !important; }
+
+  #nowPlayingScreen .now-playing-stage,
+  #nowPlayingScreen .now-playing-art-panel,
+  #nowPlayingScreen .now-playing-info,
+  #nowPlayingScreen #npPlayerDock,
+  #nowPlayingScreen #npPlayerDock .player-bar,
+  #nowPlayingScreen #npPlayerDock .pb-left,
+  #nowPlayingScreen #npPlayerDock .pb-center,
+  #nowPlayingScreen #npPlayerDock .pb-right,
+  #nowPlayingScreen #npPlayerDock .pb-controls,
+  #nowPlayingScreen #npPlayerDock .timeline,
+  #nowPlayingScreen #npViewTools {
+    display: contents !important;
+  }
+
+  #nowPlayingScreen #npBackdropArt,
+  #nowPlayingScreen #npPlayerDock #pbArt,
+  #nowPlayingScreen #npPlayerDock .pb-left .track-info,
+  #nowPlayingScreen #nowPlayingQueueResize,
+  #nowPlayingScreen #npViewTools .np-view-button[data-np-target="lyrics"],
+  #nowPlayingScreen #npViewTools .np-view-separator,
+  #nowPlayingScreen #phase4MediaFullscreen {
+    display: none !important;
+  }
+
+  /* Header controls: PSD bounds x=85 / 928, y=101 / 88. */
+  #nowPlayingScreen .now-playing-close {
+    position: absolute !important;
+    left: 7.9vw !important;
+    top: 5.25vh !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    display: grid !important;
+    place-items: center;
+    width: 7vw !important;
+    height: 6vw !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    color: var(--text-main) !important;
+    background: transparent !important;
+    z-index: 8;
+  }
+
+  #nowPlayingScreen .now-playing-close svg {
+    width: 6.2vw !important;
+    height: 6.2vw !important;
+  }
+
+  #nowPlayingScreen #npPlayerDock #pbFav {
+    position: absolute !important;
+    left: auto !important;
+    right: 7.2vw !important;
+    top: 4.6vh !important;
+    display: grid !important;
+    place-items: center;
+    width: 7vw !important;
+    height: 7vw !important;
+    min-width: 7vw !important;
+    min-height: 7vw !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    color: var(--accent) !important;
+    background: transparent !important;
+    z-index: 8;
+  }
+
+  #nowPlayingScreen #npPlayerDock #pbFav svg {
+    width: 6.2vw !important;
+    height: 6.2vw !important;
+  }
+
+  /* Artwork: PSD bounds x=152, y=214, width=776 (71.85% of canvas). */
+  #nowPlayingScreen #nowPlayingArt {
+    position: absolute !important;
+    left: 50% !important;
+    top: 11.15vh !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translateX(-50%) !important;
+    width: min(71.85vw, 40.42vh) !important;
+    height: min(71.85vw, 40.42vh) !important;
+    max-width: none !important;
+    max-height: none !important;
+    aspect-ratio: 1 / 1 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    border: 0 !important;
+    border-radius: 8.7vw !important;
+    box-shadow: 0 9px 25px rgba(0,0,0,.2) !important;
+    background-color: var(--bg-elevated);
+  }
+
+  #nowPlayingScreen #nowPlayingArt img {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+  }
+
+  /* Title and artist keep separate baselines to match the source composition. */
+  #nowPlayingScreen #nowPlayingTitle {
+    position: absolute !important;
+    left: 18vw !important;
+    top: 53.9vh !important;
+    width: 64vw !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    color: var(--text-main) !important;
+    font-size: clamp(18px, 5.5vw, 24px) !important;
+    font-weight: 760 !important;
+    line-height: 1.15 !important;
+    letter-spacing: -.035em;
+    text-align: center !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  #nowPlayingScreen #nowPlayingArtist {
+    position: absolute !important;
+    left: 23vw !important;
+    top: 58.4vh !important;
+    width: 54vw !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    color: var(--text-sub) !important;
+    font-size: clamp(10px, 2.9vw, 13px) !important;
+    font-weight: 500 !important;
+    line-height: 1.2 !important;
+    text-align: center !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  #nowPlayingScreen #nowPlayingArtist a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+
+  /* Ellipsis and queue button share the track-title row. */
+  #nowPlayingScreen #npPlayerDock #mobilePlayerMore {
+    position: absolute !important;
+    left: 8.7vw !important;
+    right: auto !important;
+    top: 55.7vh !important;
+    display: grid !important;
+    place-items: center;
+    width: 8vw !important;
+    height: 8vw !important;
+    min-width: 8vw !important;
+    min-height: 8vw !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    color: var(--text-main) !important;
+    background: transparent !important;
+    z-index: 6;
+  }
+
+  #nowPlayingScreen #npPlayerDock #mobilePlayerMore svg {
+    width: 6.3vw !important;
+    height: 6.3vw !important;
+  }
+
+  #nowPlayingScreen #npQueueToggle {
+    position: absolute !important;
+    left: auto !important;
+    right: 8.2vw !important;
+    top: 55.7vh !important;
+    display: grid !important;
+    place-items: center;
+    width: 8vw !important;
+    height: 8vw !important;
+    min-width: 8vw !important;
+    min-height: 8vw !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    color: var(--text-main) !important;
+    background: transparent !important;
+    z-index: 6;
+  }
+
+  #nowPlayingScreen #npQueueToggle svg {
+    width: 6.2vw !important;
+    height: 6.2vw !important;
+  }
+
+  #nowPlayingScreen #npQueueToggle.active {
+    color: var(--accent) !important;
+    background: transparent !important;
+  }
+
+  /* Progress: PSD track x=169..911 and y=1182. */
+  #nowPlayingScreen #npPlayerDock .timeline {
+    display: contents !important;
+  }
+
+  #nowPlayingScreen #npPlayerDock #timeCurrent {
+    display: none !important;
+  }
+
+  #nowPlayingScreen #npPlayerDock #progressSlider {
+    position: absolute !important;
+    left: 15.65vw !important;
+    top: 61.55vh !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 68.7vw !important;
+    height: 4px !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    accent-color: var(--text-main);
+    background: transparent;
+    z-index: 4;
+  }
+
+  #nowPlayingScreen #npPlayerDock #timeTotal {
+    position: absolute !important;
+    left: auto !important;
+    right: 8.3vw !important;
+    top: 60.9vh !important;
+    display: block !important;
+    min-width: 0 !important;
+    width: auto !important;
+    margin: 0 !important;
+    color: var(--text-sub) !important;
+    font-size: 2.5vw !important;
+    font-weight: 500 !important;
+    line-height: 1 !important;
+    text-align: right !important;
+    white-space: nowrap !important;
+  }
+
+  /* Shuffle, previous, play/pause, next, repeat. */
+  #nowPlayingScreen #npPlayerDock .pb-controls {
+    display: contents !important;
+  }
+
+  #nowPlayingScreen #npPlayerDock .pb-controls > button {
+    position: absolute !important;
+    top: 71.6vh !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    display: grid !important;
+    place-items: center;
+    width: 8vw !important;
+    height: 8vw !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    color: var(--text-main) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  #nowPlayingScreen #npPlayerDock #btnShuffle { left: 14.5vw !important; }
+  #nowPlayingScreen #npPlayerDock .pb-controls > button:nth-child(2) { left: 35.3vw !important; }
+  #nowPlayingScreen #npPlayerDock #btnPlay {
+    left: 50.3vw !important;
+    width: 17.2vw !important;
+    height: 17.2vw !important;
+    min-width: 17.2vw !important;
+    min-height: 17.2vw !important;
+    color: var(--bg-panel) !important;
+    background: var(--text-main) !important;
+  }
+  #nowPlayingScreen #npPlayerDock #btnPlay svg {
+    width: 8.2vw !important;
+    height: 8.2vw !important;
+  }
+  #nowPlayingScreen #npPlayerDock .pb-controls > button:nth-child(4) { left: 65.3vw !important; }
+  #nowPlayingScreen #npPlayerDock #btnRepeat { left: 85.4vw !important; }
+
+  #nowPlayingScreen #npPlayerDock .pb-controls > button:nth-child(2) svg,
+  #nowPlayingScreen #npPlayerDock .pb-controls > button:nth-child(4) svg {
+    width: 8vw !important;
+    height: 10vw !important;
+  }
+
+  #nowPlayingScreen #npPlayerDock #btnShuffle svg,
+  #nowPlayingScreen #npPlayerDock #btnRepeat svg {
+    width: 7.4vw !important;
+    height: 7.4vw !important;
+  }
+
+  #nowPlayingScreen #npPlayerDock .pb-controls button.active {
+    color: var(--accent) !important;
+  }
+
+  /* Lyrics card: PSD x=78, y=1532, w=912, h=488, extending past the bottom. */
+  #nowPlayingScreen #nowPlayingLyricsPanel {
+    position: absolute !important;
+    left: 7.22vw !important;
+    top: 79.8vh !important;
+    right: auto !important;
+    bottom: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 84.45vw !important;
+    height: 25.42vh !important;
+    max-width: none !important;
+    max-height: none !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 2.9vh 6.75vw 2vh !important;
+    gap: 1.3vh !important;
+    overflow: hidden !important;
+    border: 0 !important;
+    border-radius: 8.5vw 8.5vw 0 0 !important;
+    color: var(--text-main) !important;
+    background: linear-gradient(108deg,
+      color-mix(in srgb, var(--dynamic-color) 40%, #53121d) 0%,
+      color-mix(in srgb, var(--dynamic-color) 20%, #35152c) 56%,
+      color-mix(in srgb, var(--dynamic-color) 13%, #211b43) 100%) !important;
+    box-shadow: 0 -4px 20px rgba(0,0,0,.12) !important;
+    z-index: 3;
+  }
+
+  #nowPlayingScreen #nowPlayingLyricsPanel .np-lyrics-label {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: var(--text-main) !important;
+    font-size: 4.4vw !important;
+    font-weight: 700 !important;
+    letter-spacing: 0 !important;
+    line-height: 1.2 !important;
+  }
+
+  #nowPlayingScreen #nowPlayingLyricsPanel .np-lyrics-label button {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+    min-height: 28px;
+    margin: 0 !important;
+    padding: 5px 9px !important;
+    border: 1px solid rgba(255,255,255,.12) !important;
+    border-radius: 9px !important;
+    color: var(--text-main) !important;
+    background: rgba(12,10,22,.24) !important;
+    font-size: 2.7vw !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  #nowPlayingScreen #nowPlayingLyricsContent {
+    display: block !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: .3vh 0 1vh !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    color: var(--text-main) !important;
+    text-align: left !important;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+
+  #nowPlayingScreen #nowPlayingLyricsContent .lyrics-line,
+  #nowPlayingScreen #nowPlayingLyricsContent .lyrics-plain-line {
+    margin: 0 !important;
+    padding: .25vh 0 !important;
+    color: rgba(255,255,255,.84) !important;
+    font-size: clamp(13px, 3.75vw, 16px) !important;
+    font-weight: 650 !important;
+    line-height: 1.23 !important;
+    text-align: left !important;
+    transform: none !important;
+    white-space: normal !important;
+  }
+
+  #nowPlayingScreen #nowPlayingLyricsContent .lyrics-line.active {
+    color: #fff !important;
+    font-size: clamp(14px, 3.9vw, 17px) !important;
+    text-shadow: 0 1px 12px color-mix(in srgb, var(--dynamic-color) 28%, transparent);
+  }
+
+  #nowPlayingScreen #nowPlayingLyricsContent .lyrics-empty {
+    padding: .7vh 0 !important;
+    color: rgba(255,255,255,.78) !important;
+    font-size: 3.5vw !important;
+    text-align: left !important;
+  }
+
+  /* Queue is an in-app panel, never browser fullscreen. */
+  #nowPlayingScreen .now-playing-queue-panel { display: none !important; }
+
+  #nowPlayingScreen.np-queue-open .now-playing-queue-panel {
+    position: absolute !important;
+    inset: 12vh 6vw 5vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 15px !important;
+    overflow: auto !important;
+    border: 1px solid var(--divider) !important;
+    border-radius: 18px !important;
+    color: var(--text-main) !important;
+    background: var(--bg-panel) !important;
+    box-shadow: 0 16px 46px rgba(0,0,0,.36);
+    z-index: 10;
+  }
+
+  #nowPlayingScreen.np-queue-open #nowPlayingArt,
+  #nowPlayingScreen.np-queue-open #nowPlayingTitle,
+  #nowPlayingScreen.np-queue-open #nowPlayingArtist,
+  #nowPlayingScreen.np-queue-open #nowPlayingLyricsPanel,
+  #nowPlayingScreen.np-queue-open #mobilePlayerMore,
+  #nowPlayingScreen.np-queue-open #pbFav,
+  #nowPlayingScreen.np-queue-open #npPlayerDock .pb-controls > button,
+  #nowPlayingScreen.np-queue-open #npPlayerDock #progressSlider,
+  #nowPlayingScreen.np-queue-open #npPlayerDock #timeTotal {
+    display: none !important;
+  }
+
+  #nowPlayingScreen.np-queue-open #npQueueToggle {
+    position: absolute !important;
+    top: 5vh !important;
+    right: 7vw !important;
+    left: auto !important;
+    z-index: 12 !important;
+    color: var(--accent) !important;
+  }
+
+  #nowPlayingScreen #mobilePlayerMenu {
+    position: fixed !important;
+    right: 10px !important;
+    bottom: calc(12px + env(safe-area-inset-bottom)) !important;
+    z-index: 1600 !important;
+    max-height: min(62dvh, 440px) !important;
+  }
+
+  body:has(#nowPlayingScreen:not(.hidden)) .mobile-bottom-nav {
+    display: none !important;
+  }
+}
+
 </style>
 </head>
 <body data-mode="local">
