@@ -1598,9 +1598,9 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
     <div class="mobile-library-menu-section">
         <span class="mobile-library-menu-label">Your library</span>
         <div class="mobile-library-shortcuts">
-            <button type="button" onclick="mobileLibraryAction('favorites')">♥ Favorites</button>
-            <button type="button" onclick="mobileLibraryAction('history')">◷ History</button>
-            <button type="button" onclick="mobileLibraryAction('account')">♙ Account</button>
+            <button type="button" data-mobile-library-view="favorites" onclick="mobileLibraryAction('favorites')">♥ Favorites</button>
+            <button type="button" data-mobile-library-view="history" onclick="mobileLibraryAction('history')">◷ History</button>
+            <button type="button" data-mobile-library-view="account" onclick="mobileLibraryAction('account')">♙ Account</button>
         </div>
     </div>
     <div class="mobile-library-menu-section">
@@ -10237,6 +10237,10 @@ window.__LBM_MOBILE_CONTEXT = {
    if(selected)button.setAttribute('aria-current','page');
    else button.removeAttribute('aria-current');
   });
+  document.querySelectorAll('[data-mobile-library-view]').forEach(button=>{
+   if(button.dataset.mobileLibraryView===view)button.setAttribute('aria-current','page');
+   else button.removeAttribute('aria-current');
+  });
  }
  window.updateMobileNavState=updateMobileNavState;
 
@@ -10359,7 +10363,12 @@ window.__LBM_MOBILE_CONTEXT = {
    playerTrigger?.setAttribute('aria-expanded','false');
    const target=playerMenuReturnFocus;
    playerMenuReturnFocus=null;
-   if(restoreFocus)requestAnimationFrame(()=>{if(target?.isConnected)target.focus({preventScroll:true});else playerTrigger?.focus({preventScroll:true});});
+   if(restoreFocus)requestAnimationFrame(()=>{
+    const visible=node=>node?.isConnected&&node.getClientRects().length>0;
+    if(visible(target))target.focus({preventScroll:true});
+    else if(visible(playerTrigger))playerTrigger.focus({preventScroll:true});
+    else document.getElementById('pbPlay')?.focus({preventScroll:true});
+   });
   }
   window.toggleMobilePlayerMenu=function(force,restoreFocus=true){
    if(!menu||!playerTrigger)return;
@@ -10381,7 +10390,12 @@ window.__LBM_MOBILE_CONTEXT = {
    libraryTrigger?.setAttribute('aria-expanded','false');
    const target=libraryMenuReturnFocus;
    libraryMenuReturnFocus=null;
-   if(restoreFocus)requestAnimationFrame(()=>{if(target?.isConnected)target.focus({preventScroll:true});else libraryTrigger?.focus({preventScroll:true});});
+   if(restoreFocus)requestAnimationFrame(()=>{
+    const visible=node=>node?.isConnected&&node.getClientRects().length>0;
+    if(visible(target))target.focus({preventScroll:true});
+    else if(visible(libraryTrigger))libraryTrigger.focus({preventScroll:true});
+    else document.querySelector('.sidebar-top [data-view="home"]')?.focus({preventScroll:true});
+   });
   }
   window.toggleMobileLibraryMenu=function(force,restoreFocus=true){
    if(!libraryMenu||!libraryTrigger)return;
