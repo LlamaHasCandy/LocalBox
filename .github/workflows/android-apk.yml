@@ -35,12 +35,53 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
       - name: Stage LocalBox offline build
         run: |
           mkdir -p mobile/app/src/main/assets
           cp mobile.html mobile/app/src/main/assets/index.html
+
+      - name: Validate mobile HTML JavaScript
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess
+          import tempfile
+
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.in_inline_script = False
+                  self.current = []
+                  self.scripts = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script" and not dict(attrs).get("src"):
+                      self.in_inline_script = True
+                      self.current = []
+              def handle_endtag(self, tag):
+                  if tag == "script" and self.in_inline_script:
+                      self.scripts.append("\\n".join(self.current))
+                      self.in_inline_script = False
+              def handle_data(self, data):
+                  if self.in_inline_script:
+                      self.current.append(data)
+
+          parser = Scripts()
+          parser.feed(Path("mobile.html").read_text(encoding="utf-8"))
+          if not parser.scripts:
+              raise SystemExit("No inline JavaScript found in mobile.html")
+          for index, source in enumerate(parser.scripts, 1):
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as script:
+                  script.write(source)
+                  script.flush()
+                  subprocess.run(["node", "--check", script.name], check=True)
+              print(f"Inline script {index}: syntax OK")
+          PY
 
       - name: Build debug APK
         working-directory: mobile
