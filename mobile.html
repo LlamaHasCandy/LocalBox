@@ -10494,9 +10494,9 @@ window.__LBM_MOBILE_CONTEXT = {
   function apply(){
    if(mq.matches)setupMobilePlayerMenu();
    else{
-    // Closing must work after leaving the mobile breakpoint too.
-    closePlayerMenu(false);
-    closeLibraryMenu(false);
+    // Close the phone-only menus and restore focus to a visible desktop control.
+    closePlayerMenu(true);
+    closeLibraryMenu(true);
     restorePlayerControls();
    }
   }
