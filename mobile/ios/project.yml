@@ -1,0 +1,28 @@
+name: LocalBoxMobile
+options:
+  bundleIdPrefix: com.llamahascandy
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+targets:
+  LocalBoxMobile:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+        excludes:
+          - Info.plist
+    resources:
+      - path: ../../mobile.html
+        name: mobile.html
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.llamahascandy.localboxmobile
+        INFOPLIST_FILE: Sources/Info.plist
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_PREVIEWS: NO
