@@ -9884,6 +9884,7 @@ initDB().then(() => {
 (function(){
  'use strict';
  const mq=window.matchMedia('(max-width:680px)');
+ let mobileArtistObserver=null;
  const make=(tag,cls)=>{const node=document.createElement(tag);node.className=cls;return node;};
  function renderMobileHome(){
   if(!mq.matches)return;
@@ -9915,12 +9916,25 @@ initDB().then(() => {
     const card=make('button','mobile-artist-card');card.type='button';
     const art=make('span','mobile-artist-art');
     const avatar=typeof artistAvatarFallback==='function'?artistAvatarFallback(entry.name):document.createElement('span');
-    art.appendChild(avatar);if(typeof updateArtistAvatar==='function')void updateArtistAvatar(avatar,entry.key,entry.name);
+    art.appendChild(avatar);card.dataset.mobileArtistKey=entry.key;
     const title=document.createElement('strong');title.textContent=entry.name;
     const meta=document.createElement('small');meta.textContent=entry.songIds.length+' tracks';
     card.append(art,title,meta);card.onclick=()=>window.nav('artist',entry.key);grid.appendChild(card);
    });
    artistsRoot.appendChild(grid);
+   if(mobileArtistObserver)mobileArtistObserver.disconnect();
+   if(typeof IntersectionObserver==='function'){
+    mobileArtistObserver=new IntersectionObserver(items=>items.forEach(item=>{
+     if(!item.isIntersecting)return;
+     mobileArtistObserver.unobserve(item.target);
+     const key=item.target.dataset.mobileArtistKey,entry=getArtistIndex().get(key);
+     const avatar=item.target.querySelector('.mobile-artist-art');
+     if(entry&&avatar){if(typeof lookupArtistPhoto==='function')void lookupArtistPhoto(key,false);if(typeof updateArtistAvatar==='function')void updateArtistAvatar(avatar,key,entry.name);}
+    }),{root:document.getElementById('mainScroll'),rootMargin:'240px'});
+    grid.querySelectorAll('[data-mobile-artist-key]').forEach(card=>mobileArtistObserver.observe(card));
+   }else{
+    grid.querySelectorAll('[data-mobile-artist-key]').forEach(card=>{const key=card.dataset.mobileArtistKey,entry=getArtistIndex().get(key),avatar=card.querySelector('.mobile-artist-art');if(entry&&avatar){if(typeof lookupArtistPhoto==='function')void lookupArtistPhoto(key,false);if(typeof updateArtistAvatar==='function')void updateArtistAvatar(avatar,key,entry.name);}});
+   }
   }
   const empty=document.getElementById('mobileEmptyPlaylists');
   if(empty)empty.hidden=Object.keys(STATE.playlists||{}).length>0||STATE.smartPlaylists.length>0;
@@ -9932,7 +9946,6 @@ initDB().then(() => {
   const result=navOriginal(view,filter);
   const active=['artist','album','artists'].includes(view)?'artists':['playlist','smart','all-songs','home','favorites','history','account'].includes(view)?'home':view;
   document.querySelectorAll('.mobile-nav-btn[data-mobile-view]').forEach(button=>button.classList.toggle('active',button.dataset.mobileView===active));
-  if(view==='home')renderMobileHome();
   return result;
  };
 })();
