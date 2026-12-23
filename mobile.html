@@ -1005,6 +1005,7 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
  .mobile-player-option>span{font-size:11px;color:var(--text-sub);line-height:1.1}
  .mobile-player-option>.icon-btn{width:40px;min-width:40px;height:40px;min-height:40px;padding:10px;border-radius:10px;background:var(--bg-hover)}
  .mobile-player-option>.icon-btn svg{width:20px;height:20px}
+ .mobile-player-option #btnShuffle,.mobile-player-option #btnRepeat,.mobile-player-option #pbFav,.mobile-player-option #ytToggleBtn{display:flex!important;visibility:visible!important}
  .mobile-player-option>label{display:flex;align-items:center;width:100%;min-width:0}
  .mobile-player-option select{width:100%!important;min-width:0;height:38px;font-size:13px!important;padding:5px 8px!important}
  .mobile-player-option .vol-container{display:flex!important;width:100%!important;min-width:0;gap:8px}
@@ -10063,7 +10064,7 @@ initDB().then(() => {
   addOption(rate?.parentElement,'Playback speed');
   addOption(document.getElementById('sleepTimerBtn'),'Sleep timer');
   addOption(document.querySelector('.pb-right .vol-container'),'Volume',true);
-  if(!window.YT_AVAILABLE){
+  if(typeof YT_AVAILABLE==='undefined'||!YT_AVAILABLE){
    const yt=document.getElementById('ytToggleBtn');
    if(yt){yt.disabled=true;yt.title='Video playback requires an online build.';}
   }
