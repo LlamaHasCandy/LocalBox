@@ -966,103 +966,65 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
 
 
 .mobile-player-more{display:none!important}
-/* Mobile control sizing: reserve real hit targets instead of shrinking icon clusters. */
-@media(max-width:680px){
- .topbar>div[style="flex:1"]{display:none!important}
- .topbar>.search-box{flex:1 1 0;min-width:0}
- .topbar .icon-btn,#compactPanelToggle{width:42px;min-width:42px;height:42px;min-height:42px;flex:0 0 42px;padding:10px}
- .topbar .icon-btn svg,.topbar .lb-player-svg{width:20px;height:20px;min-width:20px;flex:0 0 20px}
- .icon-btn svg,.lb-player-svg{flex:0 0 20px;min-width:20px}
- .mobile-bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));column-gap:4px;padding-left:8px;padding-right:8px}
- .mobile-bottom-nav .mobile-nav-btn{width:100%;min-width:0;height:48px;min-height:48px;align-self:center;justify-self:stretch;flex:0 0 auto}
- .mobile-bottom-nav .mobile-nav-btn svg{display:block;width:23px;height:23px;min-width:23px;min-height:23px;flex:0 0 23px}
- .mobile-bottom-nav .mobile-nav-add{margin:0 3px;width:auto;font-size:30px}
- .player-bar{height:84px;min-height:84px;padding:5px 8px 14px;gap:4px}
- .pb-left{width:auto;flex:0 1 36%;min-width:0;gap:6px}
- .pb-left .track-art{width:38px!important;height:38px!important;flex:0 0 38px}
- .pb-left .track-info{display:flex!important;min-width:0;max-width:100%}
- .pb-left .track-title,.pb-left .track-artist{font-size:11px!important;line-height:1.25;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .pb-center{width:auto;flex:1 1 0;min-width:0;padding:0 2px}
- .pb-controls{display:grid;grid-template-columns:repeat(3,34px);gap:5px;justify-content:center;align-items:center;width:auto;min-width:0}
- .pb-controls .icon-btn{width:34px;min-width:34px;height:36px;min-height:36px;flex:0 0 34px;padding:7px}
- .pb-controls .play-btn{width:36px;min-width:36px;height:36px;min-height:36px;flex:0 0 36px}
- #btnShuffle,#btnRepeat{display:none!important}
- .pb-center .timeline{left:8px;right:8px;bottom:2px;gap:5px;min-width:0}
- .pb-center .timeline span{flex:0 0 auto;min-width:25px;text-align:center}
- #progressSlider{min-width:0;flex:1 1 auto}
- .pb-right{width:auto;flex:0 0 42px;min-width:42px;gap:0}
- .pb-right>button[onclick="toggleNowPlaying()"]{display:none!important}
- #phase4MediaFullscreen{display:none!important}
- #localVideo::-webkit-media-controls-fullscreen-button{display:none!important}
- #mobilePlayerMore{display:flex!important;width:42px;min-width:42px;height:42px;min-height:42px;flex:0 0 42px;padding:10px}
- #mobilePlayerMore svg{width:20px;height:20px}
- #nowPlayingScreen{display:none!important}
- .mobile-player-menu[hidden]{display:none!important}
- .mobile-player-menu{position:fixed;z-index:140;right:10px;bottom:calc(62px + env(safe-area-inset-bottom) + 84px + 9px);width:min(300px,calc(100vw - 20px));max-height:min(56dvh,430px);overflow:auto;padding:12px;border:1px solid var(--divider);border-radius:17px;background:var(--bg-panel);color:var(--text-main);box-shadow:0 16px 42px rgba(0,0,0,.48);overscroll-behavior:contain}
- .mobile-player-menu-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 9px;border-bottom:1px solid var(--divider);margin-bottom:10px}
- .mobile-player-menu-header strong{font-size:14px}
- .mobile-player-menu-header .icon-btn{width:36px;min-width:36px;height:36px;min-height:36px;font-size:22px}
- .mobile-player-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .mobile-player-option{min-width:0;min-height:64px;padding:8px;border:1px solid var(--divider);border-radius:12px;background:var(--bg-elevated);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:7px}
- .mobile-player-option>span{font-size:11px;color:var(--text-sub);line-height:1.1}
- .mobile-player-option>.icon-btn{width:40px;min-width:40px;height:40px;min-height:40px;padding:10px;border-radius:10px;background:var(--bg-hover)}
- .mobile-player-option>.icon-btn svg{width:20px;height:20px}
- .mobile-player-option #btnShuffle,.mobile-player-option #btnRepeat,.mobile-player-option #pbFav,.mobile-player-option #ytToggleBtn{display:flex!important;visibility:visible!important}
- .mobile-player-option>label{display:flex;align-items:center;width:100%;min-width:0}
- .mobile-player-option select{width:100%!important;min-width:0;height:38px;font-size:13px!important;padding:5px 8px!important}
- .mobile-player-option .vol-container{display:flex!important;width:100%!important;min-width:0;gap:8px}
- .mobile-player-option .vol-container input{min-width:0;flex:1}
- .mobile-player-option.mobile-option-wide{grid-column:1/-1}
- .mobile-player-option .sleep-status{font-size:10px;color:var(--accent);line-height:1.2}
- .now-playing-screen,.now-playing-screen:fullscreen{display:none!important}
- .now-playing-screen .player-bar{display:none!important}
- .track-actions{flex-shrink:0;gap:2px}
- .track-actions .icon-btn{width:36px;min-width:36px;height:36px;min-height:36px;padding:8px;flex:0 0 36px}
- .playlist-hero-actions button,.library-import-actions .nav-btn{flex:0 0 auto}
-}
-@media(max-width:380px){
- .pb-left{flex-basis:33%}
- .pb-left .track-art{width:34px!important;height:34px!important;flex-basis:34px}
- .pb-center .pb-controls{grid-template-columns:repeat(3,31px);gap:3px}
- .pb-controls .icon-btn{width:31px;min-width:31px;flex-basis:31px}
- .pb-controls .play-btn{width:34px;min-width:34px;flex-basis:34px;height:34px;min-height:34px}
- .pb-right{flex-basis:38px;min-width:38px}
- #mobilePlayerMore{width:38px;min-width:38px;flex-basis:38px;height:38px;min-height:38px;padding:9px}
-}
 
- 
-/* December 23 mobile mockup: shortcut rail, artwork shelves, compact now-playing. */
+/* LocalBox Mobile stabilization layer.
+   Existing Winter-Beta responsive rules remain the desktop foundation.
+   This is the single final phone-specific layout layer. */
 @media(max-width:680px){
- body{padding-bottom:calc(136px + env(safe-area-inset-bottom))}
- body:has(#libraryView:not(.hidden)) .page-header{display:none!important}
+ :root{--lbm-mobile-player-height:82px;--lbm-mobile-nav-height:62px}
+ body{min-width:0;height:100vh;height:100dvh;padding:0 0 calc(var(--lbm-mobile-player-height) + var(--lbm-mobile-nav-height) + env(safe-area-inset-bottom));overflow:hidden}
+ .app-layout{width:100%;height:100%;min-height:0;gap:0}
+ .sidebar{display:none!important}
+ .main-view{width:100%;min-width:0;min-height:0;margin:0!important;border-radius:0}
+ .topbar{position:absolute;top:0;left:0;right:0;height:calc(104px + env(safe-area-inset-top));padding:calc(9px + env(safe-area-inset-top)) 13px 8px;display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:8px;z-index:20}
+ .mobile-brand{display:flex;align-items:center;gap:9px;width:100%;height:28px;font-size:17px;font-weight:800}
+ .mobile-brand-mark{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;background:var(--bg-elevated);color:var(--accent);font-size:20px}
+ .topbar>div[style="flex:1"]{display:none!important}
+ .topbar>.search-box{flex:1 1 0;width:auto;min-width:0;height:40px;padding:0 12px;border-radius:12px;background:var(--bg-elevated)}
+ .search-box input{width:100%;min-width:0;font-size:14px}
+ .search-shortcut,#mediaImportProgress{display:none!important}
+ .topbar .icon-btn,#compactPanelToggle{width:42px;min-width:42px;height:42px;min-height:42px;flex:0 0 42px;padding:10px}
+ .topbar .icon-btn svg,#compactPanelToggle svg{width:20px;height:20px;min-width:20px}
+ .topbar>button[onclick="exportData()"],.topbar>button[onclick*="backupImport"]{display:none!important}
+ .content-scroll{min-height:0;padding:calc(116px + env(safe-area-inset-top)) 14px 22px;overscroll-behavior:contain}
+ .page-header{margin-bottom:16px;align-items:center}
+ .page-header h1{font-size:27px;line-height:1.12;letter-spacing:-.04em}
+ #libraryView{padding-top:4px!important}
  #libraryView>div:first-child{display:none!important}
  .mobile-quick-actions{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;margin:0 -14px 22px;padding:2px 14px 8px;scroll-snap-type:x mandatory;scrollbar-width:none}
- .mobile-quick-actions::-webkit-scrollbar{display:none}
- .mobile-quick-tile{flex:0 0 114px;width:114px;min-width:114px;height:110px;min-height:110px;padding:12px;border:1px solid var(--divider);border-radius:22px;background:var(--bg-elevated);color:var(--text-main);display:flex;align-items:center;justify-content:center;gap:8px;scroll-snap-align:start;text-align:center}
+ .mobile-quick-actions::-webkit-scrollbar,.mobile-horizontal-rail::-webkit-scrollbar,#libraryCardGrid::-webkit-scrollbar{display:none}
+ .mobile-quick-tile{display:flex;flex:0 0 114px;width:114px;min-width:114px;height:110px;min-height:110px;align-items:center;justify-content:center;padding:12px;border:1px solid var(--divider);border-radius:22px;background:var(--bg-elevated);color:var(--text-main);text-align:center;scroll-snap-align:start}
  .mobile-quick-icon{display:none}
  .mobile-quick-tile strong{font-size:16px;font-weight:750;line-height:1.2}
  .mobile-secondary-actions{display:none!important}
  .mobile-shelf-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 11px}
- .mobile-shelf-title-row h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.025em}
+ .mobile-shelf-title-row h2,.mobile-shelf-heading{margin:0;font-size:19px;font-weight:800;letter-spacing:-.025em}
  .mobile-see-all{flex:0 0 auto;padding:6px 2px;background:transparent;color:var(--text-sub);font-size:12px;font-weight:650}
  #mobileHomeAlbums,#mobileHomeArtists{display:block;margin:0 0 22px}
  .mobile-home-grid.mobile-horizontal-rail{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;margin:0 -14px;padding:0 14px 8px;scroll-snap-type:x mandatory;scrollbar-width:none}
- .mobile-horizontal-rail::-webkit-scrollbar{display:none}
- .mobile-album-card,.mobile-artist-card{flex:0 0 126px;width:126px;min-width:126px;padding:0;border:0;border-radius:0;background:transparent;display:flex;flex-direction:column;gap:7px;text-align:left;scroll-snap-align:start}
- .mobile-cover-art{width:126px;height:126px;aspect-ratio:1;border-radius:12px}
- .mobile-album-card strong,.mobile-artist-card strong{font-size:12px;font-weight:650}
- .mobile-album-card small,.mobile-artist-card small{font-size:11px;color:var(--text-sub)}
- .mobile-artist-art{width:126px;height:126px;aspect-ratio:1}
- .mobile-shelf-heading{display:block;margin:4px 0 10px;font-size:19px;font-weight:800}
- #libraryCardGrid{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;margin:0 -14px 22px;padding:0 14px 9px;scroll-snap-type:x mandatory;scrollbar-width:none}
- #libraryCardGrid::-webkit-scrollbar{display:none}
+ .mobile-album-card,.mobile-artist-card{display:flex;flex:0 0 126px;flex-direction:column;gap:7px;width:126px;min-width:126px;padding:0;border:0;border-radius:0;background:transparent;color:var(--text-main);text-align:left;scroll-snap-align:start}
+ .mobile-cover-art,.mobile-artist-art{display:grid;place-items:center;width:126px;height:126px;aspect-ratio:1;overflow:hidden;background:var(--bg-elevated)}
+ .mobile-cover-art{border-radius:12px}
+ .mobile-artist-art{border-radius:50%}
+ .mobile-cover-art img,.mobile-artist-art img{width:100%;height:100%;object-fit:cover}
+ .mobile-album-card strong,.mobile-artist-card strong{font-size:12px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .mobile-album-card small,.mobile-artist-card small{color:var(--text-sub);font-size:11px}
+ .mobile-shelf-heading{display:block;margin:4px 0 10px}
+ #libraryCardGrid{display:flex!important;flex-flow:row nowrap;align-items:flex-start;gap:0;overflow-x:auto;overflow-y:hidden;margin:0 -14px 22px;padding:0 14px 12px;scroll-snap-type:x mandatory;scrollbar-width:none}
  #libraryCardGrid>button.library-card{display:none!important}
- #libraryCardGrid>.library-card{display:block;flex:0 0 126px;width:126px;min-width:126px;padding:0;border:0;border-radius:0;background:transparent;scroll-snap-align:start}
- #libraryCardGrid .library-card-open{display:flex;flex-direction:column;align-items:stretch;gap:7px;width:100%;text-align:left}
- #libraryCardGrid .library-card-art{width:126px;height:126px;aspect-ratio:1;border-radius:12px;overflow:hidden}
- #libraryCardGrid .library-card-art img{width:100%;height:100%;object-fit:cover}
- #libraryCardGrid .library-card strong{font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- #libraryCardGrid .library-card small{font-size:11px;color:var(--text-sub)}
+ #libraryCardGrid>article.library-card{position:relative;display:flex!important;flex:0 0 126px;width:126px;min-width:126px;max-width:126px;margin:0 12px 0 0;padding:0;overflow:visible;border:0;border-radius:12px;background:transparent;scroll-snap-align:start}
+ #libraryCardGrid>article.library-card:last-child{margin-right:0}
+ #libraryCardGrid>article.library-card>.library-card-open{display:flex!important;flex:1 1 auto;flex-direction:column;align-items:stretch;gap:7px;width:100%;min-width:0;margin:0;padding:0;text-align:left}
+ #libraryCardGrid>article.library-card .library-card-art{display:flex;flex:0 0 126px;width:126px;min-width:126px;height:126px;margin:0;overflow:hidden;border-radius:12px;aspect-ratio:1}
+ #libraryCardGrid>article.library-card .library-card-art img{display:block;width:100%;height:100%;object-fit:cover}
+ #libraryCardGrid>article.library-card strong,#libraryCardGrid>article.library-card small{display:block;width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #libraryCardGrid>article.library-card strong{font-size:12px;font-weight:650}
+ #libraryCardGrid>article.library-card small{color:var(--text-sub);font-size:11px}
+ #libraryCardGrid>article.smart-playlist-card>.icon-btn{position:absolute;top:4px;right:4px;z-index:2;width:30px;min-width:30px;height:30px;min-height:30px;border-radius:50%;background:rgba(0,0,0,.58);color:#fff}
+ .mobile-empty-playlists{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;padding:12px;border:1px solid var(--divider);border-radius:13px;background:var(--bg-panel);color:var(--text-sub);font-size:12px}
+ .mobile-empty-playlists[hidden]{display:none!important}
+ .mobile-empty-playlist-actions{display:flex;flex-wrap:wrap;gap:7px;width:100%}
+ .mobile-empty-playlist-actions button{min-height:38px;padding:8px 11px;border-radius:10px;background:var(--bg-elevated);color:var(--text-main);font-size:12px;font-weight:650}
  .mobile-all-albums-view[hidden]{display:none!important}
  .mobile-albums-mode>:not(#mobileAllAlbumsView){display:none!important}
  .mobile-all-albums-view{display:block;padding:0 0 24px}
@@ -1070,1157 +1032,167 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
  .mobile-all-albums-heading h2{margin:0;font-size:25px;font-weight:800;letter-spacing:-.035em}
  .mobile-back-button{width:40px;height:40px;min-width:40px;border-radius:50%;background:var(--bg-elevated);color:var(--text-main);font-size:23px}
  .mobile-all-albums-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
- .mobile-all-albums-grid .mobile-album-card{width:100%;min-width:0;max-width:none;flex:auto}
+ .mobile-all-albums-grid .mobile-album-card{flex:auto;width:100%;min-width:0;max-width:none}
  .mobile-all-albums-grid .mobile-cover-art{width:100%;height:auto;aspect-ratio:1}
- .mobile-empty-playlists{font-size:13px;color:var(--text-sub);padding:10px 2px}
- .player-bar{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));height:72px;min-height:72px;padding:7px 10px 16px;border-radius:0;display:block;z-index:80;background:var(--bg-panel)}
- .pb-left{position:absolute;left:10px;right:48px;top:7px;width:auto;min-width:0;display:flex;align-items:center;gap:9px}
- .pb-left .track-art{width:42px!important;height:42px!important;flex:0 0 42px;border-radius:9px!important;overflow:hidden}
- .pb-left .track-info{display:flex!important;flex:1;min-width:0;flex-direction:column;gap:2px}
- .pb-left .track-title{font-size:13px!important;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .pb-left .track-artist{font-size:11px!important;color:var(--text-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #pbFav{display:none!important}
- .pb-center{position:absolute;left:10px;right:10px;bottom:4px;width:auto;height:10px;min-width:0;display:block}
- .pb-controls{display:none!important}
- .pb-center .timeline{position:absolute;left:0;right:0;bottom:0;width:100%;height:10px;display:flex;align-items:center;gap:7px}
- .pb-center .timeline #timeCurrent{display:none}
- .pb-center .timeline #timeTotal{display:block;flex:0 0 auto;font-size:9px;color:var(--text-sub)}
- #progressSlider{height:4px;min-width:0;flex:1;accent-color:var(--accent)}
- .pb-right{position:absolute;right:8px;top:8px;width:36px;min-width:36px;height:36px;display:flex;align-items:center;justify-content:center}
- .pb-right>*{display:none!important}
- .pb-right>button[onclick="toggleNowPlaying()"]{display:flex!important;width:36px;min-width:36px;height:36px;min-height:36px;align-items:center;justify-content:center;padding:8px;border-radius:50%;color:var(--text-main)}
- #phase4MediaFullscreen,#localVideo::-webkit-media-controls-fullscreen-button,#mobilePlayerMore{display:none!important}
- .now-playing-screen,.now-playing-screen:fullscreen{display:grid!important;position:fixed;inset:auto 0 0;width:100%;height:min(88dvh,780px);max-height:88dvh;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;gap:8px;padding:44px 12px calc(8px + env(safe-area-inset-bottom));border:1px solid var(--divider);border-bottom:0;border-radius:23px 23px 0 0;background:var(--bg-panel);color:var(--text-main);z-index:120;overflow:hidden;box-shadow:0 -16px 48px rgba(0,0,0,.34);backdrop-filter:blur(18px)}
- .now-playing-screen.hidden{display:none!important}
- .mobile-player-menu{bottom:12px;right:10px;z-index:140}
- .now-playing-close{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:44px;height:32px;display:grid;place-items:center;border-radius:18px;background:var(--bg-elevated);color:var(--text-main)}
- .now-playing-stage{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;margin:0;overflow:auto}
- .now-playing-art-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 4px;min-height:0}
- .now-playing-art{width:min(66vw,250px);height:auto;max-height:30vh;aspect-ratio:1;border-radius:13px}
- .now-playing-info{text-align:center;min-width:0;width:100%}
- .now-playing-info h2{font-size:20px;margin:0 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .now-playing-info p{font-size:13px;color:var(--text-sub);margin:0}
- .now-playing-lyrics-panel{display:none!important;min-height:0;overflow:hidden}
- .now-playing-screen[data-view="lyrics"] .now-playing-art-panel{display:none!important}
- .now-playing-screen[data-view="lyrics"] .now-playing-lyrics-panel{display:flex!important;flex:1 1 auto}
- .now-playing-screen .np-lyrics-content{padding:14px 0 20px;max-height:100%;overflow-y:auto}
- .now-playing-queue-panel{display:none!important;position:relative;inset:auto;width:100%;max-height:34vh;min-height:120px;overflow:auto;border-radius:14px}
- .now-playing-screen.np-queue-open .now-playing-stage{display:none}
- .now-playing-screen.np-queue-open .now-playing-queue-panel{display:block!important}
- .now-playing-screen.np-queue-open .np-queue-resizer{display:none!important}
- #npPlayerDock{width:100%;min-width:0;min-height:94px}
- #npPlayerDock .player-bar{position:relative;inset:auto;width:100%;height:auto;min-height:94px;padding:7px 5px 5px;display:flex;flex-wrap:wrap;gap:3px;border-radius:0;background:transparent;box-shadow:none}
- #npPlayerDock .pb-left{position:relative;inset:auto;width:auto;flex:0 0 30%;min-width:0;gap:6px}
- #npPlayerDock .pb-left .track-art{width:36px!important;height:36px!important;flex-basis:36px}
- #npPlayerDock .pb-left .track-info{display:flex!important}
- #npPlayerDock .pb-left .track-title{font-size:10px!important}
- #npPlayerDock .pb-left .track-artist{font-size:9px!important}
- #npPlayerDock .pb-center{position:relative;inset:auto;width:auto;flex:1 1 65%;height:auto;min-width:0}
- #npPlayerDock .pb-controls{display:grid!important;grid-template-columns:repeat(5,minmax(25px,1fr));justify-content:center;gap:4px}
- #npPlayerDock .pb-controls .icon-btn{width:32px;min-width:25px;height:36px;min-height:36px;padding:6px}
- #npPlayerDock .pb-controls .play-btn{width:36px;min-width:36px;height:36px;min-height:36px}
- #npPlayerDock .pb-center .timeline{position:static;height:13px;width:100%;gap:5px}
- #npPlayerDock .pb-center .timeline #timeCurrent,#npPlayerDock .pb-center .timeline #timeTotal{display:block;font-size:9px}
- #npPlayerDock #progressSlider{height:4px;min-width:0}
- #npPlayerDock .pb-right{position:relative;inset:auto;width:100%;height:36px;flex:1 1 100%;min-width:0;display:flex;justify-content:space-around;gap:4px}
- #npPlayerDock .pb-right>*{display:flex!important}
- #npPlayerDock #phase4MediaFullscreen{display:none!important}
- #npPlayerDock #mobilePlayerMore{display:flex!important}
- #npPlayerDock .pb-right .vol-container{display:flex!important;width:100px;min-width:70px}
- #npPlayerDock .pb-right label{display:flex!important}
- .np-view-buttons{display:flex!important;align-items:center;justify-content:center;gap:14px;padding:5px 0}
- .np-view-buttons[hidden]{display:none!important}
- .np-view-button{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:var(--bg-elevated);color:var(--text-main)}
- .np-view-button svg{width:20px;height:20px}
- .np-view-separator{display:none}
+
+ .mobile-library-menu[hidden],.mobile-player-menu[hidden]{display:none!important}
+ .mobile-library-menu{position:fixed;left:10px;right:10px;bottom:calc(var(--lbm-mobile-player-height) + var(--lbm-mobile-nav-height) + env(safe-area-inset-bottom) + 10px);z-index:170;max-height:min(72dvh,620px);overflow-y:auto;padding:14px;border:1px solid var(--divider);border-radius:19px;background:var(--bg-panel);color:var(--text-main);box-shadow:0 16px 44px rgba(0,0,0,.45);overscroll-behavior:contain}
+ .mobile-library-menu-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--divider)}
+ .mobile-library-menu-header strong{font-size:15px}
+ .mobile-library-menu-header button{width:38px;min-width:38px;height:38px;min-height:38px;font-size:22px}
+ .mobile-library-menu-section{display:grid;gap:7px;padding-top:12px}
+ .mobile-library-menu-label{color:var(--text-sub);font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+ .mobile-library-action{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:8px 10px;border:1px solid var(--divider);border-radius:11px;background:var(--bg-elevated);color:var(--text-main);text-align:left}
+ .mobile-library-action>span:first-child{display:grid;place-items:center;width:30px;flex:0 0 30px;font-size:19px}
+ .mobile-library-action>span:last-child{display:grid;gap:2px;min-width:0}
+ .mobile-library-action strong{font-size:12px}
+ .mobile-library-action small{color:var(--text-sub);font-size:10px}
+ .mobile-library-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .mobile-library-shortcuts button{min-height:40px;padding:8px 9px;border:1px solid var(--divider);border-radius:10px;background:var(--bg-elevated);color:var(--text-main);font-size:12px;text-align:left}
+ .mobile-player-menu{position:fixed;right:10px;bottom:calc(var(--lbm-mobile-player-height) + var(--lbm-mobile-nav-height) + env(safe-area-inset-bottom) + 10px);z-index:180;width:min(300px,calc(100vw - 20px));max-height:min(62dvh,440px);overflow:auto;padding:12px;border:1px solid var(--divider);border-radius:17px;background:var(--bg-panel);color:var(--text-main);box-shadow:0 16px 42px rgba(0,0,0,.48);overscroll-behavior:contain}
+ .mobile-player-menu-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:9px;border-bottom:1px solid var(--divider);margin-bottom:10px}
+ .mobile-player-menu-header strong{font-size:14px}
+ .mobile-player-menu-header .icon-btn{width:36px;min-width:36px;height:36px;min-height:36px;font-size:22px}
+ .mobile-player-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .mobile-player-option{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:7px;min-width:0;min-height:64px;padding:8px;border:1px solid var(--divider);border-radius:12px;background:var(--bg-elevated)}
+ .mobile-player-option>span{color:var(--text-sub);font-size:11px;line-height:1.1}
+ .mobile-player-option>.icon-btn{width:40px;min-width:40px;height:40px;min-height:40px;padding:10px;border-radius:10px;background:var(--bg-hover)}
+ .mobile-player-option>label{display:flex;align-items:center;width:100%;min-width:0}
+ .mobile-player-option select{width:100%!important;min-width:0;height:38px;padding:5px 8px!important;font-size:13px!important}
+ .mobile-player-option .vol-container{display:flex!important;width:100%!important;min-width:0;gap:8px}
+ .mobile-player-option .vol-container input{flex:1;min-width:0}
+ .mobile-player-option.mobile-option-wide{grid-column:1/-1}
+ .mobile-player-option .sleep-status{color:var(--accent);font-size:10px;line-height:1.2}
+ .mobile-player-option #btnShuffle,.mobile-player-option #btnRepeat,.mobile-player-option #pbFav,.mobile-player-option #ytToggleBtn{display:flex!important;visibility:visible!important}
+
+ /* Compact mini-player restores previous, play/pause and next. */
+ .player-bar{position:fixed;left:0;right:0;bottom:calc(var(--lbm-mobile-nav-height) + env(safe-area-inset-bottom));height:var(--lbm-mobile-player-height);min-height:var(--lbm-mobile-player-height);padding:5px 8px 13px;display:flex;align-items:center;gap:4px;border-radius:0;z-index:80;background:var(--bg-panel)}
+ body>.player-bar .pb-left{width:auto;flex:0 1 34%;min-width:0;gap:6px}
+ body>.player-bar .pb-left .track-art{width:38px!important;height:38px!important;flex:0 0 38px;border-radius:8px!important}
+ body>.player-bar .pb-left .track-info{display:flex!important;flex:1;min-width:0;max-width:100%;flex-direction:column;gap:2px}
+ body>.player-bar .pb-left .track-title,body>.player-bar .pb-left .track-artist{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ body>.player-bar #pbFav{display:none!important}
+ body>.player-bar .pb-center{position:relative;width:auto;flex:1 1 0;min-width:0;height:58px;padding:0 2px;display:grid;grid-template-rows:38px 12px;align-items:center;gap:2px}
+ body>.player-bar .pb-controls{display:grid!important;grid-template-columns:repeat(3,minmax(28px,1fr));align-items:center;justify-items:center;gap:1px;width:100%;min-width:0}
+ body>.player-bar .pb-controls #btnShuffle,body>.player-bar .pb-controls #btnRepeat{display:none!important}
+ body>.player-bar .pb-controls #btnPrevious,body>.player-bar .pb-controls #btnPlay,body>.player-bar .pb-controls #btnNext{display:grid!important;place-items:center;width:34px;min-width:28px;height:36px;min-height:34px;padding:6px;flex:0 0 auto}
+ body>.player-bar .pb-controls #btnPlay{width:38px;height:38px;min-width:38px;min-height:38px}
+ body>.player-bar .pb-controls svg{width:19px;height:19px}
+ body>.player-bar .timeline{position:static;display:flex;align-items:center;gap:5px;width:100%;min-width:0;height:12px;font-size:9px}
+ body>.player-bar .timeline #timeCurrent{display:none}
+ body>.player-bar .timeline #timeTotal{display:block;flex:0 0 auto;min-width:25px;font-size:9px;color:var(--text-sub)}
+ body>.player-bar #progressSlider{display:block;flex:1 1 auto;width:100%;min-width:0;height:4px;accent-color:var(--accent)}
+ body>.player-bar .pb-right{width:34px;min-width:34px;flex:0 0 34px;display:flex;justify-content:center;gap:0}
+ body>.player-bar .pb-right>*{display:none!important}
+ body>.player-bar .pb-right #mobilePlayerMore{display:flex!important;width:34px;min-width:34px;height:38px;min-height:38px;padding:8px}
+ body>.player-bar .pb-right #mobilePlayerMore svg{width:19px;height:19px}
+
+ .mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:90;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));column-gap:4px;height:calc(var(--lbm-mobile-nav-height) + env(safe-area-inset-bottom));padding:5px 8px calc(5px + env(safe-area-inset-bottom));border-top:1px solid var(--divider);background:var(--bg-panel);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+ .mobile-nav-btn{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;height:48px;min-height:48px;align-self:center;justify-self:stretch;border-radius:13px;color:var(--text-sub);font-size:27px;line-height:1}
+ .mobile-nav-btn svg{display:block;width:23px;height:23px;min-width:23px;min-height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+ .mobile-nav-btn.active{background:var(--bg-hover);color:var(--accent)}
+ .mobile-nav-add{margin:0 3px;width:auto;font-size:30px;font-weight:300;background:var(--bg-elevated);color:var(--text-main)}
+ .mobile-nav-btn:focus-visible,.mobile-library-action:focus-visible,.mobile-quick-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+ .artist-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .artist-card{padding:8px}
+ .artist-card .artist-card-avatar{width:100%;height:auto;aspect-ratio:1}
+ .artist-card strong{font-size:13px}
+ .artist-card small{font-size:11px}
+ .playlist-hero{align-items:center;gap:12px;padding:12px}
+ .playlist-hero-art{width:96px;max-width:30vw}
+ .playlist-hero-info h1{margin:4px 0 8px;font-size:22px}
+ .playlist-hero-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+ .playlist-hero-actions button{flex:0 0 auto;min-height:36px;padding:7px 9px;font-size:11px}
+ .settings-layout{grid-template-columns:minmax(0,1fr);gap:10px}
+ .settings-nav{position:sticky;top:0;z-index:5;padding:8px}
+ .settings-nav nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+ .settings-nav nav::-webkit-scrollbar{display:none}
+ .settings-category{flex:0 0 auto;padding:9px 11px;font-size:11px;white-space:nowrap}
+ .settings-content{gap:12px}
+ .background-control-grid{grid-template-columns:minmax(0,1fr)}
+ .eq-faders{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:8px 4px}
+ .eq-fader input[type=range]{height:112px}
+ .list-header{display:none!important}
+ #trackList{min-width:0}
+ .track-row{grid-template-columns:30px minmax(0,1fr) auto;gap:7px;min-width:0;padding:9px 5px}
+ .track-row>.track-album{display:none!important}
+ .track-row .track-actions{display:flex!important;flex-shrink:0;gap:2px;opacity:1}
+ .track-row .track-actions .icon-btn{width:36px;min-width:36px;height:36px;min-height:36px;padding:8px;flex:0 0 36px}
+ #viewControls{gap:7px!important}
+ #viewControls .nav-btn{min-height:36px}
+ .modal-overlay,.lyrics-overlay{padding:8px}
+ .modal,.lyrics-dialog{width:100%;max-width:none;max-height:calc(100dvh - 16px);padding:16px;border-radius:14px}
+ .lyrics-search{grid-template-columns:minmax(0,1fr);gap:7px;padding:10px 12px}
+ .toast-container{bottom:calc(var(--lbm-mobile-player-height) + var(--lbm-mobile-nav-height) + env(safe-area-inset-bottom) + 10px);width:calc(100vw - 28px);align-items:center}
+ .toast{max-width:100%;padding:10px 15px;font-size:12px}
+ .video-window{left:8px;right:8px;bottom:calc(var(--lbm-mobile-player-height) + var(--lbm-mobile-nav-height) + env(safe-area-inset-bottom) + 10px);width:auto}
+ #ytEngine{max-width:calc(100vw - 16px)}
+}
+
+/* PSD-based Now Playing: dynamic viewport and an independently scrollable lyrics area. */
+@media(max-width:680px){
+ #nowPlayingScreen:not(.hidden){display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-height:none!important;min-height:0!important;margin:0!important;padding:0!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;border:0!important;border-radius:0!important;z-index:1500!important;background:radial-gradient(ellipse at 28% 8%,color-mix(in srgb,var(--dynamic-color) 25%,transparent),transparent 52%),linear-gradient(164deg,color-mix(in srgb,var(--bg-panel) 50%,var(--dynamic-color)) 0%,color-mix(in srgb,var(--bg-panel) 82%,#3b101d) 43%,color-mix(in srgb,var(--bg-base) 88%,#171126) 100%);scrollbar-width:none}
+ #nowPlayingScreen::-webkit-scrollbar{display:none}
+ #nowPlayingScreen.hidden{display:none!important}
+ #nowPlayingScreen .now-playing-stage,#nowPlayingScreen .now-playing-art-panel,#nowPlayingScreen .now-playing-info,#nowPlayingScreen #npPlayerDock,#nowPlayingScreen #npPlayerDock .player-bar,#nowPlayingScreen #npPlayerDock .pb-left,#nowPlayingScreen #npPlayerDock .pb-center,#nowPlayingScreen #npPlayerDock .pb-right,#nowPlayingScreen #npPlayerDock .pb-controls,#nowPlayingScreen #npPlayerDock .timeline,#nowPlayingScreen #npViewTools{display:contents!important}
+ #nowPlayingScreen #npBackdropArt,#nowPlayingScreen #npPlayerDock #pbArt,#nowPlayingScreen #npPlayerDock .pb-left .track-info,#nowPlayingScreen #nowPlayingQueueResize,#nowPlayingScreen #npViewTools .np-view-button[data-np-target="lyrics"],#nowPlayingScreen #npViewTools .np-view-separator,#nowPlayingScreen #npPlayerDock #phase4MediaFullscreen{display:none!important}
+ #nowPlayingScreen .now-playing-close{position:absolute!important;left:7.9vw!important;top:calc(5.25% + env(safe-area-inset-top))!important;right:auto!important;bottom:auto!important;transform:none!important;display:grid!important;place-items:center;width:7vw!important;height:7vw!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;border-radius:0!important;color:var(--text-main)!important;background:transparent!important;z-index:8}
+ #nowPlayingScreen .now-playing-close svg{width:6.2vw!important;height:6.2vw!important}
+ #nowPlayingScreen #npPlayerDock #pbFav{position:absolute!important;right:7.2vw!important;top:calc(4.6% + env(safe-area-inset-top))!important;display:grid!important;place-items:center;width:7vw!important;height:7vw!important;min-width:7vw!important;min-height:7vw!important;padding:0!important;border:0!important;border-radius:0!important;color:var(--accent)!important;background:transparent!important;z-index:8}
+ #nowPlayingScreen #npPlayerDock #pbFav svg{width:6.2vw!important;height:6.2vw!important}
+ #nowPlayingScreen #nowPlayingArt{position:absolute!important;left:50%!important;top:calc(11.15% + env(safe-area-inset-top))!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;width:min(71.85vw,40.42%)!important;height:min(71.85vw,40.42%)!important;max-width:none!important;max-height:none!important;aspect-ratio:1/1!important;margin:0!important;padding:0!important;overflow:hidden!important;border:0!important;border-radius:8.7vw!important;box-shadow:0 9px 25px rgba(0,0,0,.2)!important;background:var(--bg-elevated)}
+ #nowPlayingScreen #nowPlayingArt img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important}
+ #nowPlayingScreen #nowPlayingTitle{position:absolute!important;left:18vw!important;top:53.9%!important;width:64vw!important;margin:0!important;padding:0!important;overflow:hidden!important;color:var(--text-main)!important;font-size:clamp(18px,5.5vw,24px)!important;font-weight:760!important;line-height:1.15!important;letter-spacing:-.035em;text-align:center!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+ #nowPlayingScreen #nowPlayingArtist{position:absolute!important;left:23vw!important;top:58.4%!important;width:54vw!important;margin:0!important;padding:0!important;overflow:hidden!important;color:var(--text-sub)!important;font-size:clamp(10px,2.9vw,13px)!important;font-weight:500!important;line-height:1.2!important;text-align:center!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+ #nowPlayingScreen #nowPlayingArtist a{color:inherit!important;text-decoration:none!important}
+ #nowPlayingScreen #npPlayerDock #mobilePlayerMore{position:absolute!important;left:8.7vw!important;top:55.7%!important;display:grid!important;place-items:center;width:8vw!important;height:8vw!important;min-width:8vw!important;min-height:8vw!important;padding:0!important;border:0!important;border-radius:50%!important;color:var(--text-main)!important;background:transparent!important;z-index:6}
+ #nowPlayingScreen #npPlayerDock #mobilePlayerMore svg{width:6.3vw!important;height:6.3vw!important}
+ #nowPlayingScreen #npQueueToggle{position:absolute!important;right:8.2vw!important;top:55.7%!important;display:grid!important;place-items:center;width:8vw!important;height:8vw!important;min-width:8vw!important;min-height:8vw!important;padding:0!important;border:0!important;border-radius:50%!important;color:var(--text-main)!important;background:transparent!important;z-index:6}
+ #nowPlayingScreen #npQueueToggle svg{width:6.2vw!important;height:6.2vw!important}
+ #nowPlayingScreen #npQueueToggle.active{color:var(--accent)!important}
+ #nowPlayingScreen #npPlayerDock .timeline{display:contents!important}
+ #nowPlayingScreen #npPlayerDock #timeCurrent{display:none!important}
+ #nowPlayingScreen #npPlayerDock #progressSlider{position:absolute!important;left:15.65vw!important;top:61.55%!important;width:68.7vw!important;height:4px!important;min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;accent-color:var(--text-main);background:transparent;z-index:4}
+ #nowPlayingScreen #npPlayerDock #timeTotal{position:absolute!important;right:8.3vw!important;top:60.9%!important;display:block!important;min-width:0!important;width:auto!important;margin:0!important;color:var(--text-sub)!important;font-size:2.5vw!important;font-weight:500!important;line-height:1!important;text-align:right!important;white-space:nowrap!important}
+ #nowPlayingScreen #npPlayerDock .pb-controls{display:contents!important}
+ #nowPlayingScreen #npPlayerDock .pb-controls>button{position:absolute!important;top:71.6%!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%)!important;display:grid!important;place-items:center;width:8vw!important;height:8vw!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;color:var(--text-main)!important;background:transparent!important;box-shadow:none!important}
+ #nowPlayingScreen #npPlayerDock #btnShuffle{left:14.5vw!important}
+ #nowPlayingScreen #npPlayerDock #btnPrevious{left:35.3vw!important}
+ #nowPlayingScreen #npPlayerDock #btnPlay{left:50.3vw!important;width:17.2vw!important;height:17.2vw!important;min-width:17.2vw!important;min-height:17.2vw!important;color:var(--bg-panel)!important;background:var(--text-main)!important}
+ #nowPlayingScreen #npPlayerDock #btnPlay svg{width:8.2vw!important;height:8.2vw!important}
+ #nowPlayingScreen #npPlayerDock #btnNext{left:65.3vw!important}
+ #nowPlayingScreen #npPlayerDock #btnRepeat{left:85.4vw!important}
+ #nowPlayingScreen #npPlayerDock #btnPrevious svg,#nowPlayingScreen #npPlayerDock #btnNext svg{width:8vw!important;height:10vw!important}
+ #nowPlayingScreen #npPlayerDock #btnShuffle svg,#nowPlayingScreen #npPlayerDock #btnRepeat svg{width:7.4vw!important;height:7.4vw!important}
+ #nowPlayingScreen #npPlayerDock .pb-controls button.active{color:var(--accent)!important}
+ #nowPlayingScreen #nowPlayingLyricsPanel{position:absolute!important;left:7.22vw!important;top:79.8%!important;right:auto!important;bottom:auto!important;display:flex!important;flex-direction:column!important;width:84.45vw!important;height:25.42%!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;padding:2.9% 6.75vw 2%!important;gap:1.3%!important;overflow:hidden!important;border:0!important;border-radius:8.5vw 8.5vw 0 0!important;color:var(--text-main)!important;background:linear-gradient(108deg,color-mix(in srgb,var(--dynamic-color) 40%,#53121d) 0%,color-mix(in srgb,var(--dynamic-color) 20%,#35152c) 56%,color-mix(in srgb,var(--dynamic-color) 13%,#211b43) 100%)!important;box-shadow:0 -4px 20px rgba(0,0,0,.12)!important;z-index:3}
+ #nowPlayingScreen #nowPlayingLyricsPanel .np-lyrics-label{display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:space-between!important;width:100%!important;min-width:0!important;margin:0!important;padding:0!important;color:var(--text-main)!important;font-size:4.4vw!important;font-weight:700!important;letter-spacing:0!important;line-height:1.2!important}
+ #nowPlayingScreen #nowPlayingLyricsPanel .np-lyrics-label button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;min-height:28px;margin:0!important;padding:5px 9px!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:9px!important;color:var(--text-main)!important;background:rgba(12,10,22,.24)!important;font-size:2.7vw!important;font-weight:600!important;line-height:1!important;white-space:nowrap!important}
+ #nowPlayingScreen #nowPlayingLyricsContent{display:block!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;min-height:0!important;max-height:none!important;margin:0!important;padding:.3% 0 1%!important;overflow-x:hidden!important;overflow-y:auto!important;color:var(--text-main)!important;text-align:left!important;scrollbar-width:thin;overscroll-behavior:contain}
+ #nowPlayingScreen #nowPlayingLyricsContent .lyrics-line,#nowPlayingScreen #nowPlayingLyricsContent .lyrics-plain-line{margin:0!important;padding:.25% 0!important;color:rgba(255,255,255,.84)!important;font-size:clamp(13px,3.75vw,16px)!important;font-weight:650!important;line-height:1.23!important;text-align:left!important;transform:none!important;white-space:normal!important}
+ #nowPlayingScreen #nowPlayingLyricsContent .lyrics-line.active{color:#fff!important;font-size:clamp(14px,3.9vw,17px)!important}
+ #nowPlayingScreen #nowPlayingLyricsContent .lyrics-empty{padding:.7% 0!important;color:rgba(255,255,255,.78)!important;font-size:3.5vw!important;text-align:left!important}
+ #nowPlayingScreen .now-playing-queue-panel{display:none!important}
+ #nowPlayingScreen.np-queue-open .now-playing-queue-panel{position:absolute!important;inset:calc(12% + env(safe-area-inset-top)) 6vw 5%!important;display:flex!important;flex-direction:column!important;width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;min-height:0!important;margin:0!important;padding:15px!important;overflow:auto!important;border:1px solid var(--divider)!important;border-radius:18px!important;background:var(--bg-panel)!important;color:var(--text-main)!important;box-shadow:0 16px 46px rgba(0,0,0,.36);z-index:10}
+ #nowPlayingScreen.np-queue-open #nowPlayingArt,#nowPlayingScreen.np-queue-open #nowPlayingTitle,#nowPlayingScreen.np-queue-open #nowPlayingArtist,#nowPlayingScreen.np-queue-open #nowPlayingLyricsPanel,#nowPlayingScreen.np-queue-open #mobilePlayerMore,#nowPlayingScreen.np-queue-open #pbFav,#nowPlayingScreen.np-queue-open #npPlayerDock .pb-controls>button,#nowPlayingScreen.np-queue-open #npPlayerDock #progressSlider,#nowPlayingScreen.np-queue-open #npPlayerDock #timeTotal{display:none!important}
+ #nowPlayingScreen.np-queue-open #npQueueToggle{position:absolute!important;top:calc(5% + env(safe-area-inset-top))!important;right:7vw!important;left:auto!important;z-index:12!important;color:var(--accent)!important}
  body:has(#nowPlayingScreen:not(.hidden)) .mobile-bottom-nav{display:none!important}
 }
 @media(max-width:380px){
- .mobile-quick-tile{flex-basis:105px;width:105px;min-width:105px;height:100px;min-height:100px}
- .mobile-album-card{flex-basis:112px;width:112px;min-width:112px}
+ .mobile-quick-tile{flex-basis:104px;width:104px;min-width:104px;height:98px;min-height:98px}
+ .mobile-album-card,.mobile-artist-card{flex-basis:112px;width:112px;min-width:112px}
  .mobile-cover-art,.mobile-artist-art{width:112px;height:112px}
- #libraryCardGrid>.library-card{flex-basis:112px;width:112px;min-width:112px}
- #npPlayerDock .pb-controls{gap:1px}
- #npPlayerDock .pb-controls .icon-btn{width:28px;padding:5px}
- #npPlayerDock .pb-controls .play-btn{width:33px;min-width:33px;height:33px;min-height:33px}
+ #libraryCardGrid>article.library-card{flex-basis:112px;width:112px;min-width:112px;max-width:112px;margin-right:12px}
+ #libraryCardGrid>article.library-card .library-card-art{flex-basis:112px;width:112px;min-width:112px;height:112px}
 }
-
-
-/* iPhone SE / narrow phone fixes: keep the player sheet visible and playlist cards distinct. */
-@media (max-width: 680px) {
-    /* This ID-level rule intentionally overrides the older #nowPlayingScreen hide rule.
-       The hidden class remains authoritative when the sheet is closed. */
-    #nowPlayingScreen:not(.hidden) {
-        display: grid !important;
-        position: fixed !important;
-        inset: auto 0 0 !important;
-        width: 100% !important;
-        height: min(88dvh, 780px) !important;
-        max-height: 88dvh !important;
-        z-index: 1500 !important;
-    }
-    #nowPlayingScreen.hidden {
-        display: none !important;
-    }
-
-    /* Do not rely on flex gap alone: card margins guarantee separation even
-       when existing library-card styles or WebView layout rules interfere. */
-    #libraryCardGrid {
-        display: flex !important;
-        flex-flow: row nowrap !important;
-        align-items: flex-start !important;
-        gap: 0 !important;
-        column-gap: 0 !important;
-        overflow-x: auto !important;
-        overflow-y: hidden !important;
-        scroll-snap-type: x mandatory;
-        padding: 0 14px 12px !important;
-        margin: 0 -14px 22px !important;
-    }
-    #libraryCardGrid > article.library-card {
-        display: flex !important;
-        position: relative !important;
-        flex: 0 0 112px !important;
-        width: 112px !important;
-        min-width: 112px !important;
-        max-width: 112px !important;
-        margin: 0 12px 0 0 !important;
-        padding: 0 !important;
-        border: 0 !important;
-        border-radius: 12px !important;
-        background: transparent !important;
-        overflow: visible !important;
-        scroll-snap-align: start;
-    }
-    #libraryCardGrid > article.library-card:last-child {
-        margin-right: 0 !important;
-    }
-    #libraryCardGrid > article.library-card > .library-card-open {
-        display: flex !important;
-        flex: 1 1 auto !important;
-        flex-direction: column !important;
-        align-items: stretch !important;
-        width: 100% !important;
-        min-width: 0 !important;
-        gap: 7px !important;
-        padding: 0 !important;
-        margin: 0 !important;
-    }
-    #libraryCardGrid > article.library-card .library-card-art {
-        display: flex !important;
-        flex: 0 0 112px !important;
-        width: 112px !important;
-        min-width: 112px !important;
-        height: 112px !important;
-        aspect-ratio: 1 / 1 !important;
-        margin: 0 !important;
-        border-radius: 12px !important;
-        overflow: hidden !important;
-    }
-    #libraryCardGrid > article.library-card .library-card-art img {
-        display: block !important;
-        width: 100% !important;
-        height: 100% !important;
-        object-fit: cover !important;
-    }
-    #libraryCardGrid > article.library-card strong,
-    #libraryCardGrid > article.library-card small {
-        display: block !important;
-        width: 100% !important;
-        min-width: 0 !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        white-space: nowrap !important;
-    }
-    #libraryCardGrid > article.library-card > .icon-btn {
-        position: absolute !important;
-        top: 4px !important;
-        right: 4px !important;
-        z-index: 2 !important;
-        width: 30px !important;
-        min-width: 30px !important;
-        height: 30px !important;
-        min-height: 30px !important;
-        border-radius: 50% !important;
-        background: rgba(0,0,0,.58) !important;
-        color: #fff !important;
-    }
-}
-@media (max-width: 380px) {
-    #libraryCardGrid > article.library-card {
-        flex-basis: 104px !important;
-        width: 104px !important;
-        min-width: 104px !important;
-        max-width: 104px !important;
-        margin-right: 12px !important;
-    }
-    #libraryCardGrid > article.library-card .library-card-art {
-        flex-basis: 104px !important;
-        width: 104px !important;
-        min-width: 104px !important;
-        height: 104px !important;
-    }
-}
-
-
-
-/* December 23 — mobile Now Playing layout based on the updated player mockup.
-   The existing player controls stay in place in the DOM so their playback
-   handlers, progress updates, and favorite state continue to work. */
-@media (max-width: 680px) {
-  #nowPlayingScreen:not(.hidden) {
-    display: grid !important;
-    position: fixed !important;
-    inset: auto 0 0 !important;
-    width: 100% !important;
-    height: min(96vh, 820px) !important;
-    height: min(96dvh, 820px) !important;
-    max-height: 96dvh !important;
-    min-height: 0 !important;
-    grid-template-columns: 42px minmax(0, 1fr) 42px;
-    grid-template-rows: minmax(112px, 1fr) auto auto 23px 54px minmax(104px, .78fr);
-    align-content: stretch;
-    align-items: stretch;
-    gap: 7px 8px;
-    padding: max(44px, calc(env(safe-area-inset-top) + 12px)) 16px calc(12px + env(safe-area-inset-bottom));
-    overflow: hidden !important;
-    border: 1px solid var(--divider);
-    border-bottom: 0;
-    border-radius: 23px 23px 0 0;
-    color: var(--text-main);
-    background:
-      radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--dynamic-color) 16%, transparent), transparent 58%),
-      linear-gradient(150deg, color-mix(in srgb, var(--dynamic-color) 11%, #21151d), #101015 62%, #090a0e);
-    box-shadow: 0 -16px 48px rgba(0,0,0,.38);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    z-index: 1500 !important;
-  }
-
-  #nowPlayingScreen.hidden {
-    display: none !important;
-  }
-
-  #nowPlayingScreen .now-playing-close {
-    position: absolute;
-    top: max(7px, calc(env(safe-area-inset-top) + 5px));
-    left: 12px;
-    right: auto;
-    transform: none;
-    width: 40px;
-    height: 36px;
-    min-width: 40px;
-    display: grid;
-    place-items: center;
-    border: 0;
-    border-radius: 12px;
-    background: transparent;
-    color: var(--text-main);
-    z-index: 8;
-  }
-
-  /* Flatten only the visual wrappers. The original controls remain the
-     actual controls, not copied buttons with separate state. */
-  #nowPlayingScreen .now-playing-stage,
-  #nowPlayingScreen .now-playing-art-panel,
-  #nowPlayingScreen .now-playing-info,
-  #npPlayerDock,
-  #npPlayerDock .player-bar,
-  #npPlayerDock .pb-left,
-  #npPlayerDock .pb-center,
-  #npPlayerDock .pb-right,
-  #npViewTools,
-  #npViewTools .np-view-buttons {
-    display: contents !important;
-  }
-
-  #nowPlayingScreen #npBackdropArt,
-  #nowPlayingScreen #pbArt,
-  #nowPlayingScreen .pb-left .track-info,
-  #nowPlayingScreen #nowPlayingQueueResize {
-    display: none !important;
-  }
-
-  #nowPlayingScreen #nowPlayingArt {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    place-self: center;
-    width: min(56vw, 220px);
-    height: auto;
-    max-height: min(28vh, 200px);
-    aspect-ratio: 1;
-    margin: 0;
-    overflow: hidden;
-    border: 0;
-    border-radius: 13px;
-    box-shadow: 0 18px 42px rgba(0,0,0,.38);
-  }
-
-  #nowPlayingScreen .now-playing-info h2 {
-    grid-column: 2;
-    grid-row: 2;
-    align-self: end;
-    min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    color: var(--text-main);
-    font-size: 17px;
-    font-weight: 780;
-    line-height: 1.2;
-    text-align: center;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  #nowPlayingScreen .now-playing-info p {
-    grid-column: 2;
-    grid-row: 3;
-    align-self: start;
-    min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    color: var(--text-sub);
-    font-size: 12px;
-    line-height: 1.25;
-    text-align: center;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Favorite stays the original stateful favorite button, in the top-right
-     corner just like the reference design. */
-  #nowPlayingScreen #pbFav {
-    position: absolute;
-    top: max(7px, calc(env(safe-area-inset-top) + 5px));
-    right: 12px;
-    z-index: 8;
-    display: grid !important;
-    place-items: center;
-    width: 40px;
-    height: 36px;
-    min-width: 40px;
-    min-height: 36px;
-    border-radius: 12px;
-    color: var(--text-main);
-    background: transparent;
-  }
-
-  #nowPlayingScreen #pbFav.active {
-    color: var(--accent);
-  }
-
-  /* The left ellipsis opens the existing playback-options menu; the right
-     queue button is the existing queue drawer toggle. */
-  #nowPlayingScreen #mobilePlayerMore {
-    grid-column: 1;
-    grid-row: 2 / 4;
-    place-self: center start;
-    display: flex !important;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    min-width: 38px;
-    min-height: 38px;
-    padding: 9px;
-    border-radius: 50%;
-    color: var(--text-main);
-    background: var(--bg-elevated);
-    z-index: 3;
-  }
-
-  #nowPlayingScreen #npQueueToggle {
-    grid-column: 3;
-    grid-row: 2 / 4;
-    place-self: center end;
-    display: grid !important;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    min-width: 38px;
-    min-height: 38px;
-    padding: 9px;
-    border: 0;
-    border-radius: 50%;
-    color: var(--text-main);
-    background: var(--bg-elevated);
-    z-index: 3;
-  }
-
-  #nowPlayingScreen #npQueueToggle.active {
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 13%, var(--bg-elevated));
-  }
-
-  #nowPlayingScreen #npViewTools .np-view-button[data-np-target="lyrics"],
-  #nowPlayingScreen #npViewTools .np-view-separator {
-    display: none !important;
-  }
-
-  #npPlayerDock .pb-right > :not(#npViewTools):not(#mobilePlayerMore) {
-    display: none !important;
-  }
-
-  /* Progress first, then all five playback controls in one balanced row. */
-  #npPlayerDock .timeline {
-    grid-column: 1 / -1;
-    grid-row: 4;
-    display: flex !important;
-    align-items: center;
-    gap: 7px;
-    width: 100%;
-    height: 23px;
-    min-width: 0;
-    margin: 0;
-    position: static !important;
-  }
-
-  #npPlayerDock .timeline span {
-    display: block !important;
-    flex: 0 0 auto;
-    min-width: 30px;
-    color: var(--text-sub);
-    font-size: 10px;
-    text-align: center;
-  }
-
-  #npPlayerDock #progressSlider {
-    display: block;
-    flex: 1 1 auto;
-    width: 100%;
-    min-width: 0;
-    height: 4px;
-    accent-color: var(--accent);
-  }
-
-  #npPlayerDock .pb-controls {
-    grid-column: 1 / -1;
-    grid-row: 5;
-    display: grid !important;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    align-items: center;
-    justify-items: center;
-    gap: 4px;
-    width: 100%;
-    max-width: 340px;
-    margin: 0 auto;
-    transform: none !important;
-  }
-
-  #npPlayerDock .pb-controls .icon-btn,
-  #npPlayerDock .pb-controls .play-btn,
-  #npPlayerDock #btnShuffle,
-  #npPlayerDock #btnRepeat {
-    display: grid !important;
-    place-items: center;
-    width: 40px;
-    height: 42px;
-    min-width: 0;
-    min-height: 42px;
-    padding: 9px;
-    border-radius: 50%;
-    color: var(--text-main);
-    background: transparent;
-  }
-
-  #npPlayerDock .pb-controls .play-btn {
-    width: 48px;
-    height: 48px;
-    min-width: 48px;
-    min-height: 48px;
-    color: #071009;
-    background: var(--accent);
-    box-shadow: 0 4px 18px color-mix(in srgb, var(--accent) 28%, transparent);
-  }
-
-  #npPlayerDock .pb-controls .play-btn svg {
-    width: 22px;
-    height: 22px;
-  }
-
-  #npPlayerDock .pb-controls .icon-btn.active {
-    color: var(--accent);
-  }
-
-  #npPlayerDock .pb-controls .lb-player-svg {
-    width: 20px;
-    height: 20px;
-  }
-
-  /* Lyrics are part of the player now, not a separate tab. */
-  #nowPlayingScreen #nowPlayingLyricsPanel {
-    grid-column: 1 / -1;
-    grid-row: 6;
-    display: flex !important;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    gap: 6px;
-    padding: 11px 14px 9px;
-    overflow: hidden;
-    border: 1px solid color-mix(in srgb, var(--dynamic-color) 25%, var(--divider));
-    border-radius: 17px;
-    background: linear-gradient(
-      145deg,
-      color-mix(in srgb, var(--dynamic-color) 21%, #2a1b28),
-      color-mix(in srgb, var(--dynamic-color) 8%, #15141b) 78%
-    );
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 28px rgba(0,0,0,.2);
-  }
-
-  #nowPlayingScreen .np-lyrics-label {
-    flex: 0 0 auto;
-    align-items: center;
-    color: var(--text-sub);
-    font-size: 10px;
-    letter-spacing: .13em;
-  }
-
-  #nowPlayingScreen .np-lyrics-label button {
-    padding: 5px 8px;
-    border-radius: 8px;
-    color: var(--text-main);
-    font-size: 10px;
-    background: color-mix(in srgb, var(--bg-elevated) 82%, transparent);
-  }
-
-  #nowPlayingScreen .np-lyrics-content {
-    flex: 1 1 auto;
-    width: 100%;
-    min-height: 0;
-    max-height: none;
-    padding: 2px 0 5px;
-    overflow-x: hidden;
-    overflow-y: auto;
-    text-align: center;
-    scrollbar-width: thin;
-  }
-
-  #nowPlayingScreen .np-lyrics-content .lyrics-line,
-  #nowPlayingScreen .np-lyrics-content .lyrics-plain-line {
-    padding: 3px 2px;
-    margin: 0;
-    font-size: 14px !important;
-    font-weight: 650;
-    line-height: 1.38;
-    text-align: center !important;
-    transform: none !important;
-  }
-
-  #nowPlayingScreen .np-lyrics-content .lyrics-line.active {
-    color: var(--text-main);
-    font-size: 15px !important;
-    text-shadow: 0 2px 15px color-mix(in srgb, var(--dynamic-color) 32%, transparent);
-  }
-
-  #nowPlayingScreen .np-lyrics-content .lyrics-empty {
-    padding: 8px 2px;
-    color: var(--text-sub);
-    font-size: 12px;
-    text-align: center;
-  }
-
-  #nowPlayingScreen .now-playing-queue-panel {
-    display: none !important;
-  }
-
-  #nowPlayingScreen.np-queue-open .now-playing-stage {
-    display: contents !important;
-  }
-
-  #nowPlayingScreen.np-queue-open #nowPlayingArt,
-  #nowPlayingScreen.np-queue-open .now-playing-info,
-  #nowPlayingScreen.np-queue-open #nowPlayingLyricsPanel,
-  #nowPlayingScreen.np-queue-open #mobilePlayerMore,
-  #nowPlayingScreen.np-queue-open #pbFav,
-  #nowPlayingScreen.np-queue-open .pb-controls,
-  #nowPlayingScreen.np-queue-open .timeline {
-    display: none !important;
-  }
-
-  #nowPlayingScreen.np-queue-open .now-playing-queue-panel {
-    grid-column: 1 / -1;
-    grid-row: 1 / 7;
-    display: flex !important;
-    flex-direction: column;
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    max-height: 100%;
-    min-height: 0;
-    padding: 14px;
-    overflow: auto;
-    position: relative;
-    z-index: 5;
-    border-radius: 16px;
-    background: var(--bg-panel);
-  }
-
-  #nowPlayingScreen.np-queue-open #npQueueToggle {
-    position: absolute;
-    top: max(7px, calc(env(safe-area-inset-top) + 5px));
-    right: 12px;
-    z-index: 8;
-  }
-
-  #mobilePlayerMenu {
-    position: fixed;
-    right: 10px;
-    bottom: calc(12px + env(safe-area-inset-bottom));
-    z-index: 1600;
-    max-height: min(62dvh, 440px);
-  }
-
-  body:has(#nowPlayingScreen:not(.hidden)) .mobile-bottom-nav {
-    display: none !important;
-  }
-}
-
-@media (max-width: 680px) and (max-height: 600px) {
-  #nowPlayingScreen:not(.hidden) {
-    height: 100vh !important;
-    height: 100dvh !important;
-    max-height: 100dvh !important;
-    border-radius: 0;
-    grid-template-rows: minmax(88px, .8fr) auto auto 20px 48px minmax(78px, .65fr);
-    gap: 5px 7px;
-    padding-top: max(38px, calc(env(safe-area-inset-top) + 8px));
-    padding-bottom: calc(8px + env(safe-area-inset-bottom));
-  }
-
-  #nowPlayingScreen #nowPlayingArt {
-    width: min(44vw, 165px);
-    max-height: 22vh;
-  }
-
-  #npPlayerDock .pb-controls .icon-btn {
-    width: 36px;
-    height: 38px;
-    min-height: 38px;
-  }
-
-  #npPlayerDock .pb-controls .play-btn {
-    width: 42px;
-    height: 42px;
-    min-width: 42px;
-    min-height: 42px;
-  }
-
-  #nowPlayingScreen #nowPlayingLyricsPanel {
-    padding: 8px 10px;
-  }
-
-  #nowPlayingScreen .np-lyrics-content .lyrics-line,
-  #nowPlayingScreen .np-lyrics-content .lyrics-plain-line {
-    font-size: 12px !important;
-    padding: 2px;
-  }
-}
-
-
-/* PSD-calibrated mobile Now Playing redesign (1080 x 1920 source canvas).
-   X coordinates scale with viewport width; Y coordinates scale with viewport height.
-   This reproduces the 9:16 iPhone SE composition and adapts to taller phones. */
-@media (max-width: 480px) and (orientation: portrait) {
-  #nowPlayingScreen:not(.hidden) {
-    display: block !important;
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100vw !important;
-    height: 100vh !important;
-    height: 100dvh !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    overscroll-behavior: contain;
-    border: 0 !important;
-    border-radius: 0 !important;
-    z-index: 1500 !important;
-    background:
-      radial-gradient(ellipse at 28% 8%, color-mix(in srgb, var(--dynamic-color) 25%, transparent), transparent 52%),
-      linear-gradient(164deg,
-        color-mix(in srgb, var(--bg-panel) 50%, var(--dynamic-color)) 0%,
-        color-mix(in srgb, var(--bg-panel) 82%, #3b101d) 43%,
-        color-mix(in srgb, var(--bg-base) 88%, #171126) 100%);
-    background-attachment: scroll;
-    scrollbar-width: none;
-  }
-
-  #nowPlayingScreen::-webkit-scrollbar { display: none; }
-  #nowPlayingScreen.hidden { display: none !important; }
-
-  #nowPlayingScreen .now-playing-stage,
-  #nowPlayingScreen .now-playing-art-panel,
-  #nowPlayingScreen .now-playing-info,
-  #nowPlayingScreen #npPlayerDock,
-  #nowPlayingScreen #npPlayerDock .player-bar,
-  #nowPlayingScreen #npPlayerDock .pb-left,
-  #nowPlayingScreen #npPlayerDock .pb-center,
-  #nowPlayingScreen #npPlayerDock .pb-right,
-  #nowPlayingScreen #npPlayerDock .pb-controls,
-  #nowPlayingScreen #npPlayerDock .timeline,
-  #nowPlayingScreen #npViewTools {
-    display: contents !important;
-  }
-
-  #nowPlayingScreen #npBackdropArt,
-  #nowPlayingScreen #npPlayerDock #pbArt,
-  #nowPlayingScreen #npPlayerDock .pb-left .track-info,
-  #nowPlayingScreen #nowPlayingQueueResize,
-  #nowPlayingScreen #npViewTools .np-view-button[data-np-target="lyrics"],
-  #nowPlayingScreen #npViewTools .np-view-separator,
-  #nowPlayingScreen #phase4MediaFullscreen {
-    display: none !important;
-  }
-
-  /* Header controls: PSD bounds x=85 / 928, y=101 / 88. */
-  #nowPlayingScreen .now-playing-close {
-    position: absolute !important;
-    left: 7.9vw !important;
-    top: 5.25vh !important;
-    right: auto !important;
-    bottom: auto !important;
-    transform: none !important;
-    display: grid !important;
-    place-items: center;
-    width: 7vw !important;
-    height: 6vw !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
-    padding: 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    color: var(--text-main) !important;
-    background: transparent !important;
-    z-index: 8;
-  }
-
-  #nowPlayingScreen .now-playing-close svg {
-    width: 6.2vw !important;
-    height: 6.2vw !important;
-  }
-
-  #nowPlayingScreen #npPlayerDock #pbFav {
-    position: absolute !important;
-    left: auto !important;
-    right: 7.2vw !important;
-    top: 4.6vh !important;
-    display: grid !important;
-    place-items: center;
-    width: 7vw !important;
-    height: 7vw !important;
-    min-width: 7vw !important;
-    min-height: 7vw !important;
-    padding: 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    color: var(--accent) !important;
-    background: transparent !important;
-    z-index: 8;
-  }
-
-  #nowPlayingScreen #npPlayerDock #pbFav svg {
-    width: 6.2vw !important;
-    height: 6.2vw !important;
-  }
-
-  /* Artwork: PSD bounds x=152, y=214, width=776 (71.85% of canvas). */
-  #nowPlayingScreen #nowPlayingArt {
-    position: absolute !important;
-    left: 50% !important;
-    top: 11.15vh !important;
-    right: auto !important;
-    bottom: auto !important;
-    transform: translateX(-50%) !important;
-    width: min(71.85vw, 40.42vh) !important;
-    height: min(71.85vw, 40.42vh) !important;
-    max-width: none !important;
-    max-height: none !important;
-    aspect-ratio: 1 / 1 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    border: 0 !important;
-    border-radius: 8.7vw !important;
-    box-shadow: 0 9px 25px rgba(0,0,0,.2) !important;
-    background-color: var(--bg-elevated);
-  }
-
-  #nowPlayingScreen #nowPlayingArt img {
-    display: block !important;
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: cover !important;
-  }
-
-  /* Title and artist keep separate baselines to match the source composition. */
-  #nowPlayingScreen #nowPlayingTitle {
-    position: absolute !important;
-    left: 18vw !important;
-    top: 53.9vh !important;
-    width: 64vw !important;
-    height: auto !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    color: var(--text-main) !important;
-    font-size: clamp(18px, 5.5vw, 24px) !important;
-    font-weight: 760 !important;
-    line-height: 1.15 !important;
-    letter-spacing: -.035em;
-    text-align: center !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
-  }
-
-  #nowPlayingScreen #nowPlayingArtist {
-    position: absolute !important;
-    left: 23vw !important;
-    top: 58.4vh !important;
-    width: 54vw !important;
-    height: auto !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    color: var(--text-sub) !important;
-    font-size: clamp(10px, 2.9vw, 13px) !important;
-    font-weight: 500 !important;
-    line-height: 1.2 !important;
-    text-align: center !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
-  }
-
-  #nowPlayingScreen #nowPlayingArtist a {
-    color: inherit !important;
-    text-decoration: none !important;
-  }
-
-  /* Ellipsis and queue button share the track-title row. */
-  #nowPlayingScreen #npPlayerDock #mobilePlayerMore {
-    position: absolute !important;
-    left: 8.7vw !important;
-    right: auto !important;
-    top: 55.7vh !important;
-    display: grid !important;
-    place-items: center;
-    width: 8vw !important;
-    height: 8vw !important;
-    min-width: 8vw !important;
-    min-height: 8vw !important;
-    padding: 0 !important;
-    border: 0 !important;
-    border-radius: 50% !important;
-    color: var(--text-main) !important;
-    background: transparent !important;
-    z-index: 6;
-  }
-
-  #nowPlayingScreen #npPlayerDock #mobilePlayerMore svg {
-    width: 6.3vw !important;
-    height: 6.3vw !important;
-  }
-
-  #nowPlayingScreen #npQueueToggle {
-    position: absolute !important;
-    left: auto !important;
-    right: 8.2vw !important;
-    top: 55.7vh !important;
-    display: grid !important;
-    place-items: center;
-    width: 8vw !important;
-    height: 8vw !important;
-    min-width: 8vw !important;
-    min-height: 8vw !important;
-    padding: 0 !important;
-    border: 0 !important;
-    border-radius: 50% !important;
-    color: var(--text-main) !important;
-    background: transparent !important;
-    z-index: 6;
-  }
-
-  #nowPlayingScreen #npQueueToggle svg {
-    width: 6.2vw !important;
-    height: 6.2vw !important;
-  }
-
-  #nowPlayingScreen #npQueueToggle.active {
-    color: var(--accent) !important;
-    background: transparent !important;
-  }
-
-  /* Progress: PSD track x=169..911 and y=1182. */
-  #nowPlayingScreen #npPlayerDock .timeline {
-    display: contents !important;
-  }
-
-  #nowPlayingScreen #npPlayerDock #timeCurrent {
-    display: none !important;
-  }
-
-  #nowPlayingScreen #npPlayerDock #progressSlider {
-    position: absolute !important;
-    left: 15.65vw !important;
-    top: 61.55vh !important;
-    right: auto !important;
-    bottom: auto !important;
-    width: 68.7vw !important;
-    height: 4px !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    accent-color: var(--text-main);
-    background: transparent;
-    z-index: 4;
-  }
-
-  #nowPlayingScreen #npPlayerDock #timeTotal {
-    position: absolute !important;
-    left: auto !important;
-    right: 8.3vw !important;
-    top: 60.9vh !important;
-    display: block !important;
-    min-width: 0 !important;
-    width: auto !important;
-    margin: 0 !important;
-    color: var(--text-sub) !important;
-    font-size: 2.5vw !important;
-    font-weight: 500 !important;
-    line-height: 1 !important;
-    text-align: right !important;
-    white-space: nowrap !important;
-  }
-
-  /* Shuffle, previous, play/pause, next, repeat. */
-  #nowPlayingScreen #npPlayerDock .pb-controls {
-    display: contents !important;
-  }
-
-  #nowPlayingScreen #npPlayerDock .pb-controls > button {
-    position: absolute !important;
-    top: 71.6vh !important;
-    left: 50% !important;
-    right: auto !important;
-    bottom: auto !important;
-    transform: translate(-50%, -50%) !important;
-    display: grid !important;
-    place-items: center;
-    width: 8vw !important;
-    height: 8vw !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: 0 !important;
-    border-radius: 50% !important;
-    color: var(--text-main) !important;
-    background: transparent !important;
-    box-shadow: none !important;
-  }
-
-  #nowPlayingScreen #npPlayerDock #btnShuffle { left: 14.5vw !important; }
-  #nowPlayingScreen #npPlayerDock .pb-controls > button:nth-child(2) { left: 35.3vw !important; }
-  #nowPlayingScreen #npPlayerDock #btnPlay {
-    left: 50.3vw !important;
-    width: 17.2vw !important;
-    height: 17.2vw !important;
-    min-width: 17.2vw !important;
-    min-height: 17.2vw !important;
-    color: var(--bg-panel) !important;
-    background: var(--text-main) !important;
-  }
-  #nowPlayingScreen #npPlayerDock #btnPlay svg {
-    width: 8.2vw !important;
-    height: 8.2vw !important;
-  }
-  #nowPlayingScreen #npPlayerDock .pb-controls > button:nth-child(4) { left: 65.3vw !important; }
-  #nowPlayingScreen #npPlayerDock #btnRepeat { left: 85.4vw !important; }
-
-  #nowPlayingScreen #npPlayerDock .pb-controls > button:nth-child(2) svg,
-  #nowPlayingScreen #npPlayerDock .pb-controls > button:nth-child(4) svg {
-    width: 8vw !important;
-    height: 10vw !important;
-  }
-
-  #nowPlayingScreen #npPlayerDock #btnShuffle svg,
-  #nowPlayingScreen #npPlayerDock #btnRepeat svg {
-    width: 7.4vw !important;
-    height: 7.4vw !important;
-  }
-
-  #nowPlayingScreen #npPlayerDock .pb-controls button.active {
-    color: var(--accent) !important;
-  }
-
-  /* Lyrics card: PSD x=78, y=1532, w=912, h=488, extending past the bottom. */
-  #nowPlayingScreen #nowPlayingLyricsPanel {
-    position: absolute !important;
-    left: 7.22vw !important;
-    top: 79.8vh !important;
-    right: auto !important;
-    bottom: auto !important;
-    display: flex !important;
-    flex-direction: column !important;
-    width: 84.45vw !important;
-    height: 25.42vh !important;
-    max-width: none !important;
-    max-height: none !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 2.9vh 6.75vw 2vh !important;
-    gap: 1.3vh !important;
-    overflow: hidden !important;
-    border: 0 !important;
-    border-radius: 8.5vw 8.5vw 0 0 !important;
-    color: var(--text-main) !important;
-    background: linear-gradient(108deg,
-      color-mix(in srgb, var(--dynamic-color) 40%, #53121d) 0%,
-      color-mix(in srgb, var(--dynamic-color) 20%, #35152c) 56%,
-      color-mix(in srgb, var(--dynamic-color) 13%, #211b43) 100%) !important;
-    box-shadow: 0 -4px 20px rgba(0,0,0,.12) !important;
-    z-index: 3;
-  }
-
-  #nowPlayingScreen #nowPlayingLyricsPanel .np-lyrics-label {
-    display: flex !important;
-    flex: 0 0 auto !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    color: var(--text-main) !important;
-    font-size: 4.4vw !important;
-    font-weight: 700 !important;
-    letter-spacing: 0 !important;
-    line-height: 1.2 !important;
-  }
-
-  #nowPlayingScreen #nowPlayingLyricsPanel .np-lyrics-label button {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    flex: 0 0 auto !important;
-    min-height: 28px;
-    margin: 0 !important;
-    padding: 5px 9px !important;
-    border: 1px solid rgba(255,255,255,.12) !important;
-    border-radius: 9px !important;
-    color: var(--text-main) !important;
-    background: rgba(12,10,22,.24) !important;
-    font-size: 2.7vw !important;
-    font-weight: 600 !important;
-    line-height: 1 !important;
-    letter-spacing: 0 !important;
-    white-space: nowrap !important;
-  }
-
-  #nowPlayingScreen #nowPlayingLyricsContent {
-    display: block !important;
-    flex: 1 1 auto !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    margin: 0 !important;
-    padding: .3vh 0 1vh !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    color: var(--text-main) !important;
-    text-align: left !important;
-    scrollbar-width: thin;
-    overscroll-behavior: contain;
-  }
-
-  #nowPlayingScreen #nowPlayingLyricsContent .lyrics-line,
-  #nowPlayingScreen #nowPlayingLyricsContent .lyrics-plain-line {
-    margin: 0 !important;
-    padding: .25vh 0 !important;
-    color: rgba(255,255,255,.84) !important;
-    font-size: clamp(13px, 3.75vw, 16px) !important;
-    font-weight: 650 !important;
-    line-height: 1.23 !important;
-    text-align: left !important;
-    transform: none !important;
-    white-space: normal !important;
-  }
-
-  #nowPlayingScreen #nowPlayingLyricsContent .lyrics-line.active {
-    color: #fff !important;
-    font-size: clamp(14px, 3.9vw, 17px) !important;
-    text-shadow: 0 1px 12px color-mix(in srgb, var(--dynamic-color) 28%, transparent);
-  }
-
-  #nowPlayingScreen #nowPlayingLyricsContent .lyrics-empty {
-    padding: .7vh 0 !important;
-    color: rgba(255,255,255,.78) !important;
-    font-size: 3.5vw !important;
-    text-align: left !important;
-  }
-
-  /* Queue is an in-app panel, never browser fullscreen. */
-  #nowPlayingScreen .now-playing-queue-panel { display: none !important; }
-
-  #nowPlayingScreen.np-queue-open .now-playing-queue-panel {
-    position: absolute !important;
-    inset: 12vh 6vw 5vh !important;
-    display: flex !important;
-    flex-direction: column !important;
-    width: auto !important;
-    height: auto !important;
-    max-width: none !important;
-    max-height: none !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 15px !important;
-    overflow: auto !important;
-    border: 1px solid var(--divider) !important;
-    border-radius: 18px !important;
-    color: var(--text-main) !important;
-    background: var(--bg-panel) !important;
-    box-shadow: 0 16px 46px rgba(0,0,0,.36);
-    z-index: 10;
-  }
-
-  #nowPlayingScreen.np-queue-open #nowPlayingArt,
-  #nowPlayingScreen.np-queue-open #nowPlayingTitle,
-  #nowPlayingScreen.np-queue-open #nowPlayingArtist,
-  #nowPlayingScreen.np-queue-open #nowPlayingLyricsPanel,
-  #nowPlayingScreen.np-queue-open #mobilePlayerMore,
-  #nowPlayingScreen.np-queue-open #pbFav,
-  #nowPlayingScreen.np-queue-open #npPlayerDock .pb-controls > button,
-  #nowPlayingScreen.np-queue-open #npPlayerDock #progressSlider,
-  #nowPlayingScreen.np-queue-open #npPlayerDock #timeTotal {
-    display: none !important;
-  }
-
-  #nowPlayingScreen.np-queue-open #npQueueToggle {
-    position: absolute !important;
-    top: 5vh !important;
-    right: 7vw !important;
-    left: auto !important;
-    z-index: 12 !important;
-    color: var(--accent) !important;
-  }
-
-  #nowPlayingScreen #mobilePlayerMenu {
-    position: fixed !important;
-    right: 10px !important;
-    bottom: calc(12px + env(safe-area-inset-bottom)) !important;
-    z-index: 1600 !important;
-    max-height: min(62dvh, 440px) !important;
-  }
-
-  body:has(#nowPlayingScreen:not(.hidden)) .mobile-bottom-nav {
-    display: none !important;
-  }
+@media(max-width:680px) and (max-height:600px){
+ #nowPlayingScreen:not(.hidden){overflow-y:auto!important}
+ #nowPlayingScreen #nowPlayingArt{width:min(54vw,33%);height:min(54vw,33%)}
+ #nowPlayingScreen #nowPlayingLyricsPanel{top:82%;height:27%}
+ #nowPlayingScreen #nowPlayingTitle{top:51%}
+ #nowPlayingScreen #nowPlayingArtist{top:56%}
+ #nowPlayingScreen #nowPlayingLyricsContent .lyrics-line,#nowPlayingScreen #nowPlayingLyricsContent .lyrics-plain-line{font-size:12px!important;line-height:1.2!important}
 }
 
 </style>
