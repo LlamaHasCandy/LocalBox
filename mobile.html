@@ -11418,102 +11418,210 @@ window.__LBM_MOBILE_CONTEXT = {
 (function(){
  'use strict';
  const mobileInit=()=>{
- const mq=window.matchMedia('(max-width:680px)');
- const menu=document.getElementById('mobilePlayerMenu');
- const grid=document.getElementById('mobilePlayerMenuGrid');
- const trigger=document.getElementById('mobilePlayerMore');
- const right=document.querySelector('.pb-right');
- const anchors=[];
- let installed=false;
+  const mq=window.matchMedia('(max-width:680px)');
+  const menu=document.getElementById('mobilePlayerMenu');
+  const grid=document.getElementById('mobilePlayerMenuGrid');
+  const playerTrigger=document.getElementById('mobilePlayerMore');
+  const libraryMenu=document.getElementById('mobileLibraryMenu');
+  const libraryTrigger=document.getElementById('mobileLibraryMenuTrigger');
+  const libraryClose=libraryMenu?.querySelector('[data-mobile-library-close]');
+  const anchors=[];
+  let controlsInstalled=false;
+  let playerMenuReturnFocus=null;
+  let libraryMenuReturnFocus=null;
+  let nowPlayingReturnFocus=null;
 
- function addOption(node,label,wide=false){
-  if(!node)return;
-  const marker=document.createComment('mobile-player-control-home');
-  node.before(marker);
-  anchors.push({node,marker});
-  const wrap=document.createElement('div');
-  wrap.className='mobile-player-option'+(wide?' mobile-option-wide':'');
-  const caption=document.createElement('span');
-  caption.textContent=label;
-  wrap.appendChild(caption);
-  wrap.appendChild(node);
-  if(label==='Sleep timer'){
-   const status=document.getElementById('sleepTimerLabel');
-   if(status){
-    const statusMarker=document.createComment('mobile-sleep-status-home');
-    status.before(statusMarker);
-    anchors.push({node:status,marker:statusMarker});
-    status.classList.add('sleep-status');
-    wrap.appendChild(status);
+  function focusable(root){
+   return [...(root?.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')||[])]
+    .filter(node=>!node.hidden&&node.getAttribute('aria-hidden')!=='true'&&node.getClientRects().length>0);
+  }
+
+  function addOption(node,label,wide=false){
+   if(!node||!grid)return;
+   const marker=document.createComment('mobile-player-control-home');
+   node.before(marker);
+   anchors.push({node,marker});
+   const wrapper=document.createElement('div');
+   wrapper.className='mobile-player-option'+(wide?' mobile-option-wide':'');
+   const caption=document.createElement('span');
+   caption.textContent=label;
+   wrapper.append(caption,node);
+   if(label==='Sleep timer'){
+    const status=document.getElementById('sleepTimerLabel');
+    if(status){
+     const statusMarker=document.createComment('mobile-sleep-status-home');
+     status.before(statusMarker);
+     anchors.push({node:status,marker:statusMarker});
+     status.classList.add('sleep-status');
+     wrapper.append(status);
+    }
+   }
+   grid.appendChild(wrapper);
+  }
+
+  function setupMobilePlayerMenu(){
+   if(controlsInstalled||!mq.matches)return;
+   controlsInstalled=true;
+   addOption(document.getElementById('btnShuffle'),'Shuffle');
+   addOption(document.getElementById('btnRepeat'),'Repeat');
+   addOption(document.getElementById('pbFav'),'Favorite current track');
+   addOption(document.getElementById('ytToggleBtn'),'Video window');
+   const rate=document.getElementById('playbackRateSelect');
+   addOption(rate?.parentElement,'Playback speed');
+   addOption(document.getElementById('sleepTimerBtn'),'Sleep timer');
+   addOption(document.querySelector('.pb-right .vol-container'),'Volume',true);
+   if(typeof YT_AVAILABLE==='undefined'||!YT_AVAILABLE){
+    const yt=document.getElementById('ytToggleBtn');
+    if(yt){yt.disabled=true;yt.title='Video playback requires an online build.';}
    }
   }
-  grid.appendChild(wrap);
- }
 
- function setupMobileMenu(){
-  if(installed||!mq.matches)return;
-  installed=true;
-  const pb=document.querySelector('.player-bar');
-  const pbFav=document.getElementById('pbFav');
-  addOption(document.getElementById('btnShuffle'),'Shuffle');
-  addOption(document.getElementById('btnRepeat'),'Repeat');
-  addOption(pbFav,'Favorite current track');
-  addOption(document.getElementById('ytToggleBtn'),'Video window');
-  const rate=document.getElementById('playbackRateSelect');
-  addOption(rate?.parentElement,'Playback speed');
-  addOption(document.getElementById('sleepTimerBtn'),'Sleep timer');
-  addOption(document.querySelector('.pb-right .vol-container'),'Volume',true);
-  if(typeof YT_AVAILABLE==='undefined'||!YT_AVAILABLE){
-   const yt=document.getElementById('ytToggleBtn');
-   if(yt){yt.disabled=true;yt.title='Video playback requires an online build.';}
+  function restorePlayerControls(){
+   if(!controlsInstalled)return;
+   for(const {node,marker} of anchors){
+    if(marker.parentNode){marker.parentNode.insertBefore(node,marker.nextSibling);marker.remove();}
+   }
+   anchors.length=0;
+   grid?.replaceChildren();
+   controlsInstalled=false;
   }
- }
 
- function restoreControls(){
-  if(!installed)return;
-  for(const {node,marker} of anchors){
-   if(marker.parentNode){marker.parentNode.insertBefore(node,marker.nextSibling);marker.remove();}
+  function closePlayerMenu(restoreFocus=true){
+   if(!menu||menu.hidden)return;
+   menu.hidden=true;
+   playerTrigger?.setAttribute('aria-expanded','false');
+   const target=playerMenuReturnFocus;
+   playerMenuReturnFocus=null;
+   if(restoreFocus)requestAnimationFrame(()=>{if(target?.isConnected)target.focus({preventScroll:true});else playerTrigger?.focus({preventScroll:true});});
   }
-  anchors.length=0;
-  grid.replaceChildren();
-  installed=false;
- }
+  window.toggleMobilePlayerMenu=function(force,restoreFocus=true){
+   if(!menu||!playerTrigger)return;
+   const open=typeof force==='boolean'?force:menu.hidden;
+   if(open&&!mq.matches)return;
+   if(open){
+    if(!menu.hidden)return;
+    closeLibraryMenu(false);
+    playerMenuReturnFocus=document.activeElement;
+    menu.hidden=false;
+    playerTrigger.setAttribute('aria-expanded','true');
+    requestAnimationFrame(()=>focusable(menu)[0]?.focus({preventScroll:true}));
+   }else closePlayerMenu(restoreFocus);
+  };
 
- window.toggleMobilePlayerMenu=function(force){
-  if(!mq.matches||!menu||!trigger)return;
-  const open=typeof force==='boolean'?force:menu.hidden;
-  menu.hidden=!open;
-  trigger.setAttribute('aria-expanded',String(open));
- };
+  function closeLibraryMenu(restoreFocus=true){
+   if(!libraryMenu||libraryMenu.hidden)return;
+   libraryMenu.hidden=true;
+   libraryTrigger?.setAttribute('aria-expanded','false');
+   const target=libraryMenuReturnFocus;
+   libraryMenuReturnFocus=null;
+   if(restoreFocus)requestAnimationFrame(()=>{if(target?.isConnected)target.focus({preventScroll:true});else libraryTrigger?.focus({preventScroll:true});});
+  }
+  window.toggleMobileLibraryMenu=function(force,restoreFocus=true){
+   if(!libraryMenu||!libraryTrigger)return;
+   const open=typeof force==='boolean'?force:libraryMenu.hidden;
+   if(open&&!mq.matches)return;
+   if(open){
+    if(!libraryMenu.hidden)return;
+    closePlayerMenu(false);
+    libraryMenuReturnFocus=document.activeElement;
+    libraryMenu.hidden=false;
+    libraryTrigger.setAttribute('aria-expanded','true');
+    requestAnimationFrame(()=>focusable(libraryMenu)[0]?.focus({preventScroll:true}));
+   }else closeLibraryMenu(restoreFocus);
+  };
 
- document.addEventListener('pointerdown',event=>{
-  if(!mq.matches||menu.hidden)return;
-  const target=event.target;
-  if(target instanceof Element&&!target.closest('#mobilePlayerMenu,#mobilePlayerMore'))window.toggleMobilePlayerMenu(false);
- });
- document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&!menu.hidden)window.toggleMobilePlayerMenu(false);
- });
+  window.mobileLibraryAction=function(action){
+   closeLibraryMenu(false);
+   switch(action){
+    case 'upload': window.openMediaImport('files'); break;
+    case 'playlist': window.createPlaylist(); break;
+    case 'smart': window.createSmartPlaylist(); break;
+    case 'youtube': window.promptYouTube(); break;
+    case 'favorites': window.nav('favorites'); break;
+    case 'history': window.nav('history'); break;
+    case 'account': window.nav('account'); break;
+    case 'export': window.exportData(); break;
+    case 'restore': document.getElementById('backupImport')?.click(); break;
+   }
+  };
 
- const originalToggle=window.toggleNowPlaying;
- window.toggleNowPlaying=function(force){
-  if(mq.matches)window.toggleMobilePlayerMenu(false);
-  return originalToggle?.(force);
- };
+  libraryClose?.addEventListener('click',()=>closeLibraryMenu());
+  libraryMenu?.addEventListener('keydown',event=>{
+   if(event.key!=='Tab')return;
+   const items=focusable(libraryMenu);
+   if(!items.length)return;
+   if(event.shiftKey&&document.activeElement===items[0]){event.preventDefault();items[items.length-1].focus();}
+   else if(!event.shiftKey&&document.activeElement===items[items.length-1]){event.preventDefault();items[0].focus();}
+  });
+  menu?.addEventListener('keydown',event=>{
+   if(event.key!=='Tab')return;
+   const items=focusable(menu);
+   if(!items.length)return;
+   if(event.shiftKey&&document.activeElement===items[0]){event.preventDefault();items[items.length-1].focus();}
+   else if(!event.shiftKey&&document.activeElement===items[items.length-1]){event.preventDefault();items[0].focus();}
+  });
 
- function apply(){
-  if(mq.matches){
-   setupMobileMenu();
+  document.addEventListener('pointerdown',event=>{
+   if(!(event.target instanceof Element))return;
+   if(menu&&!menu.hidden&&!event.target.closest('#mobilePlayerMenu,#mobilePlayerMore'))closePlayerMenu(false);
+   if(libraryMenu&&!libraryMenu.hidden&&!event.target.closest('#mobileLibraryMenu,#mobileLibraryMenuTrigger'))closeLibraryMenu(false);
+  });
+
+  const originalToggle=window.toggleNowPlaying;
+  window.toggleNowPlaying=function(force){
    const screen=document.getElementById('nowPlayingScreen');
-   if(screen&&!screen.classList.contains('hidden'))originalToggle?.(false);
-  }else{
-   window.toggleMobilePlayerMenu(false);
-   restoreControls();
+   const opening=typeof force==='boolean'?force:screen.classList.contains('hidden');
+   if(opening){
+    nowPlayingReturnFocus=document.activeElement;
+    closePlayerMenu(false);
+    closeLibraryMenu(false);
+   }
+   const result=originalToggle?.(force);
+   if(opening){
+    screen.setAttribute('aria-hidden','false');
+    requestAnimationFrame(()=>screen.querySelector('.now-playing-close')?.focus({preventScroll:true}));
+   }else{
+    screen.setAttribute('aria-hidden','true');
+    const target=nowPlayingReturnFocus;
+    nowPlayingReturnFocus=null;
+    requestAnimationFrame(()=>{if(target?.isConnected)target.focus({preventScroll:true});});
+   }
+   return result;
+  };
+
+  const nowPlaying=document.getElementById('nowPlayingScreen');
+  nowPlaying?.addEventListener('keydown',event=>{
+   if(event.key!=='Tab')return;
+   const items=focusable(nowPlaying);
+   if(!items.length){event.preventDefault();nowPlaying.focus();return;}
+   if(event.shiftKey&&document.activeElement===items[0]){event.preventDefault();items[items.length-1].focus();}
+   else if(!event.shiftKey&&document.activeElement===items[items.length-1]){event.preventDefault();items[0].focus();}
+  });
+
+  document.addEventListener('keydown',event=>{
+   if(event.key!=='Escape')return;
+   if(libraryMenu&&!libraryMenu.hidden){event.preventDefault();event.stopImmediatePropagation();closeLibraryMenu();return;}
+   if(menu&&!menu.hidden){event.preventDefault();event.stopImmediatePropagation();closePlayerMenu();return;}
+   if(nowPlaying&&!nowPlaying.classList.contains('hidden')){
+    if(!document.getElementById('lbmDialogOverlay')?.hidden||document.querySelector('.modal-overlay.show'))return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(nowPlaying.classList.contains('np-queue-open'))window.toggleNowPlayingQueue(false);
+    else window.toggleNowPlaying(false);
+   }
+  },true);
+
+  function apply(){
+   if(mq.matches)setupMobilePlayerMenu();
+   else{
+    // Closing must work after leaving the mobile breakpoint too.
+    closePlayerMenu(false);
+    closeLibraryMenu(false);
+    restorePlayerControls();
+   }
   }
- }
- apply();
- if(mq.addEventListener)mq.addEventListener('change',apply);
- else mq.addListener(apply);
+  apply();
+  if(mq.addEventListener)mq.addEventListener('change',apply);
+  else mq.addListener(apply);
  };
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mobileInit,{once:true});else mobileInit();
 })();</script>
