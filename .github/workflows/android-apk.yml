@@ -6,7 +6,10 @@ on:
     branches:
       - mobile-experimental
     paths:
-      - "mobile/**"
+      - "mobile/app/**"
+      - "mobile/build.gradle.kts"
+      - "mobile/gradle.properties"
+      - "mobile/settings.gradle.kts"
       - ".github/workflows/android-apk.yml"
       - "mobile.html"
 
