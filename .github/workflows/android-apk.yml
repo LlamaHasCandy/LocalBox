@@ -8,7 +8,7 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/android-apk.yml"
-      - "winter-beta.html"
+      - "mobile.html"
 
 permissions:
   contents: read
@@ -40,7 +40,7 @@ jobs:
       - name: Stage LocalBox offline build
         run: |
           mkdir -p mobile/app/src/main/assets
-          cp winter-beta.html mobile/app/src/main/assets/index.html
+          cp mobile.html mobile/app/src/main/assets/index.html
 
       - name: Build debug APK
         working-directory: mobile
