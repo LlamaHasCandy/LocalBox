@@ -5663,13 +5663,46 @@ window.toggleNowPlayingQueue = function(force, event) {
 const npBar = document.querySelector('.player-bar');
 const npBarHome = document.createComment('player-bar-home');
 npBar.before(npBarHome);
+function moveMobileNowPlayingOption(nodeId, label, target, opening, placement = 'append') {
+    const grid = document.getElementById('mobilePlayerMenuGrid');
+    const node = document.getElementById(nodeId);
+    if (!grid || !node || !target) return;
+    const wrapper = Array.from(grid.children).find(item =>
+        item.firstElementChild?.textContent?.trim() === label
+    );
+    if (!wrapper) return;
+    if (opening && wrapper.contains(node)) {
+        if (placement === 'prepend') target.prepend(node);
+        else target.append(node);
+    } else if (!opening && !wrapper.contains(node)) {
+        wrapper.append(node);
+    }
+}
+
+function syncMobileNowPlayingControls(opening) {
+    if (typeof isMobilePresentation !== 'function' || !isMobilePresentation()) return;
+    const controls = npBar.querySelector('.pb-controls');
+    const left = npBar.querySelector('.pb-left');
+    moveMobileNowPlayingOption('btnShuffle', 'Shuffle', controls, opening, 'prepend');
+    moveMobileNowPlayingOption('btnRepeat', 'Repeat', controls, opening, 'append');
+    moveMobileNowPlayingOption('pbFav', 'Favorite current track', left, opening, 'append');
+
+    const menuGrid = document.getElementById('mobilePlayerMenuGrid');
+    menuGrid?.querySelectorAll('.mobile-player-option').forEach(option => {
+        const label = option.firstElementChild?.textContent?.trim();
+        option.hidden = opening && ['Shuffle', 'Repeat', 'Favorite current track'].includes(label);
+    });
+}
+
 function dockNowPlayingBar(open) {
     const viewTools = document.getElementById('npViewTools');
     if (open) {
         document.getElementById('npPlayerDock').append(npBar);
         npBar.querySelector('.pb-right').prepend(viewTools);
         viewTools.hidden = false;
+        syncMobileNowPlayingControls(true);
     } else {
+        syncMobileNowPlayingControls(false);
         viewTools.hidden = true;
         document.getElementById('nowPlayingScreen').append(viewTools);
         npBarHome.after(npBar);
