@@ -998,7 +998,7 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
  #mobilePlayerMore svg{width:20px;height:20px}
  #nowPlayingScreen{display:none!important}
  .mobile-player-menu[hidden]{display:none!important}
- .mobile-player-menu{position:fixed;z-index:89;right:10px;bottom:calc(62px + env(safe-area-inset-bottom) + 84px + 9px);width:min(300px,calc(100vw - 20px));max-height:min(56dvh,430px);overflow:auto;padding:12px;border:1px solid var(--divider);border-radius:17px;background:var(--bg-panel);color:var(--text-main);box-shadow:0 16px 42px rgba(0,0,0,.48);overscroll-behavior:contain}
+ .mobile-player-menu{position:fixed;z-index:140;right:10px;bottom:calc(62px + env(safe-area-inset-bottom) + 84px + 9px);width:min(300px,calc(100vw - 20px));max-height:min(56dvh,430px);overflow:auto;padding:12px;border:1px solid var(--divider);border-radius:17px;background:var(--bg-panel);color:var(--text-main);box-shadow:0 16px 42px rgba(0,0,0,.48);overscroll-behavior:contain}
  .mobile-player-menu-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 9px;border-bottom:1px solid var(--divider);margin-bottom:10px}
  .mobile-player-menu-header strong{font-size:14px}
  .mobile-player-menu-header .icon-btn{width:36px;min-width:36px;height:36px;min-height:36px;font-size:22px}
@@ -1092,6 +1092,7 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
  #phase4MediaFullscreen,#localVideo::-webkit-media-controls-fullscreen-button,#mobilePlayerMore{display:none!important}
  .now-playing-screen,.now-playing-screen:fullscreen{display:grid!important;position:fixed;inset:auto 0 0;width:100%;height:min(88dvh,780px);max-height:88dvh;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;gap:8px;padding:44px 12px calc(8px + env(safe-area-inset-bottom));border:1px solid var(--divider);border-bottom:0;border-radius:23px 23px 0 0;background:var(--bg-panel);color:var(--text-main);z-index:120;overflow:hidden;box-shadow:0 -16px 48px rgba(0,0,0,.34);backdrop-filter:blur(18px)}
  .now-playing-screen.hidden{display:none!important}
+ .mobile-player-menu{bottom:12px;right:10px;z-index:140}
  .now-playing-close{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:44px;height:32px;display:grid;place-items:center;border-radius:18px;background:var(--bg-elevated);color:var(--text-main)}
  .now-playing-stage{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;margin:0;overflow:auto}
  .now-playing-art-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 4px;min-height:0}
@@ -10077,6 +10078,7 @@ initDB().then(() => {
 <script>
 (function(){
  'use strict';
+ const mobileInit=()=>{
  const mq=window.matchMedia('(max-width:680px)');
  let mobileArtistObserver=null;
  const make=(tag,cls)=>{const node=document.createElement(tag);node.className=cls;return node;};
@@ -10191,12 +10193,14 @@ initDB().then(() => {
   if(view==='home')renderMobileHome();
   return result;
  };
-})();
-</script>
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mobileInit,{once:true});else mobileInit();
+})();</script>
 
 <script>
 (function(){
  'use strict';
+ const mobileInit=()=>{
  const mq=window.matchMedia('(max-width:680px)');
  const menu=document.getElementById('mobilePlayerMenu');
  const grid=document.getElementById('mobilePlayerMenuGrid');
@@ -10276,7 +10280,7 @@ initDB().then(() => {
 
  const originalToggle=window.toggleNowPlaying;
  window.toggleNowPlaying=function(force){
-  if(mq.matches)return;
+  if(mq.matches)window.toggleMobilePlayerMenu(false);
   return originalToggle?.(force);
  };
 
@@ -10293,7 +10297,8 @@ initDB().then(() => {
  apply();
  if(mq.addEventListener)mq.addEventListener('change',apply);
  else mq.addListener(apply);
-})();
-</script>
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mobileInit,{once:true});else mobileInit();
+})();</script>
 </body>
 </html>
