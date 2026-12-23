@@ -10325,8 +10325,6 @@ window.__LBM_MOBILE_CONTEXT = {
   items.forEach(item=>root.appendChild(createAlbumCard(item)));
  }
 
- const renderOriginal=window.renderLibraryCards;
- if(typeof renderOriginal==='function')window.renderLibraryCards=function(){renderOriginal();renderMobileHome();};
  function resetMobileContentScroll(){
   const scroller=document.getElementById('mainScroll');
   if(!scroller)return;
