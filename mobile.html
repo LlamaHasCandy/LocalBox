@@ -11355,8 +11355,31 @@ window.__LBM_MOBILE_CONTEXT = {
 
  const renderOriginal=window.renderLibraryCards;
  if(typeof renderOriginal==='function')window.renderLibraryCards=function(){renderOriginal();renderMobileHome();};
+ function resetMobileContentScroll(){
+  const scroller=document.getElementById('mainScroll');
+  if(!scroller)return;
+  scroller.scrollTop=0;
+  if(typeof scroller.scrollTo==='function')scroller.scrollTo({top:0,left:0,behavior:'auto'});
+ }
+ function updateMobileNavState(view){
+  const aliases={home:'home','all-songs':'home',playlist:'home',smart:'home','mobile-albums':'home',search:'search',artists:'artists',artist:'artists',album:'artists',settings:'settings'};
+  const current=aliases[view]||null;
+  document.querySelectorAll('.mobile-nav-btn[data-mobile-view]').forEach(button=>{
+   const selected=button.dataset.mobileView===current;
+   button.classList.toggle('active',selected);
+   if(selected)button.setAttribute('aria-current','page');
+   else button.removeAttribute('aria-current');
+  });
+ }
+ window.updateMobileNavState=updateMobileNavState;
+
+ const renderOriginal=window.renderLibraryCards;
+ if(typeof renderOriginal==='function')window.renderLibraryCards=function(){renderOriginal();renderMobileHome();};
  const navOriginal=window.nav;
  if(typeof navOriginal==='function')window.nav=function(view,filter=''){
+  const changed=STATE.currentView!==view||STATE.currentFilter!==filter;
+  window.toggleMobileLibraryMenu?.(false,false);
+  window.toggleMobilePlayerMenu?.(false,false);
   if(view==='mobile-albums'){
    navOriginal('home');
    const library=document.getElementById('libraryView');
@@ -11367,18 +11390,26 @@ window.__LBM_MOBILE_CONTEXT = {
     renderAllAlbums();
    }
    STATE.currentView='mobile-albums';STATE.currentFilter='';
-   document.querySelectorAll('.mobile-nav-btn[data-mobile-view]').forEach(button=>button.classList.toggle('active',button.dataset.mobileView==='home'));
+   updateMobileNavState('mobile-albums');
+   resetMobileContentScroll();
+   document.getElementById('mobileAllAlbumsHeading')?.focus({preventScroll:true});
    return;
   }
   document.getElementById('mobileAllAlbumsView')?.setAttribute('hidden','');
   document.getElementById('libraryView')?.classList.remove('mobile-albums-mode');
   const result=navOriginal(view,filter);
-  const active=['artist','album','artists'].includes(view)?'artists':['playlist','smart','all-songs','home','favorites','history','account','mobile-albums'].includes(view)?'home':view;
-  document.querySelectorAll('.mobile-nav-btn[data-mobile-view]').forEach(button=>button.classList.toggle('active',button.dataset.mobileView===active));
+  updateMobileNavState(view);
+  if(changed)resetMobileContentScroll();
   if(view==='home')renderMobileHome();
   return result;
  };
+ updateMobileNavState(STATE.currentView||'home');
  if(STATE.currentView==='home')renderMobileHome();
+ if(mq.addEventListener)mq.addEventListener('change',event=>{
+  if(!event.matches)return;
+  if(STATE.currentView==='home')renderMobileHome();
+  else if(STATE.currentView==='mobile-albums')renderAllAlbums();
+ });
  };
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mobileInit,{once:true});else mobileInit();
 })();</script>
