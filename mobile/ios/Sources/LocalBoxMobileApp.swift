@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import AVFoundation
+import UIKit
 
 @main
 struct LocalBoxMobileApp: App {
