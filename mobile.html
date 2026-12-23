@@ -965,6 +965,7 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
 @media(prefers-reduced-motion:reduce){.mobile-quick-tile,.mobile-nav-btn{transition:none!important}}
 
 
+.mobile-player-more{display:none!important}
 /* Mobile control sizing: reserve real hit targets instead of shrinking icon clusters. */
 @media(max-width:680px){
  .topbar>div[style="flex:1"]{display:none!important}
@@ -10046,7 +10047,13 @@ initDB().then(() => {
   wrap.appendChild(node);
   if(label==='Sleep timer'){
    const status=document.getElementById('sleepTimerLabel');
-   if(status){status.classList.add('sleep-status');wrap.appendChild(status);}
+   if(status){
+    const statusMarker=document.createComment('mobile-sleep-status-home');
+    status.before(statusMarker);
+    anchors.push({node:status,marker:statusMarker});
+    status.classList.add('sleep-status');
+    wrap.appendChild(status);
+   }
   }
   grid.appendChild(wrap);
  }
