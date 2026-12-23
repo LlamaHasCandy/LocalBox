@@ -2,7 +2,7 @@
 <head>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='20' font-size='20'%3E%E2%99%AA%3C/text%3E%3C/svg%3E">
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>LocalBox Music 0.8.2 — Mobile Experimental</title>
 <style>
     :root {
@@ -2324,13 +2324,19 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
                 </div>
                 <section id="mobileHomeAlbums" class="mobile-home-shelf" aria-label="Albums"></section>
                 <h2 class="mobile-shelf-heading" id="mobilePlaylistHeading">Playlists</h2>
-                <p class="mobile-empty-playlists" id="mobileEmptyPlaylists" hidden>No playlists yet. Create one to get started.</p>
+                <div class="mobile-empty-playlists" id="mobileEmptyPlaylists" hidden>
+                    <span>No playlists yet. Create your first one.</span>
+                    <div class="mobile-empty-playlist-actions">
+                        <button type="button" onclick="createPlaylist()">＋ New playlist</button>
+                        <button type="button" onclick="createSmartPlaylist()">✦ Smart playlist</button>
+                    </div>
+                </div>
                 <div id="libraryCardGrid" class="library-card-grid"></div>
                 <section id="mobileHomeArtists" class="mobile-home-shelf" aria-label="Artists"></section>
                 <section id="mobileAllAlbumsView" class="mobile-all-albums-view" hidden aria-label="All Albums">
                     <div class="mobile-all-albums-heading">
                         <button type="button" class="mobile-back-button" onclick="nav('home')" aria-label="Back to Home">←</button>
-                        <h2>All Albums</h2>
+                        <h2 id="mobileAllAlbumsHeading" tabindex="-1">All Albums</h2>
                     </div>
                     <div id="mobileAllAlbumsGrid" class="mobile-all-albums-grid"></div>
                     <p id="mobileAllAlbumsEmpty" class="mobile-empty-playlists" hidden>No albums found. Add music with album tags to see albums here.</p>
@@ -2660,9 +2666,9 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
 
 <!-- MOBILE BOTTOM NAVIGATION -->
 <nav class="mobile-bottom-nav" aria-label="Main navigation">
- <button class="mobile-nav-btn active" data-mobile-view="home" onclick="nav('home')" aria-label="Home" title="Home"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7"/></svg></button>
+ <button class="mobile-nav-btn active" data-mobile-view="home" aria-current="page" onclick="nav('home')" aria-label="Home" title="Home"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7"/></svg></button>
  <button class="mobile-nav-btn" data-mobile-view="search" onclick="nav('search')" aria-label="Search" title="Search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
- <button class="mobile-nav-btn mobile-nav-add" onclick="openMediaImportDialog(event)" aria-label="Add music" title="Add music">+</button>
+ <button class="mobile-nav-btn mobile-nav-add" id="mobileLibraryMenuTrigger" type="button" onclick="toggleMobileLibraryMenu()" aria-label="Add music and library tools" aria-haspopup="dialog" aria-controls="mobileLibraryMenu" aria-expanded="false" title="Add and library tools">+</button>
  <button class="mobile-nav-btn" data-mobile-view="artists" onclick="nav('artists')" aria-label="Artists" title="Artists">♫</button>
  <button class="mobile-nav-btn" data-mobile-view="settings" onclick="nav('settings')" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M19.07 4.93l-2.12 2.12M7.05 16.95l2.12 2.12"/><circle cx="12" cy="12" r="7"/></svg></button>
 </nav>
@@ -2680,9 +2686,9 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
     <div class="pb-center">
         <div class="pb-controls">
             <button class="icon-btn" id="btnShuffle" onclick="toggleShuffle()" title="Shuffle" aria-label="Toggle shuffle"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h3c4 0 7 12 11 12h4m-4-4 4 4-4 4M3 18h3l4-4m4-4 4-4h3m-4-4 4 4-4 4"/></svg></button>
-            <button class="icon-btn" onclick="prevSong()" title="Previous track" aria-label="Previous track"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5v14M19 5 8 12l11 7z" fill="currentColor"/></svg></button>
+            <button class="icon-btn" id="btnPrevious" onclick="prevSong()" title="Previous track" aria-label="Previous track"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5v14M19 5 8 12l11 7z" fill="currentColor"/></svg></button>
             <button class="play-btn" id="btnPlay" onclick="togglePlay()" aria-label="Play or pause"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 12 7-12 7z" fill="currentColor" stroke="none"/></svg></button>
-            <button class="icon-btn" onclick="nextSong(true)" title="Next track" aria-label="Next track"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5v14M5 5l11 7-11 7z" fill="currentColor"/></svg></button>
+            <button class="icon-btn" id="btnNext" onclick="nextSong(true)" title="Next track" aria-label="Next track"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5v14M5 5l11 7-11 7z" fill="currentColor"/></svg></button>
             <button class="icon-btn" id="btnRepeat" onclick="toggleRepeat()" title="Repeat"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/></svg></button>
         </div>
         <div class="timeline">
@@ -2708,12 +2714,41 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
         </button>
     </div>
 </div>
-<div id="mobilePlayerMenu" class="mobile-player-menu" hidden role="region" aria-label="More playback controls">
-    <div class="mobile-player-menu-header"><strong>Playback options</strong><button type="button" class="icon-btn" onclick="toggleMobilePlayerMenu(false)" aria-label="Close playback options">×</button></div>
+<div id="mobileLibraryMenu" class="mobile-library-menu" hidden role="dialog" aria-modal="true" aria-labelledby="mobileLibraryMenuTitle" tabindex="-1">
+    <div class="mobile-library-menu-header">
+        <strong id="mobileLibraryMenuTitle">Library &amp; tools</strong>
+        <button type="button" class="icon-btn" data-mobile-library-close aria-label="Close library menu">×</button>
+    </div>
+    <div class="mobile-library-menu-section">
+        <span class="mobile-library-menu-label">Create and import</span>
+        <button type="button" class="mobile-library-action" onclick="mobileLibraryAction('upload')"><span>＋</span><span><strong>Upload music</strong><small>Audio, video, folders or ZIPs</small></span></button>
+        <button type="button" class="mobile-library-action" onclick="mobileLibraryAction('playlist')"><span>▤</span><span><strong>New playlist</strong><small>Create a regular playlist</small></span></button>
+        <button type="button" class="mobile-library-action" onclick="mobileLibraryAction('smart')"><span>✦</span><span><strong>Smart playlist</strong><small>Build a rule-based collection</small></span></button>
+        <button type="button" class="mobile-library-action" onclick="mobileLibraryAction('youtube')"><span>▶</span><span><strong>Add YouTube</strong><small>Add an online track</small></span></button>
+    </div>
+    <div class="mobile-library-menu-section">
+        <span class="mobile-library-menu-label">Your library</span>
+        <div class="mobile-library-shortcuts">
+            <button type="button" onclick="mobileLibraryAction('favorites')">♥ Favorites</button>
+            <button type="button" onclick="mobileLibraryAction('history')">◷ History</button>
+            <button type="button" onclick="mobileLibraryAction('account')">♙ Account</button>
+        </div>
+    </div>
+    <div class="mobile-library-menu-section">
+        <span class="mobile-library-menu-label">Backups</span>
+        <div class="mobile-library-shortcuts">
+            <button type="button" onclick="mobileLibraryAction('export')">⇧ Export backup</button>
+            <button type="button" onclick="mobileLibraryAction('restore')">↩ Restore backup</button>
+        </div>
+    </div>
+</div>
+
+<div id="mobilePlayerMenu" class="mobile-player-menu" hidden role="dialog" aria-modal="true" aria-labelledby="mobilePlayerMenuLabel" tabindex="-1">
+    <div class="mobile-player-menu-header"><strong id="mobilePlayerMenuLabel">Playback options</strong><button type="button" class="icon-btn" onclick="toggleMobilePlayerMenu(false)" aria-label="Close playback options">×</button></div>
     <div id="mobilePlayerMenuGrid" class="mobile-player-menu-grid"></div>
 </div>
 
-<div id="nowPlayingScreen" class="now-playing-screen hidden" data-view="artwork" aria-label="Now playing">
+<div id="nowPlayingScreen" class="now-playing-screen hidden" data-view="artwork" role="dialog" aria-modal="true" aria-labelledby="nowPlayingTitle" aria-hidden="true" tabindex="-1">
     <button class="now-playing-close" type="button" onclick="toggleNowPlaying(false)" aria-label="Collapse player" title="Collapse player"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="now-playing-stage">
         <img id="npBackdropArt" class="np-backdrop-art" alt="" aria-hidden="true" hidden>
