@@ -7,13 +7,16 @@ import android.os.Bundle
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.webkit.WebViewAssetLoader
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
+    private lateinit var assetLoader: WebViewAssetLoader
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
 
     private val filePicker = registerForActivityResult(
@@ -27,29 +30,48 @@ class MainActivity : ComponentActivity() {
             return@registerForActivityResult
         }
 
-        val data = result.data
         val uris = mutableListOf<Uri>()
-        data?.clipData?.let { clip ->
-            for (i in 0 until clip.itemCount) {
-                clip.getItemAt(i).uri?.let(uris::add)
+        result.data?.clipData?.let { clip ->
+            for (index in 0 until clip.itemCount) {
+                clip.getItemAt(index).uri?.let(uris::add)
             }
         }
-        if (uris.isEmpty()) data?.data?.let(uris::add)
+        if (uris.isEmpty()) result.data?.data?.let(uris::add)
         callback.onReceiveValue(uris.takeIf { it.isNotEmpty() }?.toTypedArray())
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
         webView = WebView(this)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
-        webView.settings.allowFileAccess = true
+        webView.settings.allowFileAccess = false
+        // SAF-selected content URIs are used by the browser file chooser.
         webView.settings.allowContentAccess = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.settings.setSupportMultipleWindows(false)
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                return request?.let { assetLoader.shouldInterceptRequest(it.url) }
+            }
+
+            @Suppress("DEPRECATION")
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                url: String?
+            ): WebResourceResponse? {
+                return url?.let { assetLoader.shouldInterceptRequest(Uri.parse(it)) }
+            }
+
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: WebResourceRequest?
@@ -62,14 +84,34 @@ class MainActivity : ComponentActivity() {
                 filePathCallback: ValueCallback<Array<Uri>>?,
                 fileChooserParams: FileChooserParams?
             ): Boolean {
+                if (filePathCallback == null) return false
                 fileChooserCallback?.onReceiveValue(null)
                 fileChooserCallback = filePathCallback
 
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "audio/*"
-                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                val intent = try {
+                    fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                        putExtra(
+                            Intent.EXTRA_MIME_TYPES,
+                            arrayOf("audio/*", "video/mp4", "application/zip", "application/x-zip-compressed")
+                        )
+                    }
+                } catch (_: Exception) {
+                    Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                        putExtra(
+                            Intent.EXTRA_MIME_TYPES,
+                            arrayOf("audio/*", "video/mp4", "application/zip", "application/x-zip-compressed")
+                        )
+                    }
                 }
+
+                if (fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                }
+
                 return try {
                     filePicker.launch(intent)
                     true
@@ -83,7 +125,7 @@ class MainActivity : ComponentActivity() {
 
         setContentView(webView)
         if (savedInstanceState == null) {
-            webView.loadUrl("file:///android_asset/index.html")
+            webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         } else {
             webView.restoreState(savedInstanceState)
         }
