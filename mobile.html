@@ -1257,7 +1257,6 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
                     <div id="mobileAllAlbumsGrid" class="mobile-all-albums-grid"></div>
                     <p id="mobileAllAlbumsEmpty" class="mobile-empty-playlists" hidden>No albums found. Add music with album tags to see albums here.</p>
                 </section>
-                <section id="mobileHomeArtists" class="mobile-home-shelf" aria-label="Artists"></section>
             </section>
             
             <div id="dropZone" role="button" tabindex="0" aria-label="Upload audio files, videos, folders or ZIPs to All Songs" style="border:2px dashed var(--divider); padding:40px; text-align:center; border-radius:12px; color:var(--text-sub); margin-top:20px; cursor:pointer;" onclick="openMediaImportDialog(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();openMediaImportDialog(event);}">
@@ -4967,7 +4966,17 @@ window.togglePlay = async function() {
     }
 };
 
+function isMobilePresentation() {
+    const viewportWidth = window.visualViewport?.width || window.innerWidth || document.documentElement.clientWidth;
+    const mobileBrowser = Boolean(navigator.userAgentData?.mobile) || /Android.*Mobile|iPhone|iPod|Windows Phone/i.test(navigator.userAgent || '');
+    return viewportWidth <= 680 || window.matchMedia('(max-width:680px)').matches || mobileBrowser;
+}
+
 window.toggleMediaFullscreen = async function() {
+    if (isMobilePresentation()) {
+        showToast('Video fullscreen is not available in the mobile layout yet.', true);
+        return;
+    }
     const mode = STATE.playbackMode;
     const target = mode === 'video' ? document.getElementById('localVideo') :
         mode === 'youtube' ? document.getElementById('ytEngine') : null;
@@ -4980,7 +4989,7 @@ window.toggleMediaFullscreen = async function() {
     } catch (_) { showToast('Fullscreen could not open. Try from the video window.',true); }
 };
 function updatePlayStateUI() {
-    document.getElementById('phase4MediaFullscreen').hidden = !STATE.activeId || !['video','youtube'].includes(STATE.playbackMode);
+    document.getElementById('phase4MediaFullscreen').hidden = isMobilePresentation() || !STATE.activeId || !['video','youtube'].includes(STATE.playbackMode);
     document.dispatchEvent(new Event('lbm-playback-state'));
     syncVisualizer();
     syncAudioIdle();
@@ -5094,11 +5103,14 @@ function dockNowPlayingBar(open) {
         npBarHome.after(npBar);
     }
 }
+let nowPlayingNativeFullscreen = false;
+
 window.toggleNowPlaying = function(forceOpen) {
     const screen = document.getElementById('nowPlayingScreen');
     const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : screen.classList.contains('hidden');
     screen.classList.toggle('hidden', !shouldOpen);
     dockNowPlayingBar(shouldOpen);
+
     if (shouldOpen) {
         window.setNowPlayingView('artwork');
         window.toggleNowPlayingQueue(false);
@@ -5109,30 +5121,45 @@ window.toggleNowPlaying = function(forceOpen) {
             if (song) {
                 const meta = getMeta(song);
                 document.getElementById('nowPlayingTitle').textContent = meta.title;
-                renderArtistLinks(document.getElementById('nowPlayingArtist'),song);
+                renderArtistLinks(document.getElementById('nowPlayingArtist'), song);
                 fetchArtworkAsync(song, document.getElementById('nowPlayingArt'));
             }
         }
-        if (!window.matchMedia('(max-width:680px)').matches && screen.requestFullscreen && document.fullscreenElement !== screen) {
+
+        // Phones use the CSS bottom sheet. Never launch native browser fullscreen there.
+        const allowNativeFullscreen = !isMobilePresentation() &&
+            typeof screen.requestFullscreen === 'function' &&
+            document.fullscreenElement !== screen;
+        nowPlayingNativeFullscreen = allowNativeFullscreen;
+        if (allowNativeFullscreen) {
             try {
                 const request = screen.requestFullscreen();
-                if (request && typeof request.catch === 'function') request.catch(() => {});
-            } catch (error) {}
+                if (request && typeof request.catch === 'function') {
+                    request.catch(() => { nowPlayingNativeFullscreen = false; });
+                }
+            } catch (error) {
+                nowPlayingNativeFullscreen = false;
+            }
         }
-    } else if (document.fullscreenElement === screen && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
+    } else {
+        const wasNativeFullscreen = nowPlayingNativeFullscreen;
+        nowPlayingNativeFullscreen = false;
+        if (wasNativeFullscreen && document.fullscreenElement === screen && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+        }
     }
 };
 
 document.addEventListener('fullscreenchange', () => {
     const screen = document.getElementById('nowPlayingScreen');
-    if (!document.fullscreenElement && !screen.classList.contains('hidden')) {
+    // Only auto-close when the desktop Now Playing screen itself exits native fullscreen.
+    // Mobile bottom sheets are not tied to document.fullscreenElement.
+    if (!document.fullscreenElement && nowPlayingNativeFullscreen) {
+        nowPlayingNativeFullscreen = false;
         screen.classList.add('hidden');
         dockNowPlayingBar(false);
     }
 });
-
-
 
 document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
