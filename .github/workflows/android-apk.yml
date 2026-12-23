@@ -62,7 +62,7 @@ jobs:
                       self.current = []
               def handle_endtag(self, tag):
                   if tag == "script" and self.in_inline_script:
-                      self.scripts.append("\\n".join(self.current))
+                      self.scripts.append("\n".join(self.current))
                       self.in_inline_script = False
               def handle_data(self, data):
                   if self.in_inline_script:
