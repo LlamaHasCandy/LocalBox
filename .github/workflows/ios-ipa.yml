@@ -1,0 +1,127 @@
+name: LocalBox iOS Experimental Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - mobile-experimental
+    paths:
+      - "mobile.html"
+      - "mobile/ios/**"
+      - ".github/workflows/ios-ipa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    name: Build iOS app and unsigned IPA
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Show Xcode toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: mobile/ios
+        run: xcodegen generate --spec project.yml
+
+      - name: Validate bundled mobile HTML JavaScript
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess
+          import tempfile
+
+          class ScriptExtractor(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.in_script = False
+                  self.current = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script" and not dict(attrs).get("src"):
+                      self.in_script = True
+                      self.current = []
+
+              def handle_endtag(self, tag):
+                  if tag == "script" and self.in_script:
+                      self.scripts.append("\\n".join(self.current))
+                      self.in_script = False
+
+              def handle_data(self, data):
+                  if self.in_script:
+                      self.current.append(data)
+
+          parser = ScriptExtractor()
+          parser.feed(Path("mobile.html").read_text(encoding="utf-8"))
+          if not parser.scripts:
+              raise SystemExit("No inline JavaScript found in mobile.html")
+
+          for index, source in enumerate(parser.scripts, 1):
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as script:
+                  script.write(source)
+                  script.flush()
+                  subprocess.run(["node", "--check", script.name], check=True)
+              print(f"Inline script {index}: syntax OK")
+          PY
+
+      - name: Build iOS Simulator app
+        working-directory: mobile/ios
+        run: |
+          xcodebuild \
+            -project LocalBoxMobile.xcodeproj \
+            -scheme LocalBoxMobile \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/LocalBoxSimulator" \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Package Simulator app
+        run: |
+          APP="$RUNNER_TEMP/LocalBoxSimulator/Build/Products/Debug-iphonesimulator/LocalBoxMobile.app"
+          test -d "$APP"
+          mkdir -p artifacts
+          ditto -c -k --sequesterRsrc --keepParent "$APP" artifacts/LocalBox-iOS-Simulator.zip
+
+      - name: Build iOS device app
+        working-directory: mobile/ios
+        run: |
+          xcodebuild \
+            -project LocalBoxMobile.xcodeproj \
+            -scheme LocalBoxMobile \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/LocalBoxDevice" \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Package unsigned IPA
+        run: |
+          APP="$RUNNER_TEMP/LocalBoxDevice/Build/Products/Release-iphoneos/LocalBoxMobile.app"
+          test -d "$APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" artifacts
+          ditto "$APP" "$RUNNER_TEMP/ipa/Payload/LocalBoxMobile.app"
+          (cd "$RUNNER_TEMP/ipa" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/artifacts/LocalBox-iOS-unsigned.ipa" Payload)
+          echo "Created unsigned IPA package. It is not installable on a physical iPhone until it is signed with a valid Apple provisioning profile."
+
+      - name: Upload iOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: localbox-ios-experimental
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
