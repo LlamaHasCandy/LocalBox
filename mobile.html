@@ -1030,6 +1030,120 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
  #mobilePlayerMore{width:38px;min-width:38px;flex-basis:38px;height:38px;min-height:38px;padding:9px}
 }
 
+ 
+/* December 23 mobile mockup: shortcut rail, artwork shelves, compact now-playing. */
+@media(max-width:680px){
+ body{padding-bottom:calc(136px + env(safe-area-inset-bottom))}
+ body:has(#libraryView:not(.hidden)) .page-header{display:none!important}
+ #libraryView>div:first-child{display:none!important}
+ .mobile-quick-actions{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;margin:0 -14px 22px;padding:2px 14px 8px;scroll-snap-type:x mandatory;scrollbar-width:none}
+ .mobile-quick-actions::-webkit-scrollbar{display:none}
+ .mobile-quick-tile{flex:0 0 114px;width:114px;min-width:114px;height:110px;min-height:110px;padding:12px;border:1px solid var(--divider);border-radius:22px;background:var(--bg-elevated);color:var(--text-main);display:flex;align-items:center;justify-content:center;gap:8px;scroll-snap-align:start;text-align:center}
+ .mobile-quick-icon{display:none}
+ .mobile-quick-tile strong{font-size:16px;font-weight:750;line-height:1.2}
+ .mobile-secondary-actions{display:none!important}
+ .mobile-shelf-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 11px}
+ .mobile-shelf-title-row h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.025em}
+ .mobile-see-all{flex:0 0 auto;padding:6px 2px;background:transparent;color:var(--text-sub);font-size:12px;font-weight:650}
+ #mobileHomeAlbums,#mobileHomeArtists{display:block;margin:0 0 22px}
+ .mobile-home-grid.mobile-horizontal-rail{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;margin:0 -14px;padding:0 14px 8px;scroll-snap-type:x mandatory;scrollbar-width:none}
+ .mobile-horizontal-rail::-webkit-scrollbar{display:none}
+ .mobile-album-card,.mobile-artist-card{flex:0 0 126px;width:126px;min-width:126px;padding:0;border:0;border-radius:0;background:transparent;display:flex;flex-direction:column;gap:7px;text-align:left;scroll-snap-align:start}
+ .mobile-cover-art{width:126px;height:126px;aspect-ratio:1;border-radius:12px}
+ .mobile-album-card strong,.mobile-artist-card strong{font-size:12px;font-weight:650}
+ .mobile-album-card small,.mobile-artist-card small{font-size:11px;color:var(--text-sub)}
+ .mobile-artist-art{width:126px;height:126px;aspect-ratio:1}
+ .mobile-shelf-heading{display:block;margin:4px 0 10px;font-size:19px;font-weight:800}
+ #libraryCardGrid{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;margin:0 -14px 22px;padding:0 14px 9px;scroll-snap-type:x mandatory;scrollbar-width:none}
+ #libraryCardGrid::-webkit-scrollbar{display:none}
+ #libraryCardGrid>button.library-card{display:none!important}
+ #libraryCardGrid>.library-card{display:block;flex:0 0 126px;width:126px;min-width:126px;padding:0;border:0;border-radius:0;background:transparent;scroll-snap-align:start}
+ #libraryCardGrid .library-card-open{display:flex;flex-direction:column;align-items:stretch;gap:7px;width:100%;text-align:left}
+ #libraryCardGrid .library-card-art{width:126px;height:126px;aspect-ratio:1;border-radius:12px;overflow:hidden}
+ #libraryCardGrid .library-card-art img{width:100%;height:100%;object-fit:cover}
+ #libraryCardGrid .library-card strong{font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #libraryCardGrid .library-card small{font-size:11px;color:var(--text-sub)}
+ .mobile-all-albums-view[hidden]{display:none!important}
+ .mobile-albums-mode>:not(#mobileAllAlbumsView){display:none!important}
+ .mobile-all-albums-view{display:block;padding:0 0 24px}
+ .mobile-all-albums-heading{display:flex;align-items:center;gap:12px;margin:0 0 18px}
+ .mobile-all-albums-heading h2{margin:0;font-size:25px;font-weight:800;letter-spacing:-.035em}
+ .mobile-back-button{width:40px;height:40px;min-width:40px;border-radius:50%;background:var(--bg-elevated);color:var(--text-main);font-size:23px}
+ .mobile-all-albums-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+ .mobile-all-albums-grid .mobile-album-card{width:100%;min-width:0;max-width:none;flex:auto}
+ .mobile-all-albums-grid .mobile-cover-art{width:100%;height:auto;aspect-ratio:1}
+ .mobile-empty-playlists{font-size:13px;color:var(--text-sub);padding:10px 2px}
+ .player-bar{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));height:72px;min-height:72px;padding:7px 10px 16px;border-radius:0;display:block;z-index:80;background:var(--bg-panel)}
+ .pb-left{position:absolute;left:10px;right:48px;top:7px;width:auto;min-width:0;display:flex;align-items:center;gap:9px}
+ .pb-left .track-art{width:42px!important;height:42px!important;flex:0 0 42px;border-radius:9px!important;overflow:hidden}
+ .pb-left .track-info{display:flex!important;flex:1;min-width:0;flex-direction:column;gap:2px}
+ .pb-left .track-title{font-size:13px!important;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .pb-left .track-artist{font-size:11px!important;color:var(--text-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #pbFav{display:none!important}
+ .pb-center{position:absolute;left:10px;right:10px;bottom:4px;width:auto;height:10px;min-width:0;display:block}
+ .pb-controls{display:none!important}
+ .pb-center .timeline{position:absolute;left:0;right:0;bottom:0;width:100%;height:10px;display:flex;align-items:center;gap:7px}
+ .pb-center .timeline #timeCurrent{display:none}
+ .pb-center .timeline #timeTotal{display:block;flex:0 0 auto;font-size:9px;color:var(--text-sub)}
+ #progressSlider{height:4px;min-width:0;flex:1;accent-color:var(--accent)}
+ .pb-right{position:absolute;right:8px;top:8px;width:36px;min-width:36px;height:36px;display:flex;align-items:center;justify-content:center}
+ .pb-right>*{display:none!important}
+ .pb-right>button[onclick="toggleNowPlaying()"]{display:flex!important;width:36px;min-width:36px;height:36px;min-height:36px;align-items:center;justify-content:center;padding:8px;border-radius:50%;color:var(--text-main)}
+ #phase4MediaFullscreen,#localVideo::-webkit-media-controls-fullscreen-button,#mobilePlayerMore{display:none!important}
+ .now-playing-screen,.now-playing-screen:fullscreen{display:grid!important;position:fixed;inset:auto 0 0;width:100%;height:min(88dvh,780px);max-height:88dvh;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;gap:8px;padding:44px 12px calc(8px + env(safe-area-inset-bottom));border:1px solid var(--divider);border-bottom:0;border-radius:23px 23px 0 0;background:var(--bg-panel);color:var(--text-main);z-index:120;overflow:hidden;box-shadow:0 -16px 48px rgba(0,0,0,.34);backdrop-filter:blur(18px)}
+ .now-playing-screen.hidden{display:none!important}
+ .now-playing-close{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:44px;height:32px;display:grid;place-items:center;border-radius:18px;background:var(--bg-elevated);color:var(--text-main)}
+ .now-playing-stage{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;margin:0;overflow:auto}
+ .now-playing-art-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 4px;min-height:0}
+ .now-playing-art{width:min(66vw,250px);height:auto;max-height:30vh;aspect-ratio:1;border-radius:13px}
+ .now-playing-info{text-align:center;min-width:0;width:100%}
+ .now-playing-info h2{font-size:20px;margin:0 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .now-playing-info p{font-size:13px;color:var(--text-sub);margin:0}
+ .now-playing-lyrics-panel{display:none!important;min-height:0;overflow:hidden}
+ .now-playing-screen[data-view="lyrics"] .now-playing-art-panel{display:none!important}
+ .now-playing-screen[data-view="lyrics"] .now-playing-lyrics-panel{display:flex!important;flex:1 1 auto}
+ .now-playing-screen .np-lyrics-content{padding:14px 0 20px;max-height:100%;overflow-y:auto}
+ .now-playing-queue-panel{display:none!important;position:relative;inset:auto;width:100%;max-height:34vh;min-height:120px;overflow:auto;border-radius:14px}
+ .now-playing-screen.np-queue-open .now-playing-stage{display:none}
+ .now-playing-screen.np-queue-open .now-playing-queue-panel{display:block!important}
+ .now-playing-screen.np-queue-open .np-queue-resizer{display:none!important}
+ #npPlayerDock{width:100%;min-width:0;min-height:94px}
+ #npPlayerDock .player-bar{position:relative;inset:auto;width:100%;height:auto;min-height:94px;padding:7px 5px 5px;display:flex;flex-wrap:wrap;gap:3px;border-radius:0;background:transparent;box-shadow:none}
+ #npPlayerDock .pb-left{position:relative;inset:auto;width:auto;flex:0 0 30%;min-width:0;gap:6px}
+ #npPlayerDock .pb-left .track-art{width:36px!important;height:36px!important;flex-basis:36px}
+ #npPlayerDock .pb-left .track-info{display:flex!important}
+ #npPlayerDock .pb-left .track-title{font-size:10px!important}
+ #npPlayerDock .pb-left .track-artist{font-size:9px!important}
+ #npPlayerDock .pb-center{position:relative;inset:auto;width:auto;flex:1 1 65%;height:auto;min-width:0}
+ #npPlayerDock .pb-controls{display:grid!important;grid-template-columns:repeat(5,minmax(25px,1fr));justify-content:center;gap:4px}
+ #npPlayerDock .pb-controls .icon-btn{width:32px;min-width:25px;height:36px;min-height:36px;padding:6px}
+ #npPlayerDock .pb-controls .play-btn{width:36px;min-width:36px;height:36px;min-height:36px}
+ #npPlayerDock .pb-center .timeline{position:static;height:13px;width:100%;gap:5px}
+ #npPlayerDock .pb-center .timeline #timeCurrent,#npPlayerDock .pb-center .timeline #timeTotal{display:block;font-size:9px}
+ #npPlayerDock #progressSlider{height:4px;min-width:0}
+ #npPlayerDock .pb-right{position:relative;inset:auto;width:100%;height:36px;flex:1 1 100%;min-width:0;display:flex;justify-content:space-around;gap:4px}
+ #npPlayerDock .pb-right>*{display:flex!important}
+ #npPlayerDock #phase4MediaFullscreen{display:none!important}
+ #npPlayerDock #mobilePlayerMore{display:flex!important}
+ #npPlayerDock .pb-right .vol-container{display:flex!important;width:100px;min-width:70px}
+ #npPlayerDock .pb-right label{display:flex!important}
+ .np-view-buttons{display:flex!important;align-items:center;justify-content:center;gap:14px;padding:5px 0}
+ .np-view-buttons[hidden]{display:none!important}
+ .np-view-button{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:var(--bg-elevated);color:var(--text-main)}
+ .np-view-button svg{width:20px;height:20px}
+ .np-view-separator{display:none}
+ body:has(#nowPlayingScreen:not(.hidden)) .mobile-bottom-nav{display:none!important}
+}
+@media(max-width:380px){
+ .mobile-quick-tile{flex-basis:105px;width:105px;min-width:105px;height:100px;min-height:100px}
+ .mobile-album-card{flex-basis:112px;width:112px;min-width:112px}
+ .mobile-cover-art,.mobile-artist-art{width:112px;height:112px}
+ #libraryCardGrid>.library-card{flex-basis:112px;width:112px;min-width:112px}
+ #npPlayerDock .pb-controls{gap:1px}
+ #npPlayerDock .pb-controls .icon-btn{width:28px;padding:5px}
+ #npPlayerDock .pb-controls .play-btn{width:33px;min-width:33px;height:33px;min-height:33px}
+}
+
 </style>
 </head>
 <body data-mode="local">
@@ -1125,16 +1239,23 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
                     </div>
                 </div>
                 <div class="mobile-quick-actions" aria-label="Library shortcuts">
-                    <button type="button" class="mobile-quick-tile" onclick="nav('all-songs')"><span class="mobile-quick-icon">♫</span><strong>All Songs</strong><small>Browse your music</small></button>
-                    <button type="button" class="mobile-quick-tile" onclick="document.getElementById('mobilePlaylistHeading').scrollIntoView({behavior:'smooth',block:'start'})"><span class="mobile-quick-icon">▤</span><strong>Playlists</strong><small>Your saved collections</small></button>
+                    <button type="button" class="mobile-quick-tile" onclick="nav('all-songs')"><strong>All Songs</strong></button>
+                    <button type="button" class="mobile-quick-tile" onclick="document.getElementById('mobilePlaylistHeading').scrollIntoView({behavior:'smooth',block:'start'})"><strong>Playlists</strong></button>
+                    <button type="button" class="mobile-quick-tile" onclick="nav('mobile-albums')"><strong>All Albums</strong></button>
                 </div>
-                <div class="mobile-secondary-actions" aria-label="More library shortcuts">
-                    <button type="button" onclick="nav('favorites')">♡ Favorites</button><button type="button" onclick="nav('history')">◷ Recently played</button><button type="button" onclick="promptYouTube()">▶ Add YouTube</button><button type="button" onclick="nav('account')">♙ Account</button>
-                </div>
-                <h2 class="mobile-shelf-heading" id="mobilePlaylistHeading">Your playlists</h2>
+                <section id="mobileHomeAlbums" class="mobile-home-shelf" aria-label="Albums"></section>
+                <h2 class="mobile-shelf-heading" id="mobilePlaylistHeading">Playlists</h2>
                 <p class="mobile-empty-playlists" id="mobileEmptyPlaylists" hidden>No playlists yet. Create one to get started.</p>
                 <div id="libraryCardGrid" class="library-card-grid"></div>
-                <section id="mobileHomeAlbums" class="mobile-home-shelf" aria-label="Albums"></section>
+                <section id="mobileHomeArtists" class="mobile-home-shelf" aria-label="Artists"></section>
+                <section id="mobileAllAlbumsView" class="mobile-all-albums-view" hidden aria-label="All Albums">
+                    <div class="mobile-all-albums-heading">
+                        <button type="button" class="mobile-back-button" onclick="nav('home')" aria-label="Back to Home">←</button>
+                        <h2>All Albums</h2>
+                    </div>
+                    <div id="mobileAllAlbumsGrid" class="mobile-all-albums-grid"></div>
+                    <p id="mobileAllAlbumsEmpty" class="mobile-empty-playlists" hidden>No albums found. Add music with album tags to see albums here.</p>
+                </section>
                 <section id="mobileHomeArtists" class="mobile-home-shelf" aria-label="Artists"></section>
             </section>
             
@@ -1494,7 +1615,7 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
     </div>
     
     <div class="pb-right">
-        <button class="icon-btn" onclick="toggleNowPlaying()" title="Full-screen now playing" aria-label="Open full-screen player"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
+        <button class="icon-btn" onclick="toggleNowPlaying()" title="Expand player" aria-label="Open now playing"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button>
         <button class="icon-btn" id="phase4MediaFullscreen" type="button" hidden onclick="toggleMediaFullscreen()" title="Fullscreen video" aria-label="Fullscreen video"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h18v10H3zM3 5V3h5m8 0h5v2M3 19v2h5m8 0h5v-2"/></svg></button>
         <button class="icon-btn" id="ytToggleBtn" onclick="toggleYtUI()" title="Show or hide YouTube player"><svg class="lb-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></button>
         <label style="display:flex;align-items:center;" title="Playback speed"><span class="sr-only" style="position:absolute;left:-9999px;">Playback speed</span><select id="playbackRateSelect" aria-label="Playback speed" onchange="setPlaybackRate(this.value)" style="width:58px;background:var(--bg-elevated);color:var(--text-main);border:1px solid var(--divider);border-radius:6px;padding:4px 2px;font-size:12px;"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
@@ -1515,7 +1636,7 @@ body.winter-mode .logo-note{font-size:26px!important;background:none!important}
 </div>
 
 <div id="nowPlayingScreen" class="now-playing-screen hidden" data-view="artwork" aria-label="Now playing">
-    <button class="now-playing-close" type="button" onclick="toggleNowPlaying(false)" aria-label="Close full-screen player" title="Close full screen">×</button>
+    <button class="now-playing-close" type="button" onclick="toggleNowPlaying(false)" aria-label="Collapse player" title="Collapse player"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="now-playing-stage">
         <img id="npBackdropArt" class="np-backdrop-art" alt="" aria-hidden="true" hidden>
         <section class="now-playing-art-panel" aria-label="Album artwork">
@@ -4991,7 +5112,7 @@ window.toggleNowPlaying = function(forceOpen) {
                 fetchArtworkAsync(song, document.getElementById('nowPlayingArt'));
             }
         }
-        if (screen.requestFullscreen && document.fullscreenElement !== screen) {
+        if (!window.matchMedia('(max-width:680px)').matches && screen.requestFullscreen && document.fullscreenElement !== screen) {
             try {
                 const request = screen.requestFullscreen();
                 if (request && typeof request.catch === 'function') request.catch(() => {});
@@ -9959,42 +10080,64 @@ initDB().then(() => {
  const mq=window.matchMedia('(max-width:680px)');
  let mobileArtistObserver=null;
  const make=(tag,cls)=>{const node=document.createElement(tag);node.className=cls;return node;};
+
+ function collectAlbums(){
+  const map=new Map();
+  [...getArtistIndex().values()].forEach(entry=>{
+   for(const album of entry.albums.values()){
+    const key=album.key||album.album+'|'+album.albumArtist;
+    if(!map.has(key))map.set(key,{album,entry});
+   }
+  });
+  return [...map.values()].sort((a,b)=>a.album.album.localeCompare(b.album.album,undefined,{sensitivity:'base'}));
+ }
+
+ function createAlbumCard(item){
+  const {album,entry}=item;
+  const card=make('button','mobile-album-card');card.type='button';
+  const art=make('span','mobile-cover-art');art.textContent='♫';
+  const sample=album.songIds.map(id=>STATE.songs.find(song=>song.id===id)).find(Boolean);
+  if(sample&&typeof fetchArtworkAsync==='function')void fetchArtworkAsync(sample,art);
+  const title=document.createElement('strong');title.textContent=album.album||'Unknown album';
+  const by=document.createElement('small');by.textContent=entry.name;
+  card.append(art,title,by);card.onclick=()=>window.nav('album',album.key);
+  return card;
+ }
+
  function renderMobileHome(){
-  if(!mq.matches)return;
-  const albumsRoot=document.getElementById('mobileHomeAlbums'),artistsRoot=document.getElementById('mobileHomeArtists');
-  if(!albumsRoot||!artistsRoot||typeof getArtistIndex!=='function')return;
+  if(!mq.matches||typeof getArtistIndex!=='function')return;
+  const albumsRoot=document.getElementById('mobileHomeAlbums');
+  const artistsRoot=document.getElementById('mobileHomeArtists');
+  if(!albumsRoot||!artistsRoot)return;
   albumsRoot.replaceChildren();artistsRoot.replaceChildren();
-  const artistEntries=[...getArtistIndex().values()].filter(entry=>entry.songIds.length||entry.albums.size).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
-  const albumMap=new Map();
-  artistEntries.forEach(entry=>entry.albums.forEach(album=>{const key=album.key||album.album+'|'+album.albumArtist;if(!albumMap.has(key))albumMap.set(key,{album,entry});}));
-  const albums=[...albumMap.values()].sort((a,b)=>a.album.album.localeCompare(b.album.album,undefined,{sensitivity:'base'}));
-  if(albums.length){
-   const h=document.createElement('h2');h.textContent='Albums';albumsRoot.appendChild(h);
-   const grid=make('div','mobile-home-grid');
-   albums.slice(0,12).forEach(({album,entry})=>{
-    const card=make('button','mobile-album-card');card.type='button';
-    const art=make('span','mobile-cover-art');art.textContent='♫';
-    const sample=album.songIds.map(id=>STATE.songs.find(song=>song.id===id)).find(Boolean);
-    if(sample&&typeof fetchArtworkAsync==='function')void fetchArtworkAsync(sample,art);
-    const title=document.createElement('strong');title.textContent=album.album||'Unknown album';
-    const by=document.createElement('small');by.textContent=entry.name;
-    card.append(art,title,by);card.onclick=()=>window.nav('album',album.key);grid.appendChild(card);
-   });
-   albumsRoot.appendChild(grid);
+  const albumItems=collectAlbums();
+  if(albumItems.length){
+   const heading=make('div','mobile-shelf-title-row');
+   const label=document.createElement('h2');label.textContent='Albums';
+   const more=document.createElement('button');more.type='button';more.className='mobile-see-all';more.textContent='See all';more.onclick=()=>window.nav('mobile-albums');
+   heading.append(label,more);albumsRoot.appendChild(heading);
+   const rail=make('div','mobile-home-grid mobile-horizontal-rail');
+   albumItems.slice(0,16).forEach(item=>rail.appendChild(createAlbumCard(item)));
+   albumsRoot.appendChild(rail);
   }
-  if(artistEntries.length){
-   const h=document.createElement('h2');h.textContent='Artists';artistsRoot.appendChild(h);
-   const grid=make('div','mobile-home-grid');
-   artistEntries.slice(0,12).forEach(entry=>{
+  const artists=[...getArtistIndex().values()].filter(entry=>entry.songIds.length||entry.albums.size)
+   .sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
+  if(artists.length){
+   const heading=make('div','mobile-shelf-title-row');
+   const label=document.createElement('h2');label.textContent='Artists';
+   const more=document.createElement('button');more.type='button';more.className='mobile-see-all';more.textContent='See all';more.onclick=()=>window.nav('artists');
+   heading.append(label,more);artistsRoot.appendChild(heading);
+   const rail=make('div','mobile-home-grid mobile-horizontal-rail');
+   artists.slice(0,16).forEach(entry=>{
     const card=make('button','mobile-artist-card');card.type='button';
     const art=make('span','mobile-artist-art');
     const avatar=typeof artistAvatarFallback==='function'?artistAvatarFallback(entry.name):document.createElement('span');
     art.appendChild(avatar);card.dataset.mobileArtistKey=entry.key;
     const title=document.createElement('strong');title.textContent=entry.name;
     const meta=document.createElement('small');meta.textContent=entry.songIds.length+' tracks';
-    card.append(art,title,meta);card.onclick=()=>window.nav('artist',entry.key);grid.appendChild(card);
+    card.append(art,title,meta);card.onclick=()=>window.nav('artist',entry.key);rail.appendChild(card);
    });
-   artistsRoot.appendChild(grid);
+   artistsRoot.appendChild(rail);
    if(mobileArtistObserver)mobileArtistObserver.disconnect();
    if(typeof IntersectionObserver==='function'){
     mobileArtistObserver=new IntersectionObserver(items=>items.forEach(item=>{
@@ -10003,22 +10146,49 @@ initDB().then(() => {
      const key=item.target.dataset.mobileArtistKey,entry=getArtistIndex().get(key);
      const avatar=item.target.querySelector('.mobile-artist-art');
      if(entry&&avatar){if(typeof lookupArtistPhoto==='function')void lookupArtistPhoto(key,false);if(typeof updateArtistAvatar==='function')void updateArtistAvatar(avatar,key,entry.name);}
-    }),{root:document.getElementById('mainScroll'),rootMargin:'240px'});
-    grid.querySelectorAll('[data-mobile-artist-key]').forEach(card=>mobileArtistObserver.observe(card));
+    }),{root:document.getElementById('mainScroll'),rootMargin:'180px'});
+    rail.querySelectorAll('[data-mobile-artist-key]').forEach(card=>mobileArtistObserver.observe(card));
    }else{
-    grid.querySelectorAll('[data-mobile-artist-key]').forEach(card=>{const key=card.dataset.mobileArtistKey,entry=getArtistIndex().get(key),avatar=card.querySelector('.mobile-artist-art');if(entry&&avatar){if(typeof lookupArtistPhoto==='function')void lookupArtistPhoto(key,false);if(typeof updateArtistAvatar==='function')void updateArtistAvatar(avatar,key,entry.name);}});
+    rail.querySelectorAll('[data-mobile-artist-key]').forEach(card=>{const key=card.dataset.mobileArtistKey,entry=getArtistIndex().get(key),avatar=card.querySelector('.mobile-artist-art');if(entry&&avatar){if(typeof lookupArtistPhoto==='function')void lookupArtistPhoto(key,false);if(typeof updateArtistAvatar==='function')void updateArtistAvatar(avatar,key,entry.name);}});
    }
   }
   const empty=document.getElementById('mobileEmptyPlaylists');
   if(empty)empty.hidden=Object.keys(STATE.playlists||{}).length>0||STATE.smartPlaylists.length>0;
  }
+
+ function renderAllAlbums(){
+  const root=document.getElementById('mobileAllAlbumsGrid');
+  const empty=document.getElementById('mobileAllAlbumsEmpty');
+  if(!root||typeof getArtistIndex!=='function')return;
+  root.replaceChildren();
+  const items=collectAlbums();
+  if(empty)empty.hidden=items.length>0;
+  items.forEach(item=>root.appendChild(createAlbumCard(item)));
+ }
+
  const renderOriginal=window.renderLibraryCards;
  if(typeof renderOriginal==='function')window.renderLibraryCards=function(){renderOriginal();renderMobileHome();};
  const navOriginal=window.nav;
  if(typeof navOriginal==='function')window.nav=function(view,filter=''){
+  if(view==='mobile-albums'){
+   navOriginal('home');
+   const library=document.getElementById('libraryView');
+   const albumView=document.getElementById('mobileAllAlbumsView');
+   if(library&&albumView){
+    library.classList.add('mobile-albums-mode');
+    albumView.hidden=false;
+    renderAllAlbums();
+   }
+   STATE.currentView='mobile-albums';STATE.currentFilter='';
+   document.querySelectorAll('.mobile-nav-btn[data-mobile-view]').forEach(button=>button.classList.toggle('active',button.dataset.mobileView==='home'));
+   return;
+  }
+  document.getElementById('mobileAllAlbumsView')?.setAttribute('hidden','');
+  document.getElementById('libraryView')?.classList.remove('mobile-albums-mode');
   const result=navOriginal(view,filter);
-  const active=['artist','album','artists'].includes(view)?'artists':['playlist','smart','all-songs','home','favorites','history','account'].includes(view)?'home':view;
+  const active=['artist','album','artists'].includes(view)?'artists':['playlist','smart','all-songs','home','favorites','history','account','mobile-albums'].includes(view)?'home':view;
   document.querySelectorAll('.mobile-nav-btn[data-mobile-view]').forEach(button=>button.classList.toggle('active',button.dataset.mobileView===active));
+  if(view==='home')renderMobileHome();
   return result;
  };
 })();
