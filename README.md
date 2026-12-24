@@ -9,11 +9,14 @@ LocalBox is a fully fledged **local first** music player originally meant for lo
 
 #### Late 2026 - Early 2027: First mobile builds roll out, and Phase 4 of Localbox redesign finishes.
 #### Mid 2027: LocalBox Release for html and desktop. (Desktop includes Mac, Linux, and Windows.) LocalBox Mobile Finishes Devlopment.
-
+#### Late 2027: LocalBox Lite Finishes Devlopment.
 ## Q&A
 
 Q: Is LocalBox Free? A: Yes LocalBox is free to use, and will always stay free.
+
 Q: How can I test LocalBox? A: You can use the beta site which usually has the latest builds. "[https://localboxmusic.netlify.app/beta]" (If you don't do /beta you are forced to use the stable oldest version of LocalBox) Alternatively you may go into branches and find the latest "winter-beta.html" 
+
 Q: How can I get songs onto Localbox? A: There are plenty of ways to get your songs to LocalBox, the best way if your moving from Spotify was to use [https://spotdown.org] which is my go to for importing songs. I would link a YouTube to MP3 converter but my go to got shut down so I have non right now.
+
 Q: I have a question that isn't answered here, what do I do? A: DM me on discord (newzytookyobitch) or write me an email! (NewsyJ5@outlook.com)
 
