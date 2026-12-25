@@ -8,7 +8,7 @@ LocalBox is a fully fledged **local first** music player originally meant for lo
 ## Mobile Images
 <img width="538" height="479" alt="image" src="https://github.com/user-attachments/assets/6c4924c6-5deb-4a73-b2c1-6b04c14b53e3" /> <img width="547" height="475" alt="image" src="https://github.com/user-attachments/assets/1a829ac8-aa5d-4643-8879-dbdcf74f0bfa" />
 
--# Layouts are subject to change.
+<sub>Layouts are subject to change.</sub>
 
 ## Roadmap
 
