@@ -5,6 +5,11 @@ LocalBox is a fully fledged **local first** music player originally meant for lo
 ## Images
 <img width="1920" height="1080" alt="{F9FE4D85-6CE2-492A-B1C7-F137571F6BC2}" src="https://github.com/user-attachments/assets/7ddb3f5a-a49b-4c81-ace0-d2e5d8cfbc71" /> <img width="1920" height="1080" alt="{E2C45D3A-3A93-4F44-A3D8-D002C46213BF}" src="https://github.com/user-attachments/assets/73adb688-54bb-4b30-84d1-4b87f822b146" />
 
+## Mobile Images
+<img width="538" height="479" alt="image" src="https://github.com/user-attachments/assets/6c4924c6-5deb-4a73-b2c1-6b04c14b53e3" /> <img width="547" height="475" alt="image" src="https://github.com/user-attachments/assets/1a829ac8-aa5d-4643-8879-dbdcf74f0bfa" />
+
+-# Layouts are subject to change.
+
 ## Roadmap
 
 #### Late 2026 - Early 2027: First mobile builds roll out, and Phase 4 of Localbox redesign finishes.
